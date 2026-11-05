@@ -2,7 +2,7 @@
 
 ## 목표 및 상태
 
-Debian 13/trixie amd64, Debian 기본 Linux 커널, LXQt 2.x + X11을 목표로 합니다. 아래 패키지는 **선정 후보**이며 이 클라우드에서 APT 인덱스에 접근할 수 없어 존재·버전·충돌 여부를 확인하지 못했습니다. LXQt 2.x 버전 역시 확인이 필요합니다. 빌드 호스트에서 `apt-cache policy` 및 APT 시뮬레이션을 통과해야 채택을 확정합니다.
+Debian 13/trixie amd64, Debian 기본 Linux 커널, LXQt 2.1 + X11을 대상으로 합니다. Phase 1.5에서 공식 서명 검증된 APT 인덱스와 빈 dpkg 상태로 필수 42개 패키지의 후보 및 의존성 시뮬레이션을 확인했습니다. LXQt session 2.1.1과 panel 2.1.4를 확인했으며 lxqt-core 33.2는 메타패키지 버전입니다. [후보 버전](package-candidates.tsv)은 관찰 기록이고 버전 잠금이나 실제 chroot 설치 증거가 아닙니다.
 
 | 영역 | 후보 | 이유 / 대안 |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Debian 13/trixie amd64, Debian 기본 Linux 커널, LXQt 2.x + X11을 목표로 
 
 live-config가 만드는 임시 Live 사용자 및 Debian 기본 Live 인증 정책을 사용합니다. 별도 고정 암호·SSH 서버·설치 후 자동 로그인 설정은 추가하지 않습니다. Live 매체는 물리 접근자가 관리자 권한을 얻을 수 있는 신뢰 경계이며 설치 시스템의 보안 모델이 아닙니다. 실제 사용자, sudo, SDDM 세션 정책은 VM에서 확인해야 합니다. 설치기는 포함하지 않습니다.
 
-Debian security/updates 소스와 정상 사용자 분리는 유지합니다. nftables 포함만으로 방화벽 정책이 활성화되었다고 주장하지 않습니다. 현재 브랜딩은 콘솔 `/etc/issue` 및 ISO 메타데이터만이며 `/etc/os-release`의 Debian 식별자를 덮어쓰지 않습니다.
+Debian security/updates 소스와 정상 사용자 분리는 유지합니다. nftables 포함만으로 방화벽 정책이 활성화되었다고 주장하지 않습니다. 콘솔·ISO 메타데이터에 더해 LXQt/SDDM 시각적 브랜딩을 적용하며 `/etc/os-release`의 Debian 식별자는 덮어쓰지 않습니다. recommends를 명시적으로 끄는 대신 dbus-x11·libpam-systemd·lxqt-sudo·wpasupplicant 등 세션 필수 요소를 목록에 직접 추가했습니다. 컴포지터나 자체 도크·새 상주 서비스는 추가하지 않았습니다. [UI 설계](ui.md)와 [전용 앱 설계 기반](apps-roadmap.md)을 참고하세요.
 
 ## 재현성
 

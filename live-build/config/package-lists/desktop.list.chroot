@@ -1,16 +1,19 @@
-# Required desktop; availability must be checked against trixie before building.
+# Required desktop; verified against signed trixie indexes, recheck before builds.
 live-boot
 live-config
 systemd-sysv
 linux-image-amd64
 lxqt-core
 openbox
+obconf-qt
 sddm
 xserver-xorg
 xinit
 qterminal
 pcmanfm-qt
 network-manager
+wpasupplicant
+wireless-regdb
 nm-tray
 pipewire-audio
 wireplumber
@@ -26,5 +29,15 @@ fcitx5-frontend-qt5
 fcitx5-frontend-qt6
 fcitx5-frontend-gtk3
 im-config
+libpam-systemd
+dbus-x11
+xdg-user-dirs
+xdg-utils
+lxqt-sudo
+breeze-icon-theme
+qml6-module-qtquick-controls
+qml6-module-qtquick-layouts
+qml6-module-qtquick-window
+qml6-module-qtquick-templates
 sudo
 nftables

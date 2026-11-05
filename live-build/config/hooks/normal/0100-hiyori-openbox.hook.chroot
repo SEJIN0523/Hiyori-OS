@@ -1,0 +1,12 @@
+#!/bin/sh
+# Reuse Debian's keyboard/mouse bindings; change only new-user decoration defaults.
+set -eu
+source=/etc/xdg/openbox/rc.xml
+target=/etc/skel/.config/openbox/rc.xml
+test -r "$source"
+test ! -e "$target"
+mkdir -p /etc/skel/.config/openbox
+sed -e 's@<name>Clearlooks</name>@<name>Hiyori-Light</name>@' \
+    -e 's@<animateIconify>yes</animateIconify>@<animateIconify>no</animateIconify>@' \
+    "$source" > "$target"
+grep -q '<name>Hiyori-Light</name>' "$target"

@@ -3,6 +3,10 @@
 /cache/
 /.cache/
 /tmp/
+/exports/
+*.bundle
+*.tar.gz
+*.deb
 /.pytest_cache/
 *.iso
 *.iso.sha256

@@ -1,0 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+QDialog { background: #ffffff; color: #18243a; border: 1px solid #dce3ee; border-radius: 8px; }
+QLabel { color: #18243a; }
+QLineEdit { padding: 6px; }
+QPushButton:focus { border: 1px solid #346beb; }

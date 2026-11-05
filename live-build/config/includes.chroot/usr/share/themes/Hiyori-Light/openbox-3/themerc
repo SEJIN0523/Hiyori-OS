@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT
+border.width: 1
+padding.width: 8
+padding.height: 6
+window.handle.width: 3
+window.client.padding.width: 0
+window.active.border.color: #dce3ee
+window.inactive.border.color: #dce3ee
+window.active.title.bg: flat solid
+window.active.title.bg.color: #ffffff
+window.inactive.title.bg: flat solid
+window.inactive.title.bg.color: #f5f7fb
+window.active.label.bg: parentrelative
+window.active.label.text.color: #18243a
+window.inactive.label.bg: parentrelative
+window.inactive.label.text.color: #64738b
+window.active.button.unpressed.bg: parentrelative
+window.active.button.unpressed.image.color: #18243a
+window.active.button.hover.bg: flat solid
+window.active.button.hover.bg.color: #e7eefb
+window.active.button.hover.image.color: #18243a
+window.active.button.pressed.bg: flat solid
+window.active.button.pressed.bg.color: #346beb
+window.active.button.pressed.image.color: #ffffff
+window.inactive.button.unpressed.bg: parentrelative
+window.inactive.button.unpressed.image.color: #64738b
+menu.items.bg: flat solid
+menu.items.bg.color: #ffffff
+menu.items.text.color: #18243a
+menu.items.active.bg: flat solid
+menu.items.active.bg.color: #e7eefb
+menu.items.active.text.color: #18243a
+menu.title.bg: flat solid
+menu.title.bg.color: #ffffff
+menu.title.text.color: #18243a

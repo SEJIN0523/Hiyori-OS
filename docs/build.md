@@ -1,31 +1,57 @@
-# 전용 VM에서 빌드
+# Debian 13 VM에서 빌드
 
-## 요구사항
+대상은 독립된 Debian 13/trixie amd64 VM입니다. 권장 RAM 4 GiB, 여유 디스크 30 GiB(사전 검사 최소 20 GiB), root의 mount/chroot/mknod 권한이 필요합니다. 물리 디스크와 Windows 파티션은 연결하지 않습니다. 제한 컨테이너의 권한 우회를 시도하지 않습니다.
 
-Debian 13/trixie amd64 VM, root의 chroot/mount 권한, 최소 20 GiB 여유 공간(권장 30 GiB), 권장 RAM 4 GiB. 병렬 빌드 옵션은 추가하지 않습니다. 일반 제한 컨테이너는 지원 호스트로 간주하지 않습니다. 물리 디스크를 VM에 전달하지 마세요.
+## 1. 공식 도구 설치
 
-다음 명령은 이 클라우드에서 실행되지 않았습니다. 패키지 인덱스 다운로드에는 `deb.debian.org`, `security.debian.org` HTTPS 접근이 필요합니다. 기본 Debian APT 서명·TLS 검증을 유지하세요. APT 소스에 trixie/main, trixie-updates/main, trixie-security/main이 있는지 확인하고 호스트가 다른 배포판이면 중단하세요.
+아래 명령은 권한을 가진 전용 VM에서 실행할 절차이며 이 클라우드에서는 설치하거나 ISO를 빌드하지 않았습니다. APT 소스에 trixie/main, trixie-updates/main, trixie-security/main을 유지하고 서명·TLS 검증을 끄지 마세요. 다운로드는 공식 `https://deb.debian.org/debian/` 및 `https://deb.debian.org/debian-security/`를 사용합니다.
 
 ```sh
 sudo apt-get update
-sudo apt-get install --no-install-recommends live-build debootstrap squashfs-tools xorriso isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin mtools dosfstools python3 shellcheck
+sudo apt-get install --no-install-recommends ca-certificates debian-archive-keyring live-build debootstrap squashfs-tools xorriso isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin mtools dosfstools cpio gzip xz-utils zstd python3 git shellcheck
 lb --version
-man lb_config
-lb config --help
+dpkg-query -W live-build
 ```
 
-`lb config`의 distribution, architectures, binary-images, archive-areas, bootloaders, debian-installer, iso-application, iso-volume, bootappend-live 옵션과 syslinux/grub-efi 조합을 설치된 버전 설명서로 확인하세요. 이 저장소의 옵션은 아직 실제 lb로 검증되지 않았습니다. `lb config` 실패 시 빌드는 즉시 중단됩니다. 보안 저장소가 활성화되는 기본값도 생성된 `build/run.*/config`에서 확인하세요.
+## 2. root 없이 구성 확인
 
 ```sh
 cd /path/to/Hiyori-OS
 ./scripts/test-config.sh
-apt-cache policy live-build lxqt-core sddm openbox fcitx5-hangul firefox-esr
-# 루트 권한은 전용 VM에서만 사용합니다.
+./scripts/preflight.sh --config-only
+./scripts/check-packages.sh
+./scripts/configure-iso.sh /tmp/hiyori-config-check
+```
+
+구성 대상은 새 디렉터리 또는 빈 디렉터리여야 합니다. 기존 파일이 있으면 덮어쓰지 않습니다. `configure-iso.sh`는 ISO를 만들거나 mount하지 않습니다. 실제 trixie live-build `1:20250505+deb13u1`의 옵션 파서로 확인했으며 BIOS용 syslinux와 UEFI용 grub-efi, `debian-installer none`, 보안·updates 소스 활성화, APT 검증 유지, recommends 비활성화를 명시합니다. 이 구성 생성 성공은 부팅 가능성을 증명하지 않습니다.
+
+`check-packages.sh`는 모든 패키지 후보 버전을 출력하고 APT 의존성 시뮬레이션을 실행합니다. 먼저 `apt-get update`가 성공해야 합니다. 호스트에 설치된 패키지가 결과에 영향을 줄 수 있으며 실제 chroot 해석은 빌드 단계에서 별도로 수행됩니다. 이번 클라우드의 검사는 별도 빈 dpkg 상태를 사용했고 [후보 버전 기록](package-candidates.tsv)은 버전 잠금 파일이 아닙니다.
+
+## 3. 실제 ISO 빌드
+
+```sh
 sudo ./scripts/build-iso.sh
 ```
 
-스크립트는 먼저 정적 검사와 preflight를 수행하고, 새 `build/run.XXXXXXXX`에서 `lb config`를 실행합니다. 저장된 package-lists/includes.chroot를 복사한 뒤 호스트의 `apt-get --simulate --no-install-recommends install`로 필수 목록의 후보와 충돌을 검사합니다. 호스트에 이미 설치된 패키지는 시뮬레이션 결과에 영향을 줄 수 있으며, 최종 chroot 해석은 `lb build`가 담당합니다.
+root는 debootstrap/chroot/mount와 이미지 내부 파일 소유권·장치 노드 생성에 필요합니다. 스크립트는 스스로 권한 상승하지 않습니다. 정적 검사→필수 도구/권한/공간 검사→패키지 시뮬레이션→새 작업 디렉터리의 구성 생성→`lb build` 순서입니다.
 
-예상 도구 출력은 `build/run.*/live-image-amd64.hybrid.iso`이며 존재와 크기를 확인한 경우에만 `artifacts/hiyori-os-0.1-alpha-amd64-run.*.iso`로 복사합니다. SHA-256 파일과 바이트 크기를 기록합니다. 로그는 `artifacts/run.*.log`입니다. 자동 삭제·재사용·권한 상승은 수행하지 않습니다. 재실행은 새 빌드 디렉터리를 생성하며 실패한 디렉터리도 진단용으로 남깁니다. 공유 전에 로그에 개인 정보가 없는지 검토하세요.
+- 실패를 포함한 로그: `artifacts/build-<UTC시각>-<PID>.log`
+- 작업 디렉터리: `build/run.XXXXXXXX`
+- 도구의 예상 출력: `build/run.XXXXXXXX/live-image-amd64.hybrid.iso`
+- 실제 출력이 존재하고 크기가 0보다 클 때만 `artifacts/hiyori-os-0.1-alpha-amd64-run.XXXXXXXX.iso`로 복사하고 크기와 `.sha256`을 기록합니다. chroot의 dpkg-query를 사용할 수 있으면 실제 패키지 목록도 `.iso.packages`에 기록합니다.
 
-성공한 ISO만 [VM 테스트](test-plan.md)로 넘기세요. 빌드 성공은 부팅 성공의 증거가 아닙니다.
+초기 실패에도 로그 디렉터리는 생성됩니다. 검사 실패 시 ISO나 빌드 작업 디렉터리는 만들지 않습니다. 기본 병렬화/재사용/자동 삭제는 없습니다. 파이프로 로그를 남기면서 빌드의 실패 종료 코드를 보존하며 로그 기록 오류도 실패로 처리합니다. 로그는 Git 제외 대상이고 공유 전에 개인 정보 여부를 검토해야 합니다.
+
+## 4. 실패 진단, 재시도와 정리
+
+로그의 최초 실패 명령을 확인하고 네트워크·APT 후보·권한·공간·도구 버전 중 원인을 수정하세요. 같은 실패를 그대로 반복하지 않습니다. 기본 재시도는 `sudo ./scripts/build-iso.sh`로 새 작업 디렉터리를 생성하므로 이전 결과를 파괴하지 않습니다. 부분 chroot 자동 재개는 지원하지 않습니다.
+
+이전 작업 공간을 정리할 때는 해당 VM에서 정확한 `build/run.*` 경로를 확인하고 아래 명령을 실행합니다. 이 절차는 현재 클라우드에서는 미실행입니다.
+
+```sh
+cd /path/to/Hiyori-OS/build/run.ACTUAL_ID
+sudo lb clean --purge
+findmnt -R "$PWD"
+```
+
+mount가 남아 있거나 정리에 실패하면 해당 경로를 삭제하지 말고 원인을 먼저 조사하세요. 자동 `rm -rf`, 물리 디스크 포맷이나 USB 기록 기능은 제공하지 않습니다. 실제 ISO가 생성되면 [VM 검증 계획](test-plan.md)을 따릅니다. 바이트 단위 재현성 및 Secure Boot는 별도 미검증입니다.

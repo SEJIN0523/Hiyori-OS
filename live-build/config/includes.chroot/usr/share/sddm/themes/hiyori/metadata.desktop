@@ -1,0 +1,12 @@
+[SddmGreeterTheme]
+Name=Hiyori
+Description=Lightweight Hiyori OS login
+Author=Hiyori OS contributors
+License=MIT
+Type=sddm-theme
+Version=0.1
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=hiyori
+Theme-API=2.0
+QtVersion=6

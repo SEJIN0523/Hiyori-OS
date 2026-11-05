@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: MIT — original Hiyori theme, no compositor required */
+LXQtPanel #BackgroundWidget { background: #1d2c45; border-top: 1px solid #344762; }
+Plugin { padding: 2px; spacing: 4px; }
+Plugin QToolButton { background: transparent; color: #edf2fb; border: 1px solid transparent; border-radius: 6px; padding: 4px; }
+Plugin QToolButton:hover, Plugin QToolButton:focus { background: #294469; border-color: #8eb1ff; }
+#TaskBar QToolButton:on { background: #294469; border-bottom: 2px solid #8eb1ff; }
+#TaskBar QToolButton[urgent="true"] { border: 2px solid #8eb1ff; }
+QMenu, LXQtFancyMenuWindow { background: #1d2c45; color: #edf2fb; border: 1px solid #344762; padding: 6px; }
+QMenu::item { padding: 6px 24px; }
+QMenu::item:selected, #FancyMenu QListView::item:selected { background: #294469; color: #edf2fb; }
+#FancyMenu QLineEdit { padding: 6px; border: 1px solid #344762; border-radius: 6px; }
+QToolTip { background: #1d2c45; color: #edf2fb; border: 1px solid #344762; padding: 5px; }

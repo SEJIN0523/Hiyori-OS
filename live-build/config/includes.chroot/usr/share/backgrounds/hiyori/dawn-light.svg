@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<title>Hiyori — Dawn (light)</title>
+<desc>Original Hiyori OS artwork. SPDX-License-Identifier: MIT.</desc>
+<rect width="1920" height="1080" fill="#f5f7fb"/>
+<circle cx="1520" cy="700" r="450" fill="#e7eefb"/>
+<circle cx="1520" cy="700" r="270" fill="#ffffff"/>
+<path d="M0 900 C500 750 1000 1090 1920 830 V1080 H0Z" fill="#ffffff"/>
+<path d="M1370 700 H1670 M1520 550 V850" fill="none" stroke="#346beb" stroke-width="12" stroke-linecap="round"/>
+</svg>

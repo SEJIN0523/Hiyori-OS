@@ -12,8 +12,8 @@ class ConfigTests(unittest.TestCase):
         self.assertNotIn('openssh-server', packages)
 
     def test_build_contract(self):
-        script = (ROOT / 'scripts/build-iso.sh').read_text()
-        for value in ('--distribution trixie', '--architectures amd64', '--binary-images iso-hybrid', '--archive-areas main', '--debian-installer false', 'sha256sum', 'apt-get --simulate', 'mktemp -d'):
+        script = '\n'.join((ROOT / f'scripts/{name}.sh').read_text() for name in ('build-iso', 'configure-iso', 'check-packages'))
+        for value in ('--distribution trixie', '--architectures amd64', '--binary-images iso-hybrid', '--archive-areas main', '--debian-installer none', 'sha256sum', 'apt-get --simulate', 'mktemp -d'):
             self.assertIn(value, script)
 
     def test_no_autologin_or_password_override(self):

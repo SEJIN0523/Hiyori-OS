@@ -1,16 +1,19 @@
 # 검증 계획
 
-## 현재 결과 — 2026-11-05
+## 현재 결과 — Phase 1.5 / 2A, 2026-11-05
 
 | 검사 | 상태 | 근거 / 남은 작업 |
 | --- | --- | --- |
-| 구성 정적 테스트 | 통과 | `./scripts/test-config.sh`: 5개 실행 |
-| Bash 문법 | 통과 | 동일 스크립트에서 `scripts/*.sh`에 `bash -n` 실행 |
-| ShellCheck | 미실행 | 도구 미설치로 명시적으로 건너뜀 |
-| 실제 ISO 빌드 | 미완료 | `lb` 부재로 사전 점검 중단; ISO 산출물 없음 |
+| 구성·도구·복원 테스트 | 통과 | `./scripts/test-config.sh`: 기존 5개 포함 Python 19개 실행 |
+| 셸 문법 | 통과 | Bash 스크립트와 POSIX chroot hook 검사 |
+| ShellCheck | 통과 | Debian 공식 0.10.0, scripts 및 chroot hook |
+| Qt6 로그인 UI | 통과 | 동작 테스트 8개 + init/cleanup = 10개, Qt 6.8.2 |
+| SDDM theme load | 제한적 확인 | 실제 greeter test-mode에서 Main.qml 로드, 데몬 소켓 경고; 인증 미검증 |
+| 실제 ISO 빌드 | 미완료 | root/mount 권한 및 일부 빌드 도구 부재; 사전 점검 중단; ISO 없음 |
 | BIOS 부팅 | 미실행 | 검증할 ISO 없음 |
 | UEFI 부팅 | 미실행 | 검증할 ISO 없음; BIOS와 별도 판정 필요 |
-| 패키지 / live-build 옵션 | 미검증 | 실제 도구와 Debian 저장소에서 확인 필요 |
+| 패키지 후보 / 의존성 | 통과 | 서명된 trixie 인덱스, 42개 목록, 빈 dpkg 상태에서 시뮬레이션 |
+| live-build 구성 생성 | 통과 | 공식 1:20250505+deb13u1 도구의 실제 옵션 파서; ISO 생성은 아님 |
 | 로그인·LXQt·입력·네트워크·오디오·종료 | 미검증 | 실제 VM 세션 필요 |
 | 성능·실물 장치·Secure Boot | 미검증 | 별도 측정 및 장비 테스트 필요 |
 
@@ -18,7 +21,16 @@
 
 ## 정적 검사
 
-`./scripts/test-config.sh`: Bash 문법과 Python unittest 구성 불변식 검사. shellcheck가 없으면 명시적으로 건너뜁니다. 이 검사는 패키지 존재나 ISO 부팅을 검증하지 않습니다.
+`./scripts/test-config.sh`: 셸 문법, Python unittest 구성/경로/백업 복원 검사와 ShellCheck입니다. lb가 있으면 임시 디렉터리에서 실제 구성 생성도 검사하고 없으면 명시적으로 건너뜁니다. ShellCheck가 없는 경우도 명시적으로 건너뜁니다. 실제 패키지 시뮬레이션은 별도 `./scripts/check-packages.sh`로 실행합니다. 어느 쪽도 ISO 부팅을 검증하지 않습니다.
+
+Qt6 UI 테스트용 패키지를 설치한 호스트에서는 다음을 실행합니다. 개발 도구는 ISO 패키지 목록에 추가하지 않습니다.
+
+```sh
+sudo apt-get install --no-install-recommends qt6-declarative-dev-tools qml6-module-qttest qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript
+./scripts/test-ui.sh
+```
+
+인증 mock을 사용하여 요청/실패 재시도/암호 비우기/키보드 입력/전원 권한/작은 화면 다크 모드를 확인합니다. 실제 PAM과 데몬 권한은 아래 VM 검사에서 확인합니다.
 
 ## ISO/VM 필수 검사 (현재 미실행)
 
@@ -45,5 +57,7 @@ qemu-system-x86_64 -m 2048 -smp 2 \
 3. PCManFM-Qt, QTerminal, Firefox 실행. `nmcli general status`, 인터넷 요청, 오디오 장치 및 전원 메뉴 확인.
 4. 한글 표시, Fcitx 트레이, Ctrl+Space 전환, Qt/GTK 앱에서 한글·영문 입력 확인. 입력기 자동 시작도 점검.
 5. GUI 종료 후 QEMU 종료 확인. 실패와 로그를 남깁니다.
+
+Phase 2A 추가 확인: 로그아웃 후 Hiyori SDDM 화면, 잘못된 암호의 오류 표시와 재시도, Tab/Enter 이동, 세션 선택을 확인합니다. Live 자동 로그인 정책 때문에 로그인 화면이 생략될 수 있습니다. 패널의 고정 아이콘·앱 메뉴·트레이·오디오·시계와 테마/팔레트/창 장식/배경 선택이 실제 세션에서 유지되는지 별도로 확인하세요. 성능 비교는 [측정 절차](performance.md)를 사용합니다.
 
 Secure Boot, 실물 Wi-Fi/GPU, 설치기, 설치 후 업데이트는 별도 미검증입니다. 유휴 RAM/CPU는 부팅 후 5분 안정화 뒤 `free -m`, `vmstat 1 60`으로 최소 3회 측정하고 하드웨어·네트워크·경과 시간을 함께 기록합니다. 800 MiB/20초 등의 목표를 측정값으로 보고하지 않습니다.

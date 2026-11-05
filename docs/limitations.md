@@ -1,5 +1,7 @@
 # 검증 기록 — 2026-11-05
 
+이 파일은 Phase 0~1 당시 기록입니다. 후속 작업의 도구 확보·서명된 패키지 검증·UI 테스트 결과는 [Phase 1.5 / 2A 검증 기록](verification-phase-1.5-2a.md)을 따릅니다. 실제 ISO와 BIOS/UEFI 부팅은 여전히 미완료입니다.
+
 ## 실제 관찰
 
 - 호스트: Debian GNU/Linux 13 (trixie), x86_64, agent UID 1000.
