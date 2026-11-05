@@ -1,0 +1,37 @@
+"""Static invariants only: does not establish package availability or bootability."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+class ConfigTests(unittest.TestCase):
+    def test_desktop_and_input(self):
+        packages = [line for line in (ROOT / 'live-build/config/package-lists/desktop.list.chroot').read_text().splitlines() if line and not line.startswith('#')]
+        self.assertEqual(len(packages), len(set(packages)))
+        self.assertTrue({'lxqt-core', 'sddm', 'openbox', 'network-manager', 'fcitx5-hangul', 'fonts-noto-cjk', 'firefox-esr', 'live-boot', 'live-config'} <= set(packages))
+        self.assertNotIn('openssh-server', packages)
+
+    def test_build_contract(self):
+        script = (ROOT / 'scripts/build-iso.sh').read_text()
+        for value in ('--distribution trixie', '--architectures amd64', '--binary-images iso-hybrid', '--archive-areas main', '--debian-installer false', 'sha256sum', 'apt-get --simulate', 'mktemp -d'):
+            self.assertIn(value, script)
+
+    def test_no_autologin_or_password_override(self):
+        for path in (ROOT / 'live-build/config/includes.chroot').rglob('*'):
+            if path.is_file():
+                content = path.read_text().lower()
+                self.assertNotIn('autologin', content)
+                self.assertNotIn('password=', content)
+
+    def test_ignore_artifacts(self):
+        ignored = (ROOT / '.gitignore').read_text().splitlines()
+        for pattern in ('/build/', '/artifacts/', '*.iso', '*.img', '*.log', '.env'):
+            self.assertIn(pattern, ignored)
+
+    def test_input_pair(self):
+        profile = (ROOT / 'live-build/config/includes.chroot/etc/skel/.config/fcitx5/profile').read_text()
+        self.assertIn('Name=keyboard-us', profile)
+        self.assertIn('Name=hangul', profile)
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
