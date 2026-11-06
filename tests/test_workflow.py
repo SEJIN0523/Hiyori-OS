@@ -61,7 +61,8 @@ class WorkflowTests(unittest.TestCase):
             packages = (config / 'package-lists/x600.list.chroot').read_text().splitlines()
             self.assertEqual({name for name in packages if name.startswith('firmware-')},
                              {'firmware-amd-graphics', 'firmware-realtek', 'firmware-linux-free',
-                              'firmware-ath9k-htc', 'firmware-carl9170'})
+                              'firmware-ath9k-htc', 'firmware-carl9170', 'firmware-iwlwifi', 'firmware-mediatek'})
+            self.assertTrue({'bluez', 'iw'} <= set(packages))
             for name in ('collect-live-hardware.sh', 'measure-idle.py'):
                 script = config / 'includes.chroot/usr/local/lib/hiyori-live-qa' / name
                 self.assertEqual(script.read_bytes(), (ROOT / 'scripts' / name).read_bytes())

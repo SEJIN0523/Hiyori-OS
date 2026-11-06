@@ -1,11 +1,16 @@
-# Official Debian firmware for Radeon 760M and X600 RTL8125 Ethernet.
+# Official Debian firmware for Radeon 760M, RTL8125, AX210 and MT7925.
 firmware-amd-graphics
 firmware-realtek
+firmware-iwlwifi
+firmware-mediatek
 
 # Keep the main firmware from the baseline without live-build's broad auto-selection.
 firmware-ath9k-htc
 firmware-carl9170
 firmware-linux-free
+
+# Bluetooth userspace. The desktop already supplies PipeWire's Bluetooth plugin.
+bluez
 
 # Read-only hardware diagnosis tools for the Live test image.
 pciutils
@@ -13,4 +18,5 @@ usbutils
 mesa-utils
 x11-xserver-utils
 ethtool
+iw
 rfkill
