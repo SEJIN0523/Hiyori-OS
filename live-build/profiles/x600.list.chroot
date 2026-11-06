@@ -11,5 +11,6 @@ firmware-linux-free
 pciutils
 usbutils
 mesa-utils
+x11-xserver-utils
 ethtool
 rfkill

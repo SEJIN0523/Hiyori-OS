@@ -2,6 +2,8 @@
 # Reads the current Live session and writes a report to stdout.
 set -eu
 export LC_ALL=C
+# LXQt's regular-user PATH can omit Debian's administrative tool directories.
+export PATH="$PATH:/usr/sbin:/sbin"
 
 if ! grep -Eq '(^| )boot=live( |$)' /proc/cmdline || ! mountpoint -q /run/live/medium; then
     echo 'Run this from the booted Hiyori Live system.' >&2
@@ -45,7 +47,7 @@ else
 fi
 
 report 'Visible storage and mounts' lsblk -e 7 -o NAME,TYPE,TRAN,RM,RO,SIZE,FSTYPE,MOUNTPOINTS
-report 'Active swap' swapon --show
+report 'Active swap' cat /proc/swaps
 report 'Live medium' findmnt --mountpoint /run/live/medium
 report 'PCI IDs and drivers' lspci -nnk
 report 'USB IDs' lsusb
