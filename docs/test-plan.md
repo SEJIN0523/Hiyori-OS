@@ -66,6 +66,6 @@ BIOS와 UEFI에서 각각 `bash scripts/check-live-login.sh auto`를 Live 사용
 
 QEMU에 HDA 가상 오디오 장치와 WAV 출력 백엔드를 붙입니다. 사용자 버스와 `pipewire`, `pipewire-pulse`, `wireplumber` 상태, `wpctl status`의 기본 싱크를 기록합니다. LXQt 볼륨을 바꾸고 `pw-play`로 같은 테스트 음원을 두 번 재생해 호스트 WAV에서 실제 신호와 크기 변화를 확인합니다.
 
-라이트와 다크에서 시작 메뉴 SVG, 바탕화면, PCManFM-Qt 아이콘, 패널 및 트레이를 각각 확인합니다. LXQt 메뉴에서 재시작해 같은 펌웨어로 다시 부팅되는지 보고, 종료를 선택해 QEMU가 끝나는지 확인합니다. Live 설치 정책과 후속 설치 요구사항은 [구성 문서](architecture.md)를 참고하세요.
+라이트와 다크에서 시작 메뉴 SVG, 바탕화면의 홈·휴지통, PCManFM-Qt 아이콘, 패널 및 트레이를 각각 확인합니다. PCManFM-Qt로 시험 파일을 만들고 휴지통으로 이동한 뒤 같은 파일이 휴지통에서 보이는지 확인합니다. LXQt 메뉴에서 재시작해 같은 펌웨어로 다시 부팅되는지 보고, 종료를 선택해 QEMU가 끝나는지 확인합니다. Live 설치 정책과 후속 설치 요구사항은 [구성 문서](architecture.md)를 참고하세요.
 
 Secure Boot, 실물 Wi-Fi/GPU, 설치기, 설치 후 업데이트는 별도 미검증입니다. 유휴 RAM/CPU는 부팅 후 5분 안정화 뒤 `free -m`, `vmstat 1 60`으로 최소 3회 측정하고 하드웨어·네트워크·경과 시간을 함께 기록합니다. 800 MiB/20초 등의 목표를 측정값으로 보고하지 않습니다.

@@ -79,7 +79,7 @@ class DesktopTests(unittest.TestCase):
         self.assertTrue({'libpam-systemd', 'dbus-user-session', 'polkitd', 'lxqt-sudo', 'wpasupplicant',
                          'qml6-module-qtquick-controls', 'qml6-module-qtquick-layouts',
                          'qml6-module-qtquick-templates', 'breeze-icon-theme', 'qt6-svg-plugins',
-                         'pipewire-audio', 'wireplumber'} <= packages)
+                         'pipewire-audio', 'wireplumber', 'gvfs'} <= packages)
         self.assertFalse((INCLUDES / 'etc/polkit-1/rules.d').exists())
         self.assertFalse(any('compton' in p or 'picom' in p for p in packages))
         self.assertFalse((INCLUDES / 'etc/skel/.config/autostart').exists())

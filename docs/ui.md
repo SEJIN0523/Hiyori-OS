@@ -9,7 +9,7 @@
 ## 구성
 
 - `/etc/skel/.config/lxqt/`: 44px 하단 패널, 앱 메뉴·파일 관리자/터미널 바로가기·그룹형 작업 목록·네트워크 트레이·오디오·시계·바탕화면 보기. 두 트레이는 StatusNotifier와 레거시 XEmbed 지원을 위한 것으로 별도 네트워크 데몬을 띄우지 않습니다.
-- `/etc/skel/.config/pcmanfm-qt/lxqt/settings.conf`: Home/Trash만 표시, 이중 클릭, 로컬 파일만 썸네일, 자동 실행 금지. 이동식 미디어 연결 기능은 유지합니다.
+- `/etc/skel/.config/pcmanfm-qt/lxqt/settings.conf`: Home/Trash만 표시, 이중 클릭, 로컬 파일만 썸네일, 자동 실행 금지. Debian `gvfs`가 PCManFM-Qt의 휴지통 바로가기와 파일을 휴지통으로 이동하는 기능을 제공합니다.
 - `/usr/share/lxqt/themes/hiyori-{light,dark}` 및 `/usr/share/lxqt/palettes/Hiyori-{Light,Dark}`: 패널/알림/실행기 QSS와 실제 LXQt 팔레트 형식.
 - `/usr/share/themes/Hiyori-{Light,Dark}/openbox-3`: 창 장식. 빌드 chroot hook이 Debian 기본 rc.xml을 새 사용자의 skel로 복사하고 테마와 최소화 애니메이션만 변경합니다. Debian 키보드·마우스 바인딩을 재작성하지 않습니다. 기존 사용자 파일은 덮어쓰지 않습니다.
 - `/usr/share/backgrounds/hiyori`: 외부 참조나 스크립트 없는 작은 SVG 배경 2개.

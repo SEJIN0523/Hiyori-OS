@@ -12,6 +12,7 @@ xserver-xorg
 xinit
 qterminal
 pcmanfm-qt
+gvfs
 network-manager
 wpasupplicant
 wireless-regdb
