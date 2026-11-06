@@ -8,5 +8,8 @@ test ! -e "$target"
 mkdir -p /etc/skel/.config/openbox
 sed -e 's@<name>Clearlooks</name>@<name>Hiyori-Light</name>@' \
     -e 's@<animateIconify>yes</animateIconify>@<animateIconify>no</animateIconify>@' \
+    -e '/<font place=/,/<\/font>/s@<name>sans</name>@<name>Pretendard</name>@' \
+    -e '/<font place=/,/<\/font>/s@<size>[0-9][0-9]*</size>@<size>11</size>@' \
     "$source" > "$target"
 grep -q '<name>Hiyori-Light</name>' "$target"
+grep -q '<name>Pretendard</name>' "$target"

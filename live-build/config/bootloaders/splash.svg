@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480">
+  <title>Hiyori OS boot menu</title>
+  <rect width="640" height="480" fill="#121b29"/>
+
+  <g transform="translate(77 53) scale(1.15)">
+    <!-- Shared geometry from /usr/share/hiyori/brand/hiyori-mark.svg. -->
+    <rect x="2" y="2" width="60" height="60" rx="15" fill="#3659bd"/>
+    <path fill="#f8fbff" d="M19 17h7v12h12V17h7v30h-7V36H26v11h-7z"/>
+  </g>
+
+  <g font-family="DejaVu Sans">
+    <text x="171" y="86" fill="#f8fbff" font-size="34" font-weight="bold">Hiyori OS</text>
+    <text x="172" y="111" fill="#c0cde2" font-size="15">0.1 Alpha · @ARCHITECTURE@</text>
+    <text x="172" y="130" fill="#a9bbd5" font-size="12">Linux @LINUX_VERSIONS@</text>
+  </g>
+  <path d="M80 157H560" stroke="#36465e"/>
+</svg>

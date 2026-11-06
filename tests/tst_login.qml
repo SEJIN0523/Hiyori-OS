@@ -108,9 +108,12 @@ TestCase {
         compare(authBackend.powerOffCalls, 0);
     }
     function test_keyboard_submit() {
-        findChild(page, "username").text = "hiyori";
+        const username = findChild(page, "username");
+        username.text = "hiyori";
+        username.forceActiveFocus();
         const password = findChild(page, "password");
-        password.forceActiveFocus();
+        keyClick(Qt.Key_Return);
+        verify(password.activeFocus);
         keyClick(Qt.Key_T);
         keyClick(Qt.Key_Return);
         compare(authBackend.calls, 1);
@@ -127,5 +130,20 @@ TestCase {
         const bounds = button.mapToItem(page, 0, 0);
         verify(bounds.x >= 0 && bounds.y >= 0);
         verify(bounds.y + button.height <= page.height);
+    }
+    function test_keyboard_reaches_power_off_on_short_display() {
+        page.width = 420;
+        page.height = 320;
+        const username = findChild(page, "username");
+        username.text = "hiyori";
+        username.forceActiveFocus();
+        for (const name of ["password", "session", "login", "reboot", "poweroff"]) {
+            const control = findChild(page, name);
+            keyClick(Qt.Key_Tab);
+            tryVerify(function() {
+                const bounds = control.mapToItem(page, 0, 0);
+                return control.activeFocus && bounds.y >= 0 && bounds.y + control.height <= page.height;
+            });
+        }
     }
 }

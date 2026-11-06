@@ -25,6 +25,7 @@ firefox-esr
 locales
 fonts-noto-core
 fonts-noto-cjk
+fonts-pretendard
 fcitx5
 fcitx5-hangul
 fcitx5-frontend-qt5

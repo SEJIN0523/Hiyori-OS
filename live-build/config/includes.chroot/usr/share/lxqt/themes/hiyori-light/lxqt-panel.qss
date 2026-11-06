@@ -1,12 +1,57 @@
 /* SPDX-License-Identifier: MIT — original Hiyori theme, no compositor required */
-LXQtPanel #BackgroundWidget { background: #ffffff; border-top: 1px solid #dce3ee; }
+LXQtPanel #BackgroundWidget {
+    background: #ffffff;
+    border-top: 1px solid #dce3ee;
+}
+
 Plugin { padding: 2px; spacing: 4px; }
-Plugin QToolButton { background: transparent; color: #18243a; border: 1px solid transparent; border-radius: 6px; padding: 4px; }
-Plugin QToolButton:hover, Plugin QToolButton:focus { background: #e7eefb; border-color: #346beb; }
-#TaskBar QToolButton:on { background: #e7eefb; border-bottom: 2px solid #346beb; }
-#TaskBar QToolButton[urgent="true"] { border: 2px solid #346beb; }
-QMenu, LXQtFancyMenuWindow { background: #ffffff; color: #18243a; border: 1px solid #dce3ee; padding: 6px; }
+Plugin QToolButton, #TopLevelFancyMenu QToolButton {
+    background: transparent;
+    color: #18243a;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    padding: 5px;
+}
+Plugin QToolButton:hover, #TopLevelFancyMenu QToolButton:hover { background: #eef3fa; }
+Plugin QToolButton:focus, #TopLevelFancyMenu QToolButton:focus { border-color: #346beb; }
+Plugin QToolButton:pressed, #TopLevelFancyMenu QToolButton:pressed { background: #e7eefb; }
+#TaskBar QToolButton { border-bottom-width: 2px; }
+#TaskBar QToolButton:on { background: #e7eefb; border-bottom-color: #346beb; }
+#TaskBar QToolButton[urgent="true"] { border-color: #346beb; }
+#WorldClockContent { color: #18243a; padding: 0 5px; }
+
+QMenu, #TopLevelFancyMenu {
+    background: #ffffff;
+    color: #18243a;
+    border: 1px solid #dce3ee;
+    padding: 6px;
+}
 QMenu::item { padding: 6px 24px; }
-QMenu::item:selected, #FancyMenu QListView::item:selected { background: #e7eefb; color: #18243a; }
-#FancyMenu QLineEdit { padding: 6px; border: 1px solid #dce3ee; border-radius: 6px; }
+QMenu::item:selected { background: #e7eefb; color: #18243a; }
+
+#TopLevelFancyMenu QLineEdit {
+    background: #f5f7fb;
+    color: #18243a;
+    selection-background-color: #e7eefb;
+    selection-color: #18243a;
+    border: 1px solid #aab9cd;
+    border-radius: 7px;
+    min-height: 22px;
+    padding: 4px 8px;
+}
+#TopLevelFancyMenu QLineEdit:focus { border-color: #346beb; }
+#TopLevelFancyMenu QListView {
+    background: transparent;
+    color: #18243a;
+    border: none;
+}
+#TopLevelFancyMenu #CategoryView { background: #f5f7fb; border-radius: 6px; padding: 3px; }
+#TopLevelFancyMenu QListView::item {
+    border: 1px solid transparent;
+    border-radius: 5px;
+    padding: 4px 5px;
+}
+#TopLevelFancyMenu QListView::item:hover { background: #eef3fa; }
+#TopLevelFancyMenu QListView::item:selected { background: #e7eefb; color: #18243a; }
+#TopLevelFancyMenu QListView::item:focus { border-color: #346beb; }
 QToolTip { background: #ffffff; color: #18243a; border: 1px solid #dce3ee; padding: 5px; }
