@@ -27,7 +27,7 @@ lb config --ignore-system-defaults --mode debian \
     --mirror-binary https://deb.debian.org/debian/ \
     --mirror-binary-security https://deb.debian.org/debian-security/ \
     --iso-application 'Hiyori OS' --iso-volume 'Hiyori 0.1 Alpha' \
-    --bootappend-live 'boot=live components locales=ko_KR.UTF-8 keyboard-layouts=us username=hiyori hostname=hiyori' \
+    --bootappend-live 'boot=live components locales=ko_KR.UTF-8 keyboard-layouts=us keyboard-options=korean:ralt_hangul username=hiyori hostname=hiyori' \
     "${profile_options[@]}"
 cp -a "$root/live-build/config/." config/
 if [[ ${#profile_options[@]} != 0 ]]; then

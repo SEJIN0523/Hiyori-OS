@@ -31,7 +31,8 @@ class WorkflowTests(unittest.TestCase):
             subprocess.run([ROOT / 'scripts/configure-iso.sh', directory], check=True,
                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             expected = {'bootstrap': ['LB_DISTRIBUTION="trixie"'],
-                        'binary': ['LB_BOOTLOADERS="syslinux grub-efi"', 'LB_DEBIAN_INSTALLER="none"'],
+                        'binary': ['LB_BOOTLOADERS="syslinux grub-efi"', 'LB_DEBIAN_INSTALLER="none"',
+                                   'keyboard-layouts=us keyboard-options=korean:ralt_hangul'],
                         'chroot': ['LB_SECURITY="true"', 'LB_UPDATES="true"'],
                         'common': ['LB_APT_RECOMMENDS="false"', 'LB_APT_SECURE="true"']}
             for name, values in expected.items():
@@ -42,6 +43,8 @@ class WorkflowTests(unittest.TestCase):
                              'usr/share/sddm/themes/hiyori/Main.qml'):
                 self.assertEqual((directory / 'config/includes.chroot' / relative).read_bytes(),
                                  (ROOT / 'live-build/config/includes.chroot' / relative).read_bytes())
+            fcitx_xcb = directory / 'config/includes.chroot/etc/skel/.config/fcitx5/conf/xcb.conf'
+            self.assertIn('Allow Overriding System XKB Settings=False', fcitx_xcb.read_text())
             self.assertIn('LB_ARCHIVE_AREAS="main"', (directory / 'config/bootstrap').read_text())
             self.assertFalse((directory / 'config/package-lists/x600.list.chroot').exists())
 
