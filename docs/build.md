@@ -44,7 +44,7 @@ root는 debootstrap/chroot/mount와 이미지 내부 파일 소유권·장치 �
 
 ## 4. X600용 펌웨어 포함 ISO
 
-`--x600`은 AMD 그래픽과 Realtek 펌웨어를 포함하는 선택 빌드입니다. 전용 Debian 13 VM의 APT에서 `non-free-firmware`를 아직 사용하지 않는다면 아래 항목을 추가합니다. 기존 `main` 및 서명 검증 설정을 유지합니다.
+`--x600`은 AMD 그래픽, Realtek, Intel AX210 및 MediaTek MT7925 펌웨어와 BlueZ를 포함하는 선택 빌드입니다. 같은 ISO를 X600과 8640HS 노트북의 시험에 사용합니다. 전용 Debian 13 VM의 APT에 `non-free-firmware`가 없다면 아래 항목을 추가합니다. 기존 `main` 및 서명 검증 설정을 유지합니다.
 
 ```sh
 sudo tee /etc/apt/sources.list.d/hiyori-x600-firmware.list >/dev/null <<'EOF'
