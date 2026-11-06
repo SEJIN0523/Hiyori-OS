@@ -16,6 +16,17 @@ class ConfigTests(unittest.TestCase):
         for value in ('--distribution trixie', '--architectures amd64', '--binary-images iso-hybrid', '--archive-areas main', '--debian-installer none', 'sha256sum', 'apt-get --simulate', 'mktemp -d'):
             self.assertIn(value, script)
 
+    def test_live_account_is_created_only_by_debian_live_config(self):
+        config = ROOT / 'live-build/config'
+        packages = (config / 'package-lists/desktop.list.chroot').read_text().splitlines()
+        self.assertIn('user-setup', packages, 'live-config skips account creation without user-setup')
+        script = (ROOT / 'scripts/configure-iso.sh').read_text()
+        self.assertIn('--apt-recommends false', script)
+        self.assertIn('--debian-installer none', script)
+        self.assertRegex(script, r"--bootappend-live 'boot=live components [^']*\busername=hiyori\b")
+        for name in ('passwd', 'shadow', 'pam.d', 'sudoers', 'sudoers.d'):
+            self.assertFalse((config / 'includes.chroot/etc' / name).exists(), name)
+
     def test_no_autologin_or_password_override(self):
         for path in (ROOT / 'live-build/config/includes.chroot').rglob('*'):
             if path.is_file():

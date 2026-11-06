@@ -73,12 +73,19 @@ TestCase {
     }
     function test_failed_login_can_retry() {
         findChild(page, "username").text = "hiyori";
+        const password = findChild(page, "password");
+        password.text = "invalid-test-value";
         page.submit();
         authBackend.loginFailed();
         compare(page.busy, false);
         verify(page.feedback.length > 0);
+        compare(password.text, "");
+        password.text = "retry-test-value";
         page.submit();
         compare(authBackend.calls, 2);
+        compare(authBackend.receivedPassword, "retry-test-value");
+        compare(password.text, "");
+        compare(page.feedback, "");
     }
     function test_no_session_is_rejected() {
         findChild(page, "username").text = "hiyori";

@@ -60,4 +60,12 @@ qemu-system-x86_64 -m 2048 -smp 2 \
 
 Phase 2A 추가 확인: 로그아웃 후 Hiyori SDDM 화면, 잘못된 암호의 오류 표시와 재시도, Tab/Enter 이동, 세션 선택을 확인합니다. Live 자동 로그인 정책 때문에 로그인 화면이 생략될 수 있습니다. 패널의 고정 아이콘·앱 메뉴·트레이·오디오·시계와 테마/팔레트/창 장식/배경 선택이 실제 세션에서 유지되는지 별도로 확인하세요. 성능 비교는 [측정 절차](performance.md)를 사용합니다.
 
+## Phase 2B 회귀 검사
+
+BIOS와 UEFI에서 각각 `bash scripts/check-live-login.sh auto`를 Live 사용자의 터미널에서 실행합니다. 로그아웃한 뒤 잘못된 암호가 거부되는지 확인하고 `hiyori`와 Debian Live 시험용 암호 `live`로 로그인합니다. 같은 스크립트를 `manual`로 실행해 logind에서 `sddm` 세션을 확인합니다. 이 스크립트는 소스 체크아웃이나 별도 읽기 전용 테스트 매체에서 실행할 수 있습니다.
+
+QEMU에 HDA 가상 오디오 장치와 WAV 출력 백엔드를 붙입니다. 사용자 버스와 `pipewire`, `pipewire-pulse`, `wireplumber` 상태, `wpctl status`의 기본 싱크를 기록합니다. LXQt 볼륨을 바꾸고 `pw-play`로 같은 테스트 음원을 두 번 재생해 호스트 WAV에서 실제 신호와 크기 변화를 확인합니다.
+
+라이트와 다크에서 시작 메뉴 SVG, 바탕화면, PCManFM-Qt 아이콘, 패널 및 트레이를 각각 확인합니다. LXQt 메뉴에서 재시작해 같은 펌웨어로 다시 부팅되는지 보고, 종료를 선택해 QEMU가 끝나는지 확인합니다. Live 설치 정책과 후속 설치 요구사항은 [구성 문서](architecture.md)를 참고하세요.
+
 Secure Boot, 실물 Wi-Fi/GPU, 설치기, 설치 후 업데이트는 별도 미검증입니다. 유휴 RAM/CPU는 부팅 후 5분 안정화 뒤 `free -m`, `vmstat 1 60`으로 최소 3회 측정하고 하드웨어·네트워크·경과 시간을 함께 기록합니다. 800 MiB/20초 등의 목표를 측정값으로 보고하지 않습니다.

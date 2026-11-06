@@ -18,9 +18,15 @@ Debian 13/trixie amd64, Debian 기본 Linux 커널, LXQt 2.1 + X11을 대상으�
 
 `main`만 사용합니다. Debian 패키지별 `/usr/share/doc/<package>/copyright`가 라이선스 근거이며, 전체를 하나의 라이선스로 취급하지 않습니다. 별도 독점 자산은 추가하지 않습니다. `non-free-firmware`는 기본 구성에서 제외하므로 일부 Wi-Fi/GPU는 작동하지 않을 수 있습니다. 필요하면 후속 검토에서 패키지·라이선스·배포 조건을 별도로 기록합니다. Steam/Proton은 선택 기능이며 이번 목록에 없습니다.
 
-live-config가 만드는 임시 Live 사용자 및 Debian 기본 Live 인증 정책을 사용합니다. 별도 고정 암호·SSH 서버·설치 후 자동 로그인 설정은 추가하지 않습니다. Live 매체는 물리 접근자가 관리자 권한을 얻을 수 있는 신뢰 경계이며 설치 시스템의 보안 모델이 아닙니다. 실제 사용자, sudo, SDDM 세션 정책은 VM에서 확인해야 합니다. 설치기는 포함하지 않습니다.
+Debian `live-config`는 Live 부팅 인자의 `username=hiyori`를 읽고 `user-setup`으로 임시 계정을 만듭니다. SDDM 자동 로그인은 Debian Live 구성에 맡깁니다. 로그아웃 후 수동 검증에는 Debian Live의 시험용 암호 `live`를 사용합니다. 이 계정은 Live 세션에서 관리자 권한을 얻을 수 있습니다. 설치기는 별도의 사용자 생성과 인증 정책을 구현해야 합니다.
 
-Debian security/updates 소스와 정상 사용자 분리는 유지합니다. nftables 포함만으로 방화벽 정책이 활성화되었다고 주장하지 않습니다. 콘솔·ISO 메타데이터에 더해 LXQt/SDDM 시각적 브랜딩을 적용하며 `/etc/os-release`의 Debian 식별자는 덮어쓰지 않습니다. recommends를 명시적으로 끄는 대신 dbus-x11·libpam-systemd·lxqt-sudo·wpasupplicant 등 세션 필수 요소를 목록에 직접 추가했습니다. 컴포지터나 자체 도크·새 상주 서비스는 추가하지 않았습니다. [UI 설계](ui.md)와 [전용 앱 설계 기반](apps-roadmap.md)을 참고하세요.
+Debian security/updates 소스와 정상 사용자 분리를 유지합니다. nftables 포함만으로 방화벽 정책이 활성화되었다고 주장하지 않습니다. 콘솔과 ISO 메타데이터, LXQt와 SDDM에 Hiyori 브랜딩을 적용합니다. 권장 패키지 자동 설치를 끈 구성에서 필요한 `dbus-user-session`, `libpam-systemd`, `polkitd`, `qt6-svg-plugins`를 직접 지정합니다. PipeWire와 WirePlumber는 systemd 사용자 버스를 사용하고, LXQt 전원 동작은 Debian logind와 Polkit 기본 정책을 따릅니다. [UI 설계](ui.md)와 [전용 앱 설계 기반](apps-roadmap.md)을 참고하세요.
+
+## 다음 단계의 설치 요구사항
+
+- 설치 중 사용자가 새 계정과 암호를 지정하도록 합니다. Live 계정, 시험용 암호, 자동 로그인과 Live sudo 정책은 설치 대상으로 복사하지 않습니다.
+- 서명된 Debian 기본·업데이트·보안 저장소를 설정하고, 설치 및 재부팅 후 보안 업데이트 적용과 실패 복구를 검증합니다.
+- 대상 디스크와 변경 계획을 기록 전에 표시하고 사용자의 확인을 받습니다. 기존 데이터 보존, 사전 백업, 복구 매체와 복원 절차를 별도 가상 디스크로 검증합니다.
 
 ## 재현성
 

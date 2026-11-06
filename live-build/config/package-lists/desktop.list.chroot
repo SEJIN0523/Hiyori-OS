@@ -1,6 +1,7 @@
 # Required desktop; verified against signed trixie indexes, recheck before builds.
 live-boot
 live-config
+user-setup
 systemd-sysv
 linux-image-amd64
 lxqt-core
@@ -30,11 +31,13 @@ fcitx5-frontend-qt6
 fcitx5-frontend-gtk3
 im-config
 libpam-systemd
-dbus-x11
+dbus-user-session
+polkitd
 xdg-user-dirs
 xdg-utils
 lxqt-sudo
 breeze-icon-theme
+qt6-svg-plugins
 qml6-module-qtquick-controls
 qml6-module-qtquick-layouts
 qml6-module-qtquick-window

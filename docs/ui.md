@@ -15,7 +15,7 @@
 - `/usr/share/backgrounds/hiyori`: 외부 참조나 스크립트 없는 작은 SVG 배경 2개.
 - `/usr/share/sddm/themes/hiyori`: Qt6 로그인 UI. 인증 요청과 재시작/종료는 SDDM API에 위임합니다. PAM·sudo 정책·암호·SSH 설정은 변경하지 않습니다. 암호를 기록하지 않고 제출 직후 입력란을 비웁니다.
 
-한국어 로케일은 기존 Live 부팅 인자로, 입력기는 기존 im-config/Fcitx5 설정으로 적용합니다. 새 입력기 자동 시작 항목을 중복 추가하지 않습니다. LXQt 정책 인증 에이전트·NetworkManager·오디오·전원 관리·보안 업데이트를 제거하지 않습니다. 권장 패키지 자동 설치를 끈 대신 libpam-systemd, dbus-x11, Wi-Fi supplicant, lxqt-sudo 등을 필수 목록에 명시했습니다.
+한국어 로케일은 Live 부팅 인자로, 입력기는 im-config와 Fcitx5 설정으로 적용합니다. Debian `libpam-systemd`와 `dbus-user-session`이 LXQt 사용자 세션을 구성합니다. Qt6에서 SVG 배경과 아이콘을 읽을 수 있도록 `qt6-svg-plugins`를 포함합니다.
 
 ## 라이트·다크 선택
 
