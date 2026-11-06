@@ -42,6 +42,30 @@ class WorkflowTests(unittest.TestCase):
                              'usr/share/sddm/themes/hiyori/Main.qml'):
                 self.assertEqual((directory / 'config/includes.chroot' / relative).read_bytes(),
                                  (ROOT / 'live-build/config/includes.chroot' / relative).read_bytes())
+            self.assertIn('LB_ARCHIVE_AREAS="main"', (directory / 'config/bootstrap').read_text())
+            self.assertFalse((directory / 'config/package-lists/x600.list.chroot').exists())
+
+    @unittest.skipUnless(shutil.which('lb'), 'actual live-build is not installed')
+    def test_x600_build_is_opt_in_with_signed_efi_and_explicit_firmware(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            subprocess.run([ROOT / 'scripts/configure-iso.sh', '--x600', directory], check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            config = directory / 'config'
+            generated = '\n'.join((config / name).read_text() for name in ('bootstrap', 'binary', 'chroot'))
+            for setting in ('LB_ARCHIVE_AREAS="main non-free-firmware"',
+                            'LB_PARENT_ARCHIVE_AREAS="main non-free-firmware"',
+                            'LB_FIRMWARE_CHROOT="false"', 'LB_FIRMWARE_BINARY="false"',
+                            'LB_UEFI_SECURE_BOOT="enable"', 'LB_DEBIAN_INSTALLER="none"'):
+                self.assertIn(setting, generated)
+            packages = (config / 'package-lists/x600.list.chroot').read_text().splitlines()
+            self.assertEqual({name for name in packages if name.startswith('firmware-')},
+                             {'firmware-amd-graphics', 'firmware-realtek', 'firmware-linux-free',
+                              'firmware-ath9k-htc', 'firmware-carl9170'})
+            for name in ('collect-live-hardware.sh', 'measure-idle.py'):
+                script = config / 'includes.chroot/usr/local/lib/hiyori-live-qa' / name
+                self.assertEqual(script.read_bytes(), (ROOT / 'scripts' / name).read_bytes())
+                self.assertTrue(os.access(script, os.X_OK))
 
     def make_repository(self, path):
         path.mkdir()

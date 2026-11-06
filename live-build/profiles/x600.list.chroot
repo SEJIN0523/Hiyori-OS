@@ -1,0 +1,15 @@
+# Official Debian firmware for Radeon 760M and X600 RTL8125 Ethernet.
+firmware-amd-graphics
+firmware-realtek
+
+# Keep the main firmware from the baseline without live-build's broad auto-selection.
+firmware-ath9k-htc
+firmware-carl9170
+firmware-linux-free
+
+# Read-only hardware diagnosis tools for the Live test image.
+pciutils
+usbutils
+mesa-utils
+ethtool
+rfkill

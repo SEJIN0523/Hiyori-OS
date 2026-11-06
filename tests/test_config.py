@@ -13,7 +13,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_build_contract(self):
         script = '\n'.join((ROOT / f'scripts/{name}.sh').read_text() for name in ('build-iso', 'configure-iso', 'check-packages'))
-        for value in ('--distribution trixie', '--architectures amd64', '--binary-images iso-hybrid', '--archive-areas main', '--debian-installer none', 'sha256sum', 'apt-get --simulate', 'mktemp -d'):
+        for value in ('--distribution trixie', '--architectures amd64', '--binary-images iso-hybrid', '--archive-areas', '--debian-installer none', 'sha256sum', 'apt-get --simulate', 'mktemp -d'):
             self.assertIn(value, script)
 
     def test_live_account_is_created_only_by_debian_live_config(self):
