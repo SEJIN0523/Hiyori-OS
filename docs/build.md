@@ -4,7 +4,7 @@
 
 ## 1. 공식 도구 설치
 
-아래 명령은 권한을 가진 전용 VM에서 실행할 절차이며 이 클라우드에서는 설치하거나 ISO를 빌드하지 않았습니다. APT 소스에 trixie/main, trixie-updates/main, trixie-security/main을 유지하고 서명·TLS 검증을 끄지 마세요. 다운로드는 공식 `https://deb.debian.org/debian/` 및 `https://deb.debian.org/debian-security/`를 사용합니다.
+아래 명령은 권한을 가진 전용 VM에서 실행합니다. APT 소스에 trixie/main, trixie-updates/main, trixie-security/main과 서명·TLS 검증을 유지합니다. 다운로드는 공식 `https://deb.debian.org/debian/` 및 `https://deb.debian.org/debian-security/`를 사용합니다.
 
 ```sh
 sudo apt-get update
@@ -42,7 +42,25 @@ root는 debootstrap/chroot/mount와 이미지 내부 파일 소유권·장치 �
 
 초기 실패에도 로그 디렉터리는 생성됩니다. 검사 실패 시 ISO나 빌드 작업 디렉터리는 만들지 않습니다. 기본 병렬화/재사용/자동 삭제는 없습니다. 파이프로 로그를 남기면서 빌드의 실패 종료 코드를 보존하며 로그 기록 오류도 실패로 처리합니다. 로그는 Git 제외 대상이고 공유 전에 개인 정보 여부를 검토해야 합니다.
 
-## 4. 실패 진단, 재시도와 정리
+## 4. X600용 펌웨어 포함 ISO
+
+`--x600`은 AMD 그래픽과 Realtek 펌웨어를 포함하는 선택 빌드입니다. 전용 Debian 13 VM의 APT에서 `non-free-firmware`를 아직 사용하지 않는다면 아래 항목을 추가합니다. 기존 `main` 및 서명 검증 설정을 유지합니다.
+
+```sh
+sudo tee /etc/apt/sources.list.d/hiyori-x600-firmware.list >/dev/null <<'EOF'
+deb https://deb.debian.org/debian trixie non-free-firmware
+deb https://deb.debian.org/debian trixie-updates non-free-firmware
+deb https://deb.debian.org/debian-security trixie-security non-free-firmware
+EOF
+sudo apt-get update
+./scripts/check-packages.sh --x600
+./scripts/configure-iso.sh --x600 /tmp/hiyori-x600-config-check
+sudo ./scripts/build-iso.sh --x600
+```
+
+프로필의 패키지는 `live-build/profiles/x600.list.chroot`에 있습니다. live-build의 펌웨어 일괄 선정을 끄고 이 목록을 사용합니다. 서명된 UEFI 부트로더를 요구하는 `--uefi-secure-boot enable`을 적용하며, 최종 파일명은 `hiyori-os-0.1-alpha-amd64-x600-run.XXXXXXXX.iso`입니다. 가상머신 결과와 실물 테스트 항목은 [X600 USB Live 검증](x600-live.md)에서 구분합니다.
+
+## 5. 실패 진단, 재시도와 정리
 
 로그의 최초 실패 명령을 확인하고 네트워크·APT 후보·권한·공간·도구 버전 중 원인을 수정하세요. 같은 실패를 그대로 반복하지 않습니다. 기본 재시도는 `sudo ./scripts/build-iso.sh`로 새 작업 디렉터리를 생성하므로 이전 결과를 파괴하지 않습니다. 부분 chroot 자동 재개는 지원하지 않습니다.
 
@@ -54,4 +72,4 @@ sudo lb clean --purge
 findmnt -R "$PWD"
 ```
 
-mount가 남아 있거나 정리에 실패하면 해당 경로를 삭제하지 말고 원인을 먼저 조사하세요. 자동 `rm -rf`, 물리 디스크 포맷이나 USB 기록 기능은 제공하지 않습니다. 실제 ISO가 생성되면 [VM 검증 계획](test-plan.md)을 따릅니다. 바이트 단위 재현성 및 Secure Boot는 별도 미검증입니다.
+mount가 남아 있거나 정리에 실패하면 해당 경로를 삭제하지 말고 원인을 먼저 조사하세요. 자동 `rm -rf`, 물리 디스크 포맷이나 USB 기록 기능은 제공하지 않습니다. 실제 ISO가 생성되면 [VM 검증 계획](test-plan.md)을 따릅니다. 바이트 단위 재현성과 실물 Secure Boot는 별도 검증이 필요합니다.

@@ -16,7 +16,7 @@ Debian 13/trixie amd64, Debian 기본 Linux 커널, LXQt 2.1 + X11을 대상으�
 
 ## 보안과 라이선스
 
-`main`만 사용합니다. Debian 패키지별 `/usr/share/doc/<package>/copyright`가 라이선스 근거이며, 전체를 하나의 라이선스로 취급하지 않습니다. 별도 독점 자산은 추가하지 않습니다. `non-free-firmware`는 기본 구성에서 제외하므로 일부 Wi-Fi/GPU는 작동하지 않을 수 있습니다. 필요하면 후속 검토에서 패키지·라이선스·배포 조건을 별도로 기록합니다. Steam/Proton은 선택 기능이며 이번 목록에 없습니다.
+기본 빌드는 `main`을 사용합니다. 일부 Wi-Fi와 GPU에는 추가 펌웨어가 필요합니다. [X600 선택 빌드](x600-live.md)는 Debian 공식 `non-free-firmware`에서 AMD 그래픽과 Realtek 펌웨어를 명시적으로 포함합니다. Debian 패키지별 라이선스는 `/usr/share/doc/<package>/copyright`에서 확인합니다. Steam/Proton은 선택 기능이며 이번 목록에 없습니다.
 
 Debian `live-config`는 Live 부팅 인자의 `username=hiyori`를 읽고 `user-setup`으로 임시 계정을 만듭니다. SDDM 자동 로그인은 Debian Live 구성에 맡깁니다. 로그아웃 후 수동 검증에는 Debian Live의 시험용 암호 `live`를 사용합니다. 이 계정은 Live 세션에서 관리자 권한을 얻을 수 있습니다. 설치기는 별도의 사용자 생성과 인증 정책을 구현해야 합니다.
 

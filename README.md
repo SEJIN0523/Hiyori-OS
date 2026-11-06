@@ -2,19 +2,15 @@
 
 Debian 13 (trixie) 기반 amd64 LXQt 데스크톱 배포판 프로젝트입니다. 자체 커널을 개발하는 프로젝트가 아닙니다.
 
-현재는 **Phase 1.5 빌드 개선 및 Phase 2A UI 기초 구현** 상태입니다. 기존 Phase 0~1 커밋을 보존하며 LXQt 위에 가벼운 Hiyori 라이트·다크 테마, 패널과 로그인 화면을 구성했습니다. **실제 ISO 빌드와 BIOS/UEFI 부팅은 미완료이며 Phase 1 완료를 주장하지 않습니다.** 설치기, 자체 업데이트 앱, 게임 호환 기능은 구현하지 않습니다.
+Phase 2B에서 실제 ISO를 빌드하고 QEMU BIOS와 UEFI에서 LXQt 세션을 검증했습니다. **Phase 2C**에서는 이 소스를 바탕으로 X600 계열의 USB Live 검증을 준비합니다. 기본 빌드와 AMD·Realtek 펌웨어를 포함하는 선택 빌드를 제공합니다.
 
-이번 범위는 [Phase 1.5 / 2A 개발지시서](Hiyori_OS_Phase_1.5_2A_개발지시서.md)에 따르며 기존 AGENTS.md와 Phase 0~1 지시서도 보존합니다.
+기존 작업 범위와 검증 이력은 [Phase 1.5 / 2A 개발지시서](Hiyori_OS_Phase_1.5_2A_개발지시서.md) 및 [Phase 2B PR](https://github.com/SEJIN0523/Hiyori-OS/pull/1)에서 확인할 수 있습니다.
 
 ## 검증 상태
 
-- 통과: 기존 5개를 포함한 Python 검증 19개, Bash/POSIX 셸 문법, ShellCheck 0.10.0.
-- 통과: 서명 검증된 Debian trixie 인덱스에서 필수 패키지 42개 후보와 의존성 시뮬레이션, 실제 live-build 옵션 파서와 구성 생성.
-- 통과: Qt6 UI 동작 8개 테스트(init/cleanup 포함 10개), 라이트·다크 offscreen 렌더. SDDM greeter test-mode에서 테마 로드도 확인했습니다.
-- 미완료: 실제 ISO 빌드, BIOS 부팅, UEFI 부팅. 생성된 ISO·크기·SHA-256 기록은 없습니다.
-- 미검증: 실제 chroot 설치, PAM 인증·로그인·LXQt 전체 세션·한글 입력·네트워크·오디오·종료, 성능과 하드웨어 호환성.
-
-검증 범위·사용한 도구·환경 제약은 [검증 기록](docs/verification-phase-1.5-2a.md)에 정리했습니다. UI mock 테스트나 구성 생성 성공은 실제 인증·부팅의 증거가 아닙니다.
+- Phase 2B QEMU BIOS·UEFI에서 Live 로그인, 데스크톱, 네트워크, 입력, 오디오와 전원 동작을 확인했습니다.
+- X600 실물 그래픽, 네트워크, 오디오, USB와 전원 기능은 미검증입니다. [X600 USB 제작·검증 절차](docs/x600-live.md)에서 시험 결과를 기록할 수 있습니다.
+- [Phase 1.5 / 2A 검증 기록](docs/verification-phase-1.5-2a.md)은 해당 단계에서 수행한 구성과 UI 검사를 보관합니다.
 
 ## 시작
 
