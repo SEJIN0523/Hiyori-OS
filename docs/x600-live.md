@@ -2,6 +2,8 @@
 
 대상은 Ryzen 5 8600G를 사용하는 ASRock X600과 Ryzen 5 8640HS 노트북입니다. 두 CPU는 Radeon 760M을 사용합니다. DeskMini X600과 DeskMeet X600의 공개 사양에는 RTL8125BG 2.5GbE가 있습니다. X600의 Intel AX210은 장착 여부를 확인해야 하며, 노트북도 MT7925의 PCI 장치와 Bluetooth의 USB 장치를 각각 확인합니다. [AMD 8600G](https://www.amd.com/en/products/processors/desktops/ryzen/8000-series/amd-ryzen-5-8600g.html) · [AMD 8640HS](https://www.amd.com/en/products/processors/laptop/ryzen/8000-series/amd-ryzen-5-8640hs.html) · [DeskMini X600](https://asrock.com/nettop/AMD/DeskMini%20X600%20Series/index.us.asp) · [DeskMeet X600](https://www.asrock.com/Nettop/AMD/DeskMeet%20X600%20Series/)
 
+[PR #3 빌드의 사용자 8640HS 실물 시험 기록과 수정 ISO의 한/영 키 재시험](verification-phase-2c-8640hs.md)은 별도로 관리합니다. 아래 검증표는 시험할 ISO별로 새로 작성합니다.
+
 ## 1. 이미지 선택
 
 | 이미지 | 언제 사용하는가 | 펌웨어 |

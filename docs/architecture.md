@@ -11,7 +11,7 @@ Debian 13/trixie amd64, Debian 기본 Linux 커널, LXQt 2.1 + X11을 대상으�
 | 파일/터미널 | pcmanfm-qt, qterminal | Qt 환경 통합 |
 | 네트워크 | network-manager, nm-tray | GUI 연결; 실제 무선 장비 검증 필요 |
 | 오디오/전원 | pipewire-audio, wireplumber, pavucontrol-qt, lxqt-powermanagement | Debian 구성 활용 |
-| 한국어 | fonts-noto-core, fonts-noto-cjk, fcitx5-hangul, Qt/GTK 입력 프런트엔드 | 한영 전환; Fcitx 사용자 프로필에 US/한글 등록 |
+| 한국어 | fonts-noto-core, fonts-noto-cjk, fcitx5-hangul, Qt/GTK 입력 프런트엔드 | Fcitx 사용자 프로필에 US/한글 등록. 기본 Live에서 오른쪽 Alt와 Ctrl+Space로 한/영 전환 |
 | 브라우저 | firefox-esr | Debian 보안 유지보수 경로 |
 
 ## 보안과 라이선스
@@ -27,6 +27,8 @@ Debian security/updates 소스와 정상 사용자 분리를 유지합니다. nf
 - 설치 중 사용자가 새 계정과 암호를 지정하도록 합니다. Live 계정, 시험용 암호, 자동 로그인과 Live sudo 정책은 설치 대상으로 복사하지 않습니다.
 - 서명된 Debian 기본·업데이트·보안 저장소를 설정하고, 설치 및 재부팅 후 보안 업데이트 적용과 실패 복구를 검증합니다.
 - 대상 디스크와 변경 계획을 기록 전에 표시하고 사용자의 확인을 받습니다. 기존 데이터 보존, 사전 백업, 복구 매체와 복원 절차를 별도 가상 디스크로 검증합니다.
+
+[Phase 3 SSD 설치 요구사항과 가상 디스크 검증 기준](phase-3-ssd-requirements.md)을 참고하세요.
 
 ## 재현성
 
