@@ -1,34 +1,23 @@
-# AGENTS.md — Hiyori OS
+# AGENTS.md — Hiyori OS 작업 규칙
 
-## Mission
-Build **Hiyori OS**, a lightweight, elegant, stable x86-64 Linux desktop distribution. The first milestone is a **reproducible Debian 13 (trixie) LXQt Live ISO**. Use existing Linux components. Never imply this is a from-scratch kernel.
+Hiyori OS는 Debian 13 (trixie) 기반 amd64 LXQt Live 배포판입니다. 기존 Debian 커널과 LXQt·Openbox·SDDM을 사용합니다. 현재 개발 단계와 검증 근거는 [프로젝트 현황](docs/PROJECT_STATUS.md)을 따릅니다.
 
-Read `Hiyori_OS_개발지시서.md` before making changes. In case of conflict, prioritize data protection, security, and honest verification.
+## 작업 시작
 
-## Working rules
-1. Prefer small, reviewable changes and documented, repeatable scripts.
-2. Verify package names, live-build option flags, required privileges, and output paths using the actually available toolchain. Do not guess silently.
-3. Protect the user's Windows installation and physical drives. Never execute disk-wiping, partitioning, formatting, raw imaging, or bootloader-modifying commands on host devices. No `dd`, `mkfs`, `parted`, `wipefs`, or host `grub-install` without a future, explicit user request.
-4. Build in an isolated Linux host or VM. Cloud may lack root/mount/loop device privileges. Report these constraints accurately; never fabricate an ISO or test log.
-5. Never commit ISO/images, caches, logs containing secrets, authentication tokens, private files, or large generated artifacts. Update `.gitignore` accordingly.
-6. Keep Debian security updates and normal user separation intact. Do not sacrifice security for a memory benchmark.
-7. Default to Korean-friendly text/input support while retaining English compatibility.
-8. Keep custom UI enhancements for later phases; prioritize an actually bootable LXQt system.
-9. All claims must be supported by tests or clearly marked as not tested. No fake screenshots, checksums, or boot results.
-10. Do not introduce proprietary assets or unreviewed third-party code/licenses.
+1. **변경 전에 [PROJECT_STATUS.md](docs/PROJECT_STATUS.md)를 읽습니다.** 원격 브랜치와 로컬 시험, 실제 빌드 커밋, 미검증 항목을 구분합니다. [DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md)에서 기술 결정과 이전 시험을 확인합니다.
+2. [초기 개발지시서](Hiyori_OS_개발지시서.md)와 [Phase 1.5/2A 개발지시서](Hiyori_OS_Phase_1.5_2A_개발지시서.md)의 설계·안전 기준을 확인합니다. 단계별 계획과 오래된 검증 기록은 해당 시점의 근거로 읽습니다.
+3. GitHub의 현재 PR 베이스·HEAD와 작업 트리의 변경 상태를 확인합니다. 진행 중인 작업과 맞는 기준에서 작은 변경을 만들고, 의존 PR을 기록합니다. 기존 커밋과 사용자 변경을 보존하며 `main` 직접 수정이나 기존 PR 병합은 별도 요청에 따릅니다.
 
-## Scope: current phase
-- Project scaffolding, architecture and build documentation.
-- Debian live-build configuration and package selection.
-- `scripts/preflight.sh`, `scripts/build-iso.sh`, `scripts/test-config.sh` and minimal smoke-test guidance.
-- Static checks; actual ISO build and VM boot tests **only if feasible in the available environment**.
+## 구현과 검증
 
-Do **not** build a custom kernel, installer, app store, updater, or game anti-cheat workaround in Phase 0–1.
+- 작업 범위를 해당 단계와 사용자 요청에 맞춥니다. 필요한 Debian 패키지 이름, Live Build 옵션, 권한 및 출력 경로는 실제 도구에서 확인합니다. 공식 Debian 패키지와 기존 구성요소를 우선 사용합니다.
+- 호스트 Windows 디스크·파티션·부트로더와 보존할 디스크를 보호합니다. 빌드와 부팅 검증은 격리된 Debian 13 amd64 VM 또는 검증 환경에서 수행합니다. 실물 디스크 기록이나 포맷, USB 기록, 호스트 `grub-install`에는 명시적 사용자 승인이 필요합니다.
+- Debian 보안 업데이트와 사용자 권한 분리를 유지합니다. 한국어 입력과 영문 배열 호환을 함께 점검합니다. Live 시험 계정·기본 암호·자동 로그인 정책은 설치 OS 계정과 분리합니다.
+- 최소 변경과 재현 가능한 검증을 우선합니다. 도구·권한·장치가 없어 시험할 수 없으면 제약과 재현 절차를 남깁니다. VM 결과, 사용자 실물 보고, 자동 시험, 미검증을 별도로 기록합니다.
+- ISO·캐시·개인 파일·인증정보와 대용량 원자료는 Git 밖에 둡니다. 산출물은 커밋·크기·SHA-256 및 접근 가능한 보관 위치로 식별합니다. 에셋의 라이선스와 배포 조건을 확인합니다.
 
-## Report template
-- Changed files and design choices
-- Commands run and actual results
-- ISO artifact details (ONLY if genuinely built)
-- Verified / failed / not tested items
-- Cloud/environment limitations
-- Next steps
+## 작업 종료
+
+1. **[PROJECT_STATUS.md](docs/PROJECT_STATUS.md)**에 기준 브랜치·커밋과 PR, 현재 단계, 구현 여부, 검증 환경과 결과, 미해결 항목, 다음 우선순위를 갱신합니다. 새 ISO가 있으면 빌드 커밋·명령·크기·SHA-256·보관 위치를 명시합니다. 로컬 결과에는 원격 반영 여부를 적습니다.
+2. **[DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md)**에 날짜와 단계, 주요 변경·결정 이유, 커밋이나 PR, 검증 근거를 추가합니다. 기존 문서와 이력은 보존합니다. 오류가 발견되면 정정 시점과 근거를 남깁니다.
+3. 문서의 링크, 참조 커밋과 검증 범위를 점검합니다. 변경 파일, 실행한 검사, 통과·실패·미검증, 확인된 산출물, 남은 제약을 작업 결과에 명시합니다.
