@@ -1,9 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
-<title>Hiyori — Dawn (light)</title>
-<desc>Original Hiyori OS artwork. SPDX-License-Identifier: MIT.</desc>
-<rect width="1920" height="1080" fill="#f5f7fb"/>
-<circle cx="1520" cy="700" r="450" fill="#e7eefb"/>
-<circle cx="1520" cy="700" r="270" fill="#ffffff"/>
-<path d="M0 900 C500 750 1000 1090 1920 830 V1080 H0Z" fill="#ffffff"/>
-<path d="M1370 700 H1670 M1520 550 V850" fill="none" stroke="#346beb" stroke-width="12" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440">
+  <title>Soft Dawn A — Still Ridge</title>
+  <desc>Original Hiyori OS wallpaper study. SPDX-License-Identifier: MIT.</desc>
+  <defs>
+    <linearGradient id="sky" x1="160" y1="150" x2="2480" y2="1070" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f9f8f6"/>
+      <stop offset=".58" stop-color="#f7f6fa"/>
+      <stop offset="1" stop-color="#ede9f7"/>
+    </linearGradient>
+    <linearGradient id="ridge" x1="260" y1="1040" x2="2560" y2="575" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f3f1f8"/>
+      <stop offset=".46" stop-color="#ebe7f6"/>
+      <stop offset=".78" stop-color="#ded9f0"/>
+      <stop offset="1" stop-color="#f2e3ed"/>
+    </linearGradient>
+    <linearGradient id="mist" x1="1080" y1="785" x2="1360" y2="1390" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e9e4f6"/>
+      <stop offset=".55" stop-color="#ede9f7"/>
+      <stop offset="1" stop-color="#f4f2fa"/>
+    </linearGradient>
+    <linearGradient id="foreground" x1="1350" y1="1050" x2="1340" y2="1440" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ebe7f5"/>
+      <stop offset=".76" stop-color="#f6f4fa"/>
+      <stop offset="1" stop-color="#f8f6fa"/>
+    </linearGradient>
+  </defs>
+  <rect width="2560" height="1440" fill="url(#sky)"/>
+  <path d="M0 1062 C331 1017 594 854 889 859 C1198 865 1407 1014 1657 909 C1974 776 2151 520 2560 548 V1440 H0Z"
+        fill="url(#ridge)"/>
+  <path d="M0 1170 C339 1041 654 972 960 1014 C1267 1055 1502 1127 1777 1012 C2028 908 2303 753 2560 807 V1440 H0Z"
+        fill="url(#mist)"/>
+  <path d="M0 1317 C370 1199 729 1142 1108 1176 C1510 1212 1682 1298 2002 1208 C2228 1144 2372 1049 2560 1046 V1440 H0Z"
+        fill="url(#foreground)"/>
+  <path d="M0 1317 C370 1199 729 1142 1108 1176 C1510 1212 1682 1298 2002 1208 C2228 1144 2372 1049 2560 1046"
+        fill="none" stroke="#ffffff" stroke-width="2" stroke-opacity=".42"/>
 </svg>

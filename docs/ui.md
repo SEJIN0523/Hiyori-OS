@@ -12,7 +12,7 @@
 - `/etc/skel/.config/pcmanfm-qt/lxqt/settings.conf`: Home/Trash만 표시, 이중 클릭, 로컬 파일만 썸네일, 자동 실행 금지. Debian `gvfs`가 PCManFM-Qt의 휴지통 바로가기와 파일을 휴지통으로 이동하는 기능을 제공합니다.
 - `/usr/share/lxqt/themes/hiyori-{light,dark}` 및 `/usr/share/lxqt/palettes/Hiyori-{Light,Dark}`: 패널/알림/실행기 QSS와 실제 LXQt 팔레트 형식.
 - `/usr/share/themes/Hiyori-{Light,Dark}/openbox-3`에는 창 장식이 있습니다. 빌드 hook은 Debian 기본 `rc.xml`에서 새 사용자용 테마, 제목 표시줄 글꼴과 최소화 애니메이션을 설정합니다. 키보드·마우스 바인딩과 기존 사용자 파일은 보존됩니다.
-- `/usr/share/backgrounds/hiyori`: 외부 참조나 스크립트 없는 작은 SVG 배경 2개.
+- `/usr/share/backgrounds/hiyori`에는 정적 SVG 배경 두 장이 있습니다. `dawn-light.svg`는 Soft Dawn L1 (Still Ridge), `dawn-dark.svg`는 Midnight Flow D2 (Night Drape)입니다. 두 원본은 2560×1440 벡터 좌표계를 사용하며 PCManFM-Qt가 기존 배경 설정으로 표시합니다.
 - `/usr/share/sddm/themes/hiyori`의 Qt6 로그인 화면은 창 높이에 맞춰 스크롤되며 키보드 포커스를 표시합니다. 인증과 재시작·종료는 기존 SDDM API에 위임하고 암호 입력란은 제출 직후 비웁니다.
 - GTK3 설정은 Adwaita와 Breeze, Pretendard 11을 사용합니다. Fcitx5 후보 창은 Classic UI의 글꼴 설정을 사용합니다. XKB 한/영 키와 Fcitx5 전환키는 Phase 2C의 설정을 따릅니다.
 - `live-build/config/bootloaders/splash.svg`는 BIOS ISOLINUX와 UEFI GRUB 메뉴가 공유하는 원본입니다. Debian Live Build가 각 메뉴 해상도에 맞게 PNG를 생성합니다. 로그인 화면에서 쓰는 H 마크는 `/usr/share/hiyori/brand/hiyori-mark.svg`에 있습니다. 부팅 진단을 바로 볼 수 있도록 Plymouth 없이 Debian 부팅 출력을 사용합니다.
