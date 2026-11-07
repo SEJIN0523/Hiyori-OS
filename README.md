@@ -35,4 +35,4 @@ sudo ./scripts/build-iso.sh
 - [성능 비교 절차](docs/performance.md)
 - [전용 앱 설계 기반](docs/apps-roadmap.md)
 
-이 환경은 이미 격리된 체크아웃을 사용합니다. 별도 Git worktree는 필요하지 않습니다. ISO·캐시·빌드 로그·개인 인증정보는 Git에 추가하지 않습니다.
+작업 범위에 맞는 기준 브랜치에서 시작합니다. ISO·캐시·빌드 로그·개인 인증정보는 Git 밖에 보관합니다.

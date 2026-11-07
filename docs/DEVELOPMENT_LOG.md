@@ -39,7 +39,8 @@
 
 - Midnight와 Blossom을 공식 테마의 디자인 방향으로 정했습니다. 2D-3에서는 저대비 정적 배경, 단순한 선 아이콘, 좁아진 패널, 하나의 표면처럼 정리한 시작 메뉴와 얇은 창 프레임을 시험했습니다. 1366×768과 1920×1080 기본 배율의 실제 LXQt·SDDM 시안을 로컬에서 확인했습니다.
 - 첫 Picom 실험은 로컬 커밋 `43e801a`에서 선택 실행으로 분리했습니다. Debian 13 Picom 12.5-1의 XRender로 7px 창 외곽을 적용했고, Blossom QEMU에서 전체화면과 패널·바탕화면 제외 및 설정 오류 뒤의 복구를 확인했습니다. 유휴·표시 시간 측정과 범위는 [현황](PROJECT_STATUS.md#phase-2d-3-로컬-디자인과-picom)에 있습니다.
-- 7px가 잘린 인상이라는 검토 의견을 받고 9·10px, 1px 외곽선, Openbox 제목 표시줄 색, 얕은 그림자를 비교하는 후속 시험을 분리했습니다. 디자인 원본과 Picom 작업은 GitHub에 반영된 Phase 2D 배경 승인 빌드와 별개입니다.
+- 7px가 잘린 인상이라는 검토 의견을 받고 9·10px, 1px 외곽선, Openbox 제목 표시줄과 구분선의 색, 얕은 그림자를 두 테마에서 비교했습니다. 앱 창과 바탕화면이 일부 X11 창 유형을 공유할 수 있어, 후속 시험 규칙에서 패널과 바탕화면을 명시적으로 제외했습니다. 디자인 원본과 Picom 시험 설정은 GitHub에 반영된 Phase 2D 배경 승인 빌드와 별개입니다. [비교 조건과 측정](PROJECT_STATUS.md#phase-2d-3-로컬-디자인과-picom)
+- XRender의 마스크가 Openbox의 기존 1px 경계도 함께 자르므로 모서리의 벡터 외곽선을 별도로 그리기 어렵습니다. QEMU 소프트웨어 렌더링에서 GLX의 검은 화면과 프레임 잔류를 확인해 XRender를 검토 경로로 유지했습니다. [Picom 12.5 XRender 소스](https://raw.githubusercontent.com/yshui/picom/v12.5/src/backend/xrender/xrender.c)
 
 ## 2026-11-07 · 인수인계 규칙 정리
 
