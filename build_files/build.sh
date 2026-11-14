@@ -248,6 +248,22 @@ if [ -f "$DOLPHIN_DESKTOP" ]; then
     fi
 fi
 
+# 파일 탐색기를 깔끔하게
+# - 아래쪽 상태 표시줄(항목 개수)은 끔. 메뉴 → "상태 표시줄 표시"로 다시 켤 수 있음
+# - 도구 모음은 아이콘만 ("나누기" 같은 글자 없이)
+# - 왼쪽 목록은 첫 로그인 때 /usr/libexec/hiyori/places가 만듦 (hiyori-setup에서 실행)
+set_default dolphinrc General ShowStatusBar Disabled
+for dir in "${KDE_DIRS[@]}"; do
+    kwriteconfig6 --file "$dir/dolphinrc" --group MainWindow --group "Toolbar mainToolBar" --key ToolButtonStyle IconOnly
+done
+command -v python3 >/dev/null || { echo "python3 없음: 파일 탐색기 왼쪽 목록 설정이 동작하지 않음"; exit 1; }
+
+# 홈의 "공개"와 "서식" 폴더는 만들지 않음 (거의 쓰지 않고 홈만 어지럽힘)
+USER_DIRS=/etc/xdg/user-dirs.defaults
+test -f "$USER_DIRS"
+sed -i -E '/^(TEMPLATES|PUBLICSHARE)=/d' "$USER_DIRS"
+cat "$USER_DIRS"
+
 # KDE Connect: 같은 Wi-Fi의 휴대폰이 PC를 찾을 수 있도록 방화벽에서 해당 서비스만 허용
 if command -v firewall-offline-cmd >/dev/null; then
     if firewall-offline-cmd --get-services | tr ' ' '\n' | grep -qx kdeconnect; then
@@ -298,7 +314,7 @@ grep -q 'plymouth/script.so' /tmp/initrd.txt || { echo "initramfs에 plymouth sc
 chmod +x /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme \
     /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify \
     /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
-    /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/login-wallpaper
+    /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/login-wallpaper /usr/libexec/hiyori/places
 # 관리자 권한 도우미의 정책 파일이 올바른 XML인지 확인
 python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" /usr/share/polkit-1/actions/org.hiyori.policy
 # 도구들이 쓰는 명령이 이미지에 있는지 확인

@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""파일 탐색기 왼쪽 목록을 Hiyori 기본 구성으로 만듭니다 (첫 로그인 때 한 번).
+
+- 위치: 홈, 바탕화면, 문서, 다운로드, 사진, 음악, 비디오, 휴지통
+- 원격(네트워크), 최근, 내장 디스크(장치) 묶음은 숨김. USB 같은 이동식 장치는 그대로 보임.
+  숨긴 묶음은 목록에서 오른쪽 클릭 → "모든 항목 보이기"로 다시 볼 수 있습니다.
+- 이름은 실제 폴더 이름을 씁니다 ("바탕 화면"이 아니라 "바탕화면"으로 나와 좁은 목록에서도 잘리지 않음).
+
+목록 파일(~/.local/share/user-places.xbel)이 이미 있으면 아무것도 하지 않습니다.
+형식과 키 이름은 KIO의 kfileplacesmodel.cpp를 따릅니다 (kde_places_version 4).
+"""
+import os
+import subprocess
+import time
+from pathlib import Path
+from urllib.parse import quote
+from xml.sax.saxutils import escape
+
+home = Path.home()
+data = Path(os.environ.get("XDG_DATA_HOME") or home / ".local" / "share")
+target = data / "user-places.xbel"
+if target.exists():
+    raise SystemExit(0)
+
+# 사용자 폴더(바탕화면, 문서 ...)가 아직 없으면 먼저 만듦
+try:
+    subprocess.run(["xdg-user-dirs-update"], check=False)
+except FileNotFoundError:
+    pass
+
+
+def xdg_dir(name):
+    try:
+        out = subprocess.run(["xdg-user-dir", name], capture_output=True, text=True, check=False).stdout.strip()
+    except FileNotFoundError:
+        return None
+    p = Path(out) if out else None
+    # 설정에서 빠진 폴더는 홈으로 나오므로 건너뜀
+    return p if p and p.is_dir() and p != home else None
+
+
+def url(path):
+    return "file://" + quote(str(path))
+
+
+stamp = int(time.time())
+items = []
+
+
+def add(href, title, icon, system):
+    n = len(items)
+    kde = f"<ID>{stamp}/{n}</ID>" + ("<isSystemItem>true</isSystemItem>" if system else "")
+    items.append(
+        f' <bookmark href="{escape(href, {chr(34): "&quot;"})}">\n'
+        f"  <title>{escape(title)}</title>\n"
+        f'  <info>\n   <metadata owner="http://freedesktop.org"><bookmark:icon name="{icon}"/></metadata>\n'
+        f'   <metadata owner="http://www.kde.org">{kde}</metadata>\n  </info>\n </bookmark>\n')
+
+
+# 홈과 휴지통은 KDE 기본 항목(이름이 언어에 맞게 번역됨)
+add(url(home), "Home", "user-home", True)
+for name, icon in (("DESKTOP", "user-desktop"), ("DOCUMENTS", "folder-documents"),
+                   ("DOWNLOAD", "folder-downloads"), ("PICTURES", "folder-pictures"),
+                   ("MUSIC", "folder-music"), ("VIDEOS", "folder-videos")):
+    p = xdg_dir(name)
+    if p:
+        add(url(p), p.name, icon, False)
+add("trash:/", "Trash", "user-trash", True)
+
+hidden = {"Places": "false", "Remote": "true", "RecentlySaved": "true", "SearchFor": "true",
+          "Devices": "true", "RemovableDevices": "false", "Tags": "false"}
+meta = "".join(f"<GroupState-{k}-IsHidden>{v}</GroupState-{k}-IsHidden>" for k, v in hidden.items())
+
+xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xbel>\n'
+       '<xbel xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks" '
+       'xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info" '
+       'xmlns:kdepriv="http://www.kde.org/kdepriv">\n'
+       ' <info>\n  <metadata owner="http://www.kde.org">'
+       # 4 = 현재 형식 (기본 항목을 다시 넣지 않음), withRecentlyUsed/withBaloo = 최근·검색 항목을 이미 처리함
+       f"<kde_places_version>4</kde_places_version><withRecentlyUsed>true</withRecentlyUsed>"
+       f"<withBaloo>true</withBaloo>{meta}</metadata>\n </info>\n"
+       + "".join(items) + "</xbel>\n")
+
+data.mkdir(parents=True, exist_ok=True)
+tmp = target.with_suffix(".xbel.tmp")
+tmp.write_text(xml, encoding="utf-8")
+tmp.replace(target)

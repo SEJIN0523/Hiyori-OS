@@ -19,6 +19,9 @@ notify() {
 }
 
 mkdir -p "$STATE_DIR"
+# 파일 탐색기 왼쪽 목록 기본 구성 (목록 파일이 이미 있으면 그대로 둠)
+/usr/bin/python3 /usr/libexec/hiyori/places || true
+
 LIST_HASH=$(sha256sum "$LIST" | cut -d' ' -f1)
 if [ "$AUTO" = 1 ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$LIST_HASH" ]; then
     exit 0   # 목록이 그대로면 아무것도 하지 않음
