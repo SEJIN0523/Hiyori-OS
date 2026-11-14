@@ -104,7 +104,12 @@ PlasmoidItem {
     // 명령 실행 직후 상태 다시 읽기
     Timer { id: refreshTimer; interval: 1500; onTriggered: root.refresh() }
 
-    onExpandedChanged: if (expanded) { notice = ""; refresh() }
+    onExpandedChanged: {
+        if (root.expanded) {
+            root.notice = ""
+            root.refresh()
+        }
+    }
     Component.onCompleted: refresh()
 
     // ---------- 독의 버튼 ----------

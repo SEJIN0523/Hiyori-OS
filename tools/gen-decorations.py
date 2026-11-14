@@ -47,14 +47,14 @@ LIGHT = {
     "outline": ("#000000", 0.14), "outline_inactive": ("#000000", 0.10),
     "shadow": 0.22, "shadow_inactive": 0.12,
     "text": (30, 33, 39), "text_inactive": (107, 113, 124),
-    "ink": "#1E2127", "rest": 0.16, "hover": 0.30, "off": 0.10, "glyph_op": 0.80,
+    "ink": "#1E2127", "rest": 0.24, "hover": 0.38, "off": 0.12, "glyph_op": 0.80,
 }
 DARK = {
     "title": "#292C30", "title_inactive": "#202326", "window": "#202326",
     "outline": ("#FFFFFF", 0.07), "outline_inactive": ("#FFFFFF", 0.05),
     "shadow": 0.50, "shadow_inactive": 0.32,
     "text": (236, 238, 242), "text_inactive": (149, 155, 166),
-    "ink": "#ECEEF2", "rest": 0.20, "hover": 0.36, "off": 0.12, "glyph_op": 0.90,
+    "ink": "#ECEEF2", "rest": 0.26, "hover": 0.40, "off": 0.13, "glyph_op": 0.90,
 }
 
 THEMES = {}

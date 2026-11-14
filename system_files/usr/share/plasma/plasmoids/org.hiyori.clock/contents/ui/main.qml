@@ -38,8 +38,11 @@ PlasmoidItem {
 
     compactRepresentation: MouseArea {
         id: compact
-        // 얇은 막대에 놓였을 때는 날짜와 시간을 한 줄로
-        readonly property bool oneLine: height < Kirigami.Units.gridUnit * 2
+        // 두 줄이 들어가지 않을 만큼 얇은 막대에서만 한 줄로.
+        // (독 안에서 위젯이 받는 높이는 독 높이보다 작아서, 기준을 넉넉히 잡으면 독에서도 한 줄이 됨)
+        readonly property bool oneLine: height < Kirigami.Units.gridUnit * 1.4
+        // 두 줄일 때의 글자 크기: 기본 크기를 쓰되, 높이가 모자라면 두 줄이 들어가도록 줄임
+        readonly property int twoLinePixelSize: Math.max(9, Math.min(Kirigami.Theme.defaultFont.pixelSize, Math.floor(height / 2.5)))
         Layout.minimumWidth: (oneLine ? line.implicitWidth : labels.implicitWidth) + Kirigami.Units.smallSpacing * 2
         Layout.preferredWidth: Layout.minimumWidth
         hoverEnabled: true
@@ -76,12 +79,16 @@ PlasmoidItem {
                 horizontalAlignment: Text.AlignRight
                 text: root.timeText
                 font.weight: Font.Medium
+                font.pixelSize: compact.twoLinePixelSize
+                lineHeight: 1.05
             }
             PlasmaComponents3.Label {
                 anchors.right: parent.right
                 horizontalAlignment: Text.AlignRight
                 text: root.dateText
                 font.weight: Font.Medium
+                font.pixelSize: compact.twoLinePixelSize
+                lineHeight: 1.05
             }
         }
     }

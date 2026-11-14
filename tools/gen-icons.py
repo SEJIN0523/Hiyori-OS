@@ -8,7 +8,7 @@ Hiyori 아이콘의 원칙
 - 꼴은 하나: 로고(日)와 같은 둥근 사각형 바탕 위에 굵기가 같은 가는 선.
 - 색을 파일에 박아 넣지 않습니다. KDE가 현재 색 구성표의 색으로 칠하므로(ColorScheme-* 클래스)
   밝은 테마와 어두운 테마, 다섯 가지 분위기에 아이콘 하나가 모두 맞춰집니다.
-  - 앱 아이콘: 바탕 = 보기 영역 배경색, 선 = 글자색
+  - 앱 아이콘: 바탕 = 창 배경색, 선 = 글자색
   - 폴더: 그 분위기의 강조색
 """
 import re
@@ -21,7 +21,7 @@ OUT = ROOT / "system_files" / "usr" / "share" / "icons" / "hiyori"
 
 STYLE = ('<defs><style id="current-color-scheme" type="text/css">'
          '.ColorScheme-Text { color: #232629; } '
-         '.ColorScheme-ViewBackground { color: #ffffff; } '
+         '.ColorScheme-Background { color: #ffffff; } '
          '.ColorScheme-Highlight { color: #2f7fe0; }'
          '</style></defs>')
 HEAD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">\n  ' + STYLE + '\n'
@@ -33,7 +33,7 @@ GLYPH_GROUP = ('<g class="ColorScheme-Text" transform="translate(12 12) scale(1.
 def app_icon(glyph):
     """둥근 사각 바탕 + 선 그림. glyph는 24×24 좌표계의 SVG 요소들."""
     return (HEAD +
-            '  <rect class="ColorScheme-ViewBackground" x="2" y="2" width="60" height="60" rx="17" fill="currentColor"/>\n'
+            '  <rect class="ColorScheme-Background" x="2" y="2" width="60" height="60" rx="17" fill="currentColor"/>\n'
             '  <rect class="ColorScheme-Text" x="2.5" y="2.5" width="59" height="59" rx="16.5" fill="none" '
             'stroke="currentColor" stroke-opacity="0.14"/>\n'
             f'  {GLYPH_GROUP}{glyph}</g>\n</svg>\n')
