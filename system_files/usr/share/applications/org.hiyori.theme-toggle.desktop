@@ -5,6 +5,6 @@ Name[ko]=밝게/어둡게
 Comment=Switch between the light and dark look
 Comment[ko]=한 번 누르면 밝은 테마와 어두운 테마를 오갑니다
 Exec=/usr/bin/bash /usr/bin/hiyori-theme toggle
-Icon=weather-clear-night
+Icon=hiyori-theme
 Categories=Settings;
 Keywords=dark;light;night;다크;라이트;야간;

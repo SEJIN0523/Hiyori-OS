@@ -89,11 +89,18 @@ gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
 kwriteconfig6 --file /etc/xdg/kcm-about-distrorc --group General --key LogoPath /usr/share/pixmaps/hiyori-logo.svg
 
 ### 4. 테마 5종 생성 (색 구성표, 배경화면, 전역 테마) --------------------
-for t in HiyoriRound HiyoriRoundLight; do
-    for f in decoration.svg close.svg minimize.svg maximize.svg restore.svg "${t}rc" metadata.desktop; do
-        test -f "/usr/share/aurorae/themes/$t/$f"
+# 창 장식: 분위기 5종 × 밝게/어둡게 (tools/gen-decorations.py로 만든 파일)
+for mood in Sky Sakura Mist Matcha Sunset; do
+    for t in "Hiyori${mood}" "Hiyori${mood}Dark"; do
+        for f in decoration.svg close.svg minimize.svg maximize.svg restore.svg "${t}rc" metadata.desktop; do
+            test -f "/usr/share/aurorae/themes/$t/$f"
+        done
     done
 done
+# 아이콘 테마 (tools/gen-icons.py로 만든 파일)
+test -f /usr/share/icons/hiyori/index.theme
+test -f /usr/share/icons/hiyori/apps/scalable/hiyori-theme.svg
+gtk-update-icon-cache -f /usr/share/icons/hiyori 2>/dev/null || true
 bash /ctx/themes.sh
 # 독이 쓰는 위젯이 이미지에 있는지 확인
 test -f /usr/share/plasma/plasmoids/org.hiyori.clock/contents/ui/main.qml

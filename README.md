@@ -11,7 +11,10 @@ OS 전체가 하나의 이미지로 빌드되고, 업데이트는 이미지 단�
 - **로고**: 日(날 일)을 둥근 사각형과 가로선 하나로 줄인 마크. 부팅 화면, 시작 버튼, 시스템 정보에 쓰입니다.
 - **부팅 화면**: 검은 바탕에 마크가 떠오르고 아래에 얇은 빛이 흐릅니다.
 - **화면 배치**: 화면 아래 가운데에 떠 있는 독 하나(시작 버튼, 앱, 트레이, 시계).
-- **창**: 동그란 버튼이 오른쪽에 최소화 · 최대화 · 닫기 순서. 위 모서리는 10px 둥글게.
+- **창**: 로고와 같은 둥근 사각형 버튼 세 개가 오른쪽에 최소화 · 최대화 · 닫기 순서. 닫기만 그 분위기의
+  강조색이고 나머지는 옅은 중립색이며, 마우스를 올리면 기호가 나타납니다. 위 모서리는 10px 둥글게.
+- **아이콘**: 둥근 사각형 바탕에 가는 선 하나의 꼴로 통일. 색은 테마를 따라 바뀝니다. 폴더는 강조색.
+- **시계**: 시간과 날짜가 같은 크기로 오른쪽 정렬.
 - **테마 5종 × 밝게/어둡게**: 맑은 날(기본), 벚꽃, 새벽 안개, 말차, 노을.
   설정 → 색상 및 테마 → 전역 테마에서 `Hiyori …` 항목을 고르면 바뀝니다.
 - **글꼴**: Pretendard(화면), D2Coding(터미널)
@@ -43,7 +46,9 @@ OS 전체가 하나의 이미지로 빌드되고, 업데이트는 이미지 단�
 | `system_files/usr/share/hiyori/flatpaks.list` | 첫 로그인 때 자동 설치할 앱 |
 | `assets/logo/` | 로고 원본 |
 | `assets/legacy/` | 이전 Hiyori OS의 배경화면과 로고 |
-| `tools/gen-decorations.py` | 동그란 창 버튼 장식 생성기 (`python tools/gen-decorations.py`) |
+| `tools/gen-decorations.py` | 창 장식 생성기 (`python -X utf8 tools/gen-decorations.py`) |
+| `tools/gen-icons.py` | 아이콘 테마 생성기 (dalbit-os의 선 그림을 가져와 다시 그림) |
+| `tools/vm-shots.py` | 가상머신 화면 캡처 스크립트 (VM screenshot test 워크플로가 사용) |
 | `disk_config/iso.toml` | 설치 ISO 설정 |
 | `.github/workflows/` | GitHub Actions 빌드 (이미지, ISO) |
 

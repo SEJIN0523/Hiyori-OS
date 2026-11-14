@@ -1,15 +1,23 @@
-"""Hiyori 맥 스타일 창 장식(Aurorae) 생성기: HiyoriRound(다크) / HiyoriRoundLight(라이트).
+"""Hiyori 창 장식(Aurorae) 생성기.
 
-실행: python tools/gen-mac-decorations.py  (저장소 루트에서)
+실행: python -X utf8 tools/gen-decorations.py  (저장소 루트에서)
 
-구조 (Aurorae = SVG를 9조각으로 잘라 창 둘레에 늘려 붙이는 방식)
+분위기 5종 × 밝게/어둡게 = 10개 테마를 만듭니다 (HiyoriSky, HiyoriSkyDark, ...).
+
+창 버튼의 생김새 (Hiyori 방식)
+- 로고(日)와 같은 둥근 사각형 세 개. 오른쪽에 최소화 · 최대화 · 닫기 순서.
+- 색은 하나만 씁니다: 닫기만 그 분위기의 강조색, 나머지 둘은 옅은 중립색.
+- 마우스를 올리면 −, □, × 기호가 나타납니다.
+- 포커스가 없는 창은 세 버튼 모두 옅은 중립색.
+
+구조 (Aurorae = SVG를 9조각으로 잘라 창 둘레에 늘려 붙이는 방식, dalbit-os의 생성기에서 가져옴)
 - decoration.svg: 그림자 + 둥근 제목 표시줄. 조각 크기가 곧 자르는 기준이므로
   왼쪽·오른쪽·아래 조각은 창 안쪽으로 OVER 만큼 겹쳐 그림 (그 부분은 창 내용에 가려짐).
-  이렇게 해야 위 모서리의 둥근 부분이 늘어나지 않고 그대로 유지됨.
-- close/minimize/maximize/restore.svg: 동그란 버튼. 마우스를 올리면 ×, −, + 기호.
-- 버튼 위치·순서는 테마가 아니라 kwinrc(ButtonsOnLeft/Right)로 정함 → kwinrc 기본값(build.sh)
+- close/minimize/maximize/restore.svg: 버튼.
+- 버튼 위치·순서는 테마가 아니라 kwinrc(ButtonsOnLeft/Right)로 정함 → build.sh
 """
 import json
+import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,29 +28,39 @@ RADIUS = 10   # 제목 표시줄 위 모서리 둥글기
 TITLE = 36    # 제목 표시줄 높이
 OVER = 12     # 창 안쪽으로 겹쳐 그리는 폭 (창 내용에 가려짐)
 STRETCH = 8   # 늘어나는 조각의 기본 길이
-BTN_W = 22    # 버튼 칸 너비 (동그라미 지름 13 + 여백)
-DOT_R = 6.5
+BTN_W = 24    # 버튼 칸 너비
+BTN = 12      # 버튼(둥근 사각형) 한 변. 칸 안에서 정수 좌표에 놓이도록 짝수
+BTN_R = 4     # 버튼 모서리 둥글기
 
-THEMES = {
-    "HiyoriRound": {
-        "name": "Hiyori Round", "name_ko": "히요리 라운드",
-        "title": "#292C30", "title_inactive": "#202326", "window": "#202326",
-        "outline": ("#FFFFFF", 0.07), "outline_inactive": ("#FFFFFF", 0.05),
-        "shadow": 0.50, "shadow_inactive": 0.32,
-        "text": (236, 238, 242), "text_inactive": (149, 155, 166),
-        "close": "#E5707A", "minimize": "#D9C28A", "maximize": "#7CCB9C",
-        "off": "#454951", "glyph": "#000000", "glyph_op": 0.55, "ring": 0.18,
-    },
-    "HiyoriRoundLight": {
-        "name": "Hiyori Round Light", "name_ko": "히요리 라운드 라이트",
-        "title": "#DEE0E2", "title_inactive": "#EFF0F1", "window": "#EFF0F1",
-        "outline": ("#000000", 0.14), "outline_inactive": ("#000000", 0.10),
-        "shadow": 0.22, "shadow_inactive": 0.12,
-        "text": (30, 33, 39), "text_inactive": (107, 113, 124),
-        "close": "#E0606C", "minimize": "#D8AE48", "maximize": "#5DB884",
-        "off": "#C9CDD4", "glyph": "#000000", "glyph_op": 0.5, "ring": 0.12,
-    },
+# 분위기별 강조색 (밝은 테마용, 어두운 테마용). build_files/themes.sh의 표와 같은 값.
+MOODS = {
+    "Sky": ("맑은 날", "#2F7FE0", "#569CF0"),
+    "Sakura": ("벚꽃", "#DD5A80", "#E87096"),
+    "Mist": ("새벽 안개", "#5F7388", "#8298B0"),
+    "Matcha": ("말차", "#2F8F5F", "#48AC78"),
+    "Sunset": ("노을", "#DE6636", "#EC7C4C"),
 }
+
+# 창 바탕색은 Breeze 색 구성표의 값 (Hiyori 색 구성표는 Breeze에서 강조색만 바꾼 것)
+LIGHT = {
+    "title": "#DEE0E2", "title_inactive": "#EFF0F1", "window": "#EFF0F1",
+    "outline": ("#000000", 0.14), "outline_inactive": ("#000000", 0.10),
+    "shadow": 0.22, "shadow_inactive": 0.12,
+    "text": (30, 33, 39), "text_inactive": (107, 113, 124),
+    "ink": "#1E2127", "rest": 0.16, "hover": 0.30, "off": 0.10, "glyph_op": 0.80,
+}
+DARK = {
+    "title": "#292C30", "title_inactive": "#202326", "window": "#202326",
+    "outline": ("#FFFFFF", 0.07), "outline_inactive": ("#FFFFFF", 0.05),
+    "shadow": 0.50, "shadow_inactive": 0.32,
+    "text": (236, 238, 242), "text_inactive": (149, 155, 166),
+    "ink": "#ECEEF2", "rest": 0.20, "hover": 0.36, "off": 0.12, "glyph_op": 0.90,
+}
+
+THEMES = {}
+for mood_id, (mood_name, accent_light, accent_dark) in MOODS.items():
+    THEMES[f"Hiyori{mood_id}"] = dict(LIGHT, name=f"Hiyori {mood_id}", name_ko=f"Hiyori {mood_name}", accent=accent_light)
+    THEMES[f"Hiyori{mood_id}Dark"] = dict(DARK, name=f"Hiyori {mood_id} Dark", name_ko=f"Hiyori {mood_name} (어둡게)", accent=accent_dark)
 
 
 def svg(w, h, body, defs=""):
@@ -145,42 +163,51 @@ def decoration(t):
 
 
 GLYPHS = {
-    "close": lambda cx, cy: f'M{cx-2.4} {cy-2.4}L{cx+2.4} {cy+2.4}M{cx+2.4} {cy-2.4}L{cx-2.4} {cy+2.4}',
-    "minimize": lambda cx, cy: f'M{cx-2.9} {cy}H{cx+2.9}',
-    "maximize": lambda cx, cy: f'M{cx-2.9} {cy}H{cx+2.9}M{cx} {cy-2.9}V{cy+2.9}',
+    "close": lambda cx, cy: f'M{cx-2.3} {cy-2.3}L{cx+2.3} {cy+2.3}M{cx+2.3} {cy-2.3}L{cx-2.3} {cy+2.3}',
+    "minimize": lambda cx, cy: f'M{cx-2.7} {cy}H{cx+2.7}',
+    # 최대화: 작은 둥근 사각형 (로고와 같은 꼴)
+    "maximize": lambda cx, cy: (f'M{cx-1.4} {cy-2.6}H{cx+1.4}A1.2 1.2 0 0 1 {cx+2.6} {cy-1.4}V{cy+1.4}'
+                                f'A1.2 1.2 0 0 1 {cx+1.4} {cy+2.6}H{cx-1.4}A1.2 1.2 0 0 1 {cx-2.6} {cy+1.4}'
+                                f'V{cy-1.4}A1.2 1.2 0 0 1 {cx-1.4} {cy-2.6}Z'),
     # 이전 크기로: 안쪽을 향한 두 화살촉
-    "restore": lambda cx, cy: (f'M{cx-0.6} {cy-3}V{cy-0.6}H{cx-3}M{cx+0.6} {cy+3}V{cy+0.6}H{cx+3}'),
+    "restore": lambda cx, cy: f'M{cx-0.6} {cy-2.8}V{cy-0.6}H{cx-2.8}M{cx+0.6} {cy+2.8}V{cy+0.6}H{cx+2.8}',
 }
 
 
 def button(t, kind):
-    color = t["close" if kind == "close" else "minimize" if kind == "minimize" else "maximize"]
+    """버튼 한 종류의 여덟 가지 상태. 닫기만 강조색, 나머지는 중립색."""
+    is_close = kind == "close"
     w, h = BTN_W, TITLE
     cx, cy = w / 2, h / 2
+    x0, y0 = cx - BTN / 2, cy - BTN / 2
+
+    def tile(color, opacity):
+        return (f'<rect x="{x0}" y="{y0}" width="{BTN}" height="{BTN}" rx="{BTN_R}" '
+                f'fill="{color}" fill-opacity="{opacity}"/>')
+
+    def glyph(color, opacity):
+        return (f'<path d="{GLYPHS[kind](cx, cy)}" fill="none" stroke="{color}" stroke-opacity="{opacity}" '
+                f'stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>')
+
+    if is_close:
+        rest = tile(t["accent"], 1)
+        hover = tile(t["accent"], 1) + glyph("#FFFFFF", 0.95)
+        pressed = tile(t["accent"], 1) + tile("#000000", 0.18) + glyph("#FFFFFF", 0.95)
+    else:
+        rest = tile(t["ink"], t["rest"])
+        hover = tile(t["ink"], t["hover"]) + glyph(t["ink"], t["glyph_op"])
+        pressed = tile(t["ink"], t["hover"] + 0.12) + glyph(t["ink"], t["glyph_op"])
+    off = tile(t["ink"], t["off"])
     states = [
-        # (요소 이름, 원 색, 불투명도, 기호, 원 밝기 조절)
-        ("active", color, 1.0, False, None),
-        ("hover", color, 1.0, True, None),
-        ("pressed", color, 1.0, True, ("#000000", 0.22)),
-        ("inactive", t["off"], 1.0, False, None),
-        ("hover-inactive", color, 1.0, True, None),
-        ("pressed-inactive", color, 1.0, True, ("#000000", 0.22)),
-        ("deactivated", t["off"], 0.55, False, None),
-        ("deactivated-inactive", t["off"], 0.4, False, None),
+        ("active", rest), ("hover", hover), ("pressed", pressed),
+        ("inactive", off), ("hover-inactive", hover), ("pressed-inactive", pressed),
+        ("deactivated", tile(t["ink"], t["off"] * 0.6)), ("deactivated-inactive", tile(t["ink"], t["off"] * 0.5)),
     ]
     body = []
-    for i, (name, col, op, glyph, tint) in enumerate(states):
+    for i, (name, inner) in enumerate(states):
         x = i * (w + 4)
-        g = [f'<rect width="{w}" height="{h}" fill="#000" fill-opacity="0"/>',
-             f'<circle cx="{cx}" cy="{cy}" r="{DOT_R}" fill="{col}" fill-opacity="{op}"/>',
-             f'<circle cx="{cx}" cy="{cy}" r="{DOT_R - 0.4}" fill="none" stroke="#000" '
-             f'stroke-opacity="{t["ring"] * op:.3f}" stroke-width="0.8"/>']
-        if tint:
-            g.append(f'<circle cx="{cx}" cy="{cy}" r="{DOT_R}" fill="{tint[0]}" fill-opacity="{tint[1]}"/>')
-        if glyph:
-            g.append(f'<path d="{GLYPHS[kind](cx, cy)}" fill="none" stroke="{t["glyph"]}" '
-                     f'stroke-opacity="{t["glyph_op"]}" stroke-width="1.3" stroke-linecap="round"/>')
-        body.append(f'<g id="{name}-center" transform="translate({x} 0)">{"".join(g)}</g>\n')
+        body.append(f'<g id="{name}-center" transform="translate({x} 0)">'
+                    f'<rect width="{w}" height="{h}" fill="#000" fill-opacity="0"/>{inner}</g>\n')
     return svg(len(states) * (w + 4), h, "".join(body))
 
 
@@ -204,11 +231,11 @@ BorderBottom=0
 TitleEdgeTop=0
 TitleEdgeBottom=0
 TitleEdgeLeft=10
-TitleEdgeRight=10
+TitleEdgeRight=8
 TitleEdgeTopMaximized=0
 TitleEdgeBottomMaximized=0
 TitleEdgeLeftMaximized=10
-TitleEdgeRightMaximized=10
+TitleEdgeRightMaximized=8
 TitleBorderLeft=8
 TitleBorderRight=8
 TitleHeight={TITLE}
@@ -224,35 +251,40 @@ PaddingRight={PAD}
 """
 
 
+def write(path, text):
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+# 이전 이름의 테마(HiyoriRound 등)가 남지 않도록 Hiyori 테마 폴더를 비우고 다시 만듦
+for old in OUT.glob("Hiyori*"):
+    shutil.rmtree(old)
+
 for theme_id, t in THEMES.items():
     d = OUT / theme_id
     d.mkdir(parents=True, exist_ok=True)
-    (d / "decoration.svg").write_text(decoration(t))
+    write(d / "decoration.svg", decoration(t))
     for kind in ("close", "minimize", "maximize", "restore"):
-        (d / f"{kind}.svg").write_text(button(t, kind))
-    (d / f"{theme_id}rc").write_text(rc(t))
-    (d / "metadata.desktop").write_text(
-        "[Desktop Entry]\n"
-        f"Name={t['name']}\nName[ko]={t['name_ko']}\n"
-        "Comment=Hiyori OS window decoration with round buttons\n"
-        "Comment[ko]=동그란 버튼의 Hiyori 창 장식\n"
-        "X-KDE-PluginInfo-Author=SEJIN0523\n"
-        f"X-KDE-PluginInfo-Name={theme_id}\n"
-        "X-KDE-PluginInfo-Version=1.0\n"
-        "X-KDE-PluginInfo-License=GPL-2.0-or-later\n"
-        "X-KDE-PluginInfo-Website=https://github.com/SEJIN0523/Hiyori-OS\n"
-    )
-    (d / "metadata.json").write_text(json.dumps({
+        write(d / f"{kind}.svg", button(t, kind))
+    write(d / f"{theme_id}rc", rc(t))
+    write(d / "metadata.desktop",
+          "[Desktop Entry]\n"
+          f"Name={t['name']}\nName[ko]={t['name_ko']}\n"
+          "Comment=Hiyori OS window decoration\n"
+          "Comment[ko]=Hiyori OS 창 장식\n"
+          "X-KDE-PluginInfo-Author=SEJIN0523\n"
+          f"X-KDE-PluginInfo-Name={theme_id}\n"
+          "X-KDE-PluginInfo-Version=2.0\n"
+          "X-KDE-PluginInfo-License=GPL-2.0-or-later\n")
+    write(d / "metadata.json", json.dumps({
         "KPlugin": {
             "Authors": [{"Name": "SEJIN0523"}],
-            "Description": "Hiyori OS window decoration with round buttons",
-            "Description[ko]": "동그란 버튼의 Hiyori 창 장식",
+            "Description": "Hiyori OS window decoration",
+            "Description[ko]": "Hiyori OS 창 장식",
             "Id": theme_id,
             "License": "GPL-2.0-or-later",
             "Name": t["name"],
             "Name[ko]": t["name_ko"],
-            "Version": "1.0",
-            "Website": "https://github.com/SEJIN0523/Hiyori-OS",
+            "Version": "2.0",
         },
         "KPackageStructure": "KWin/Aurorae",
     }, ensure_ascii=False, indent=4) + "\n")

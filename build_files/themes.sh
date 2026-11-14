@@ -134,8 +134,8 @@ for row in "${THEMES[@]}"; do
     make_scheme BreezeLight "Hiyori${id}Light" "Hiyori $name (밝게)"   "$accent_light"
     make_scheme BreezeDark  "Hiyori${id}Dark"  "Hiyori $name (어둡게)" "$accent_dark"
 
-    make_lnf "org.hiyori.${id,,}.light" "Hiyori $name (밝게)"   "Hiyori${id}Light" breeze      "Hiyori-$id" HiyoriRoundLight
-    make_lnf "org.hiyori.${id,,}.dark"  "Hiyori $name (어둡게)" "Hiyori${id}Dark"  breeze-dark "Hiyori-$id" HiyoriRound
+    make_lnf "org.hiyori.${id,,}.light" "Hiyori $name (밝게)"   "Hiyori${id}Light" hiyori "Hiyori-$id" "Hiyori${id}"
+    make_lnf "org.hiyori.${id,,}.dark"  "Hiyori $name (어둡게)" "Hiyori${id}Dark"  hiyori "Hiyori-$id" "Hiyori${id}Dark"
 done
 
 # 이전 Hiyori OS에서 쓰던 배경화면도 선택할 수 있게 넣습니다.

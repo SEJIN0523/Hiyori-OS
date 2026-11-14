@@ -1,0 +1,21 @@
+[Icon Theme]
+Name=Hiyori
+Comment=Hiyori OS icons: one rounded-square shape, thin lines, colors from the current color scheme
+Comment[ko]=Hiyori OS 아이콘: 둥근 사각형 하나의 꼴, 가는 선, 색은 현재 색 구성표를 따름
+Inherits=breeze,hicolor
+FollowsColorScheme=true
+Directories=places/scalable,apps/scalable
+
+[places/scalable]
+Size=64
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Places
+
+[apps/scalable]
+Size=64
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Applications

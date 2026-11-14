@@ -1,0 +1,17 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "SEJIN0523"
+            }
+        ],
+        "Description": "Hiyori OS window decoration",
+        "Description[ko]": "Hiyori OS 창 장식",
+        "Id": "HiyoriMatcha",
+        "License": "GPL-2.0-or-later",
+        "Name": "Hiyori Matcha",
+        "Name[ko]": "Hiyori 말차",
+        "Version": "2.0"
+    },
+    "KPackageStructure": "KWin/Aurorae"
+}

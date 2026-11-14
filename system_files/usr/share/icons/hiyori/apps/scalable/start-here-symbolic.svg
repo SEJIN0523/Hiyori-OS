@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- 패널과 메뉴용 단색 마크. KDE가 현재 테마의 글자색으로 칠합니다. -->
+  <defs>
+    <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color: #232629; }</style>
+  </defs>
+  <rect class="ColorScheme-Text" x="16" y="9" width="32" height="46" rx="10" fill="none" stroke="currentColor" stroke-width="5.5"/>
+  <path class="ColorScheme-Text" d="M16 32h32" fill="none" stroke="currentColor" stroke-width="5.5"/>
+</svg>
