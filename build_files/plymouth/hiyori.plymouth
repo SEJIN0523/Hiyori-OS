@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Hiyori
+Description=Hiyori OS boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/hiyori
+ScriptFile=/usr/share/plymouth/themes/hiyori/hiyori.script

@@ -1,6 +1,6 @@
 name: Build OS image
 
-# push마다 빌드하지 않습니다. 수동 실행과 주 1회 일정으로만 돕니다.
+# push로는 빌드하지 않습니다. 수동 실행과 주 1회 일정으로만 돕니다.
 on:
   schedule:
     - cron: "0 18 * * 6" # 매주 일요일 03:00 KST, 기반 이미지의 보안 업데이트 반영
@@ -10,23 +10,26 @@ permissions:
   contents: read
   packages: write
 
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-
       - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+        uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+
+      - uses: actions/checkout@v4
 
       - name: Image name
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/hiyori" >> "$GITHUB_ENV"
 
       - name: Build
-        run: podman build -t "$IMAGE:latest" -t "$IMAGE:$(date +%Y%m%d)" .
+        run: podman build --pull=newer -t "$IMAGE:latest" .
 
       - name: Push
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
           podman push "$IMAGE:latest"
-          podman push "$IMAGE:$(date +%Y%m%d)"

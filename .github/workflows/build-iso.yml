@@ -1,47 +1,57 @@
 name: Build install ISO
 
+# 설치 USB용 ISO는 필요할 때만 수동으로 빌드합니다 (Actions 탭 → Build install ISO → Run workflow).
+# 빌드 단계 구성은 dalbit-os에서 성공이 확인된 워크플로를 따릅니다.
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
-  packages: read
+env:
+  BIB_IMAGE: quay.io/centos-bootc/bootc-image-builder:latest
 
 jobs:
   iso:
+    # ubuntu-26.04에서는 osbuild의 mount가 거부됨 (ublue-os/image-template#269)
     runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
+    permissions:
+      contents: read
+      packages: read
 
+    steps:
       - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+        uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+
+      - uses: actions/checkout@v4
 
       - name: Prepare
         run: |
           IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/hiyori:latest"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "OWNER=$(id -u):$(id -g)" >> "$GITHUB_ENV"
           sed -i "s|__IMAGE__|$IMAGE|" disk_config/iso.toml
-          mkdir -p output
-
-      - name: Pull image
-        run: |
+          # 이미지 패키지가 아직 비공개여도 받을 수 있도록 로그인
           echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
-          sudo podman pull "$IMAGE"
 
       - name: Build ISO
+        id: build
+        uses: osbuild/bootc-image-builder-action@8661cd3832544ad68c12dcde8681b13ab0f56a8d # main
+        with:
+          builder-image: ${{ env.BIB_IMAGE }}
+          config-file: ./disk_config/iso.toml
+          image: ${{ env.IMAGE }}
+          chown: ${{ env.OWNER }}
+          types: anaconda-iso
+          additional-args: --use-librepo=True --rootfs btrfs
+
+      - name: Checksum
         run: |
-          sudo podman run --rm --privileged --pull=newer \
-            --security-opt label=type:unconfined_t \
-            -v ./output:/output \
-            -v ./disk_config/iso.toml:/config.toml:ro \
-            -v /var/lib/containers/storage:/var/lib/containers/storage \
-            quay.io/centos-bootc/bootc-image-builder:latest \
-            --type anaconda-iso --rootfs btrfs \
-            "$IMAGE"
+          cd "${{ steps.build.outputs.output-directory }}"
+          find . -name '*.iso' -exec sha256sum {} \; | tee SHA256SUMS
+          ls -lh $(find . -name '*.iso')
 
       - uses: actions/upload-artifact@v4
         with:
           name: hiyori-install-iso
-          path: output/bootiso/install.iso
-          compression-level: 0
+          path: ${{ steps.build.outputs.output-directory }}
+          if-no-files-found: error
           retention-days: 7
+          compression-level: 0

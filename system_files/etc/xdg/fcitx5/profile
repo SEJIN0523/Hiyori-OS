@@ -1,6 +1,9 @@
 [Groups/0]
+# 그룹 이름
 Name=Default
+# 기본 키보드 배열
 Default Layout=us
+# 기본 입력기
 DefaultIM=hangul
 
 [Groups/0/Items/0]

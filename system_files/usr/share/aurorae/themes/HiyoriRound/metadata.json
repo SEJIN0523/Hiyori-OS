@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "SEJIN0523"
+            }
+        ],
+        "Description": "Hiyori OS window decoration with round buttons",
+        "Description[ko]": "동그란 버튼의 Hiyori 창 장식",
+        "Id": "HiyoriRound",
+        "License": "GPL-2.0-or-later",
+        "Name": "Hiyori Round",
+        "Name[ko]": "히요리 라운드",
+        "Version": "1.0",
+        "Website": "https://github.com/SEJIN0523/Hiyori-OS"
+    },
+    "KPackageStructure": "KWin/Aurorae"
+}

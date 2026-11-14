@@ -73,7 +73,7 @@ make_scheme() { # 기반(BreezeLight|BreezeDark) ID 이름 강조색
         "$SCHEMES/$1.colors" > "$SCHEMES/$2.colors"
 }
 
-make_lnf() { # 패키지ID 이름 색구성표 아이콘테마 배경화면
+make_lnf() { # 패키지ID 이름 색구성표 아이콘테마 배경화면 창장식
     local dir="$LNF/$1"
     mkdir -p "$dir/contents/layouts"
     cat > "$dir/metadata.json" <<EOF
@@ -109,8 +109,11 @@ Image=$5
 cursorTheme=breeze_cursors
 
 [kwinrc][org.kde.kdecoration2]
-library=org.kde.breeze
-theme=Breeze
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__$6
+
+[KSplash]
+Theme=org.kde.breeze.desktop
 EOF
     cp /ctx/layout.js "$dir/contents/layouts/org.kde.plasma.desktop-layout.js"
 }
@@ -131,13 +134,10 @@ for row in "${THEMES[@]}"; do
     make_scheme BreezeLight "Hiyori${id}Light" "Hiyori $name (밝게)"   "$accent_light"
     make_scheme BreezeDark  "Hiyori${id}Dark"  "Hiyori $name (어둡게)" "$accent_dark"
 
-    make_lnf "org.hiyori.${id,,}.light" "Hiyori $name (밝게)"   "Hiyori${id}Light" breeze      "Hiyori-$id"
-    make_lnf "org.hiyori.${id,,}.dark"  "Hiyori $name (어둡게)" "Hiyori${id}Dark"  breeze-dark "Hiyori-$id"
+    make_lnf "org.hiyori.${id,,}.light" "Hiyori $name (밝게)"   "Hiyori${id}Light" breeze      "Hiyori-$id" HiyoriRoundLight
+    make_lnf "org.hiyori.${id,,}.dark"  "Hiyori $name (어둡게)" "Hiyori${id}Dark"  breeze-dark "Hiyori-$id" HiyoriRound
 done
 
 # 이전 Hiyori OS에서 쓰던 배경화면도 선택할 수 있게 넣습니다.
 make_wallpaper "Hiyori-Dawn" "Hiyori Soft Dawn / Midnight Flow" \
     /ctx/assets/legacy/soft-dawn-light.svg /ctx/assets/legacy/midnight-flow-dark.svg
-
-# 로고
-install -Dm644 /ctx/assets/legacy/hiyori-mark.svg /usr/share/hiyori/hiyori-mark.svg

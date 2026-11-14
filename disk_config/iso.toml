@@ -1,8 +1,25 @@
-# 설치 ISO 설정. __IMAGE__ 는 빌드 워크플로가 실제 이미지 주소로 바꿉니다.
-# 설치가 끝난 시스템이 이후 업데이트를 해당 레지스트리에서 받도록 지정합니다.
+# Hiyori OS 설치 ISO 설정 (bootc-image-builder / Anaconda)
+# 설치 화면 구성은 dalbit-os에서 ISO 빌드에 성공한 설정을 그대로 씁니다.
+# __IMAGE__ 는 빌드 워크플로가 실제 이미지 주소로 바꿉니다.
+
 [customizations.installer.kickstart]
 contents = """
 %post
+# 설치가 끝나면 이후 업데이트를 GitHub의 Hiyori 이미지에서 받도록 연결
 bootc switch --mutate-in-place --transport registry __IMAGE__
 %end
 """
+
+[customizations.installer.modules]
+enable = [
+  "org.fedoraproject.Anaconda.Modules.Storage",
+  "org.fedoraproject.Anaconda.Modules.Runtime",
+  "org.fedoraproject.Anaconda.Modules.Network",
+  "org.fedoraproject.Anaconda.Modules.Security",
+  "org.fedoraproject.Anaconda.Modules.Services",
+  "org.fedoraproject.Anaconda.Modules.Users",
+  "org.fedoraproject.Anaconda.Modules.Timezone"
+]
+disable = [
+  "org.fedoraproject.Anaconda.Modules.Subscription",
+]

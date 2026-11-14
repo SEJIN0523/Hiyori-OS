@@ -1,42 +1,106 @@
 #!/usr/bin/bash
-# 이미지 빌드 중 컨테이너 안에서 실행됩니다.
+# Hiyori OS 이미지 빌드 스크립트 (Containerfile 안에서 실행됨)
+# "Dalbit 검증"이라고 적힌 부분은 dalbit-os에서 실제 빌드와 노트북 사용으로 확인된 방식입니다.
 set -ouex pipefail
 
 source /ctx/branding.env
+echo "기반: $(. /etc/os-release && echo "$PRETTY_NAME")"
 
 ### 1. 패키지 -----------------------------------------------------------
-# 한글 입력기, 한글 글꼴, 한국어 언어 팩, 배경화면 변환 도구
-dnf5 install -y \
-    fcitx5 fcitx5-hangul fcitx5-qt fcitx5-gtk kcm-fcitx5 \
-    google-noto-sans-cjk-vf-fonts google-noto-serif-cjk-vf-fonts \
-    langpacks-ko glibc-langpack-ko \
-    librsvg2-tools
+PACKAGES=(
+    # 한글
+    fcitx5 fcitx5-hangul fcitx5-configtool kcm-fcitx5
+    google-noto-sans-cjk-fonts google-noto-serif-cjk-fonts
+    langpacks-ko glibc-langpack-ko
+    # 부팅 화면(Plymouth) script 테마 실행용
+    plymouth-plugin-script
+    # 동그란 창 버튼 (SVG 창 장식 엔진)
+    aurorae
+    # 휴대폰 연동 (파일 전송, 알림, 클립보드 공유)
+    kde-connect
+    # 작업 관리자 (Ctrl+Shift+Esc)
+    plasma-systemmonitor
+    # 영상 가속 점검 (vainfo)
+    libva-utils
+)
 
-# 추가로 넣고 싶은 패키지는 여기에:
-# dnf5 install -y htop fastfetch
+# 저장소에 없는 패키지가 있으면 어떤 것인지 로그에 남기고 실패 (Dalbit 검증)
+missing=()
+for p in "${PACKAGES[@]}"; do
+    dnf5 repoquery --quiet --available "$p" | grep -q . || rpm -q "$p" >/dev/null 2>&1 || missing+=("$p")
+done
+if (( ${#missing[@]} )); then
+    echo "저장소에서 찾을 수 없는 패키지: ${missing[*]}"
+    exit 1
+fi
+dnf5 install -y "${PACKAGES[@]}"
 
-### 2. 글꼴: Pretendard (SIL OFL 1.1) -----------------------------------
-PRETENDARD_VERSION=1.3.9
-mkdir -p /usr/share/fonts/pretendard
-curl -fsSL --retry 3 \
-    -o /usr/share/fonts/pretendard/PretendardVariable.ttf \
-    "https://cdn.jsdelivr.net/npm/pretendard@${PRETENDARD_VERSION}/dist/public/variable/PretendardVariable.ttf"
-fc-cache -f /usr/share/fonts/pretendard
+# 빌드 중에만 필요한 도구 (기반 이미지에 없던 것만 설치했다가 마지막에 제거)
+TEMP_PKGS=()
+for p in librsvg2-tools unzip gettext; do
+    rpm -q "$p" >/dev/null 2>&1 || TEMP_PKGS+=("$p")
+done
+if (( ${#TEMP_PKGS[@]} )); then dnf5 install -y "${TEMP_PKGS[@]}"; fi
 
-### 3. OS 이름 ----------------------------------------------------------
-# ID는 호환성을 위해 그대로 두고 표시 이름만 바꿉니다.
-source /usr/lib/os-release
-sed -i "s|^PRETTY_NAME=.*|PRETTY_NAME=\"${OS_NAME} ${VERSION_ID}\"|" /usr/lib/os-release
+### 2. 글꼴: Pretendard(화면), D2Coding(터미널) — 버전과 체크섬 고정 (Dalbit 검증)
+FONT_TMP=$(mktemp -d)
+curl -fsSL --retry 3 -o "$FONT_TMP/pretendard.zip" \
+    https://github.com/orioncactus/pretendard/releases/download/v1.3.9/Pretendard-1.3.9.zip
+echo "04be351a74d6bf7d60c480a3087e51d185485d35a52023142af1df19eb8c428a  $FONT_TMP/pretendard.zip" | sha256sum -c -
+curl -fsSL --retry 3 -o "$FONT_TMP/d2coding.zip" \
+    https://github.com/naver/d2codingfont/releases/download/VER1.4.0/D2Coding-Ver1.4.0-20261003.zip
+echo "17e2da5e2879006eb725b87943f7988736ef8b6c9f8b84bc8e3bdbcb8dd46744  $FONT_TMP/d2coding.zip" | sha256sum -c -
+unzip -q "$FONT_TMP/pretendard.zip" -d "$FONT_TMP/p"
+unzip -q "$FONT_TMP/d2coding.zip" -d "$FONT_TMP/d"
+install -Dm644 -t /usr/share/fonts/pretendard "$FONT_TMP"/p/public/static/Pretendard-*.otf
+install -Dm644 -t /usr/share/fonts/d2coding \
+    "$FONT_TMP/d/D2Coding/D2Coding-Ver1.4.0-20261003.ttf" \
+    "$FONT_TMP/d/D2Coding/D2CodingBold-Ver1.4.0-20261003.ttf"
+mkdir -p /usr/share/licenses/pretendard /usr/share/licenses/d2coding
+find "$FONT_TMP/p" -maxdepth 2 -iname 'LICENSE*' -exec cp {} /usr/share/licenses/pretendard/ \;
+find "$FONT_TMP/d" -maxdepth 2 -iname '*LICENSE*' -exec cp {} /usr/share/licenses/d2coding/ \;
+rm -rf "$FONT_TMP"
+fc-cache -f /usr/share/fonts
+fc-list : family > /tmp/fc-families.txt
+grep -q 'Pretendard' /tmp/fc-families.txt
+grep -q 'D2Coding' /tmp/fc-families.txt
+
+### 3. 이름과 로고 ------------------------------------------------------
+# ID 등 호환성 관련 값은 유지하고 표시 이름만 변경 (Dalbit 검증)
+OSR=/usr/lib/os-release
+BASE_VER=$(. "$OSR" && echo "$VERSION_ID")
+sed -i -E \
+    -e "s/^NAME=.*/NAME=\"${OS_NAME}\"/" \
+    -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"${OS_NAME} (Fedora ${BASE_VER} 기반)\"/" \
+    -e '/^LOGO=/d' \
+    "$OSR"
+echo 'LOGO=hiyori' >> "$OSR"
+cat "$OSR"
+
+install -Dm644 /ctx/assets/logo/hiyori-logo.svg     /usr/share/pixmaps/hiyori-logo.svg
+install -Dm644 /ctx/assets/logo/hiyori-logo.svg     /usr/share/icons/hicolor/scalable/apps/hiyori.svg
+install -Dm644 /ctx/assets/logo/hiyori-symbolic.svg /usr/share/icons/hicolor/scalable/apps/hiyori-symbolic.svg
+gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
+# KDE '시스템 정보' 화면
+kwriteconfig6 --file /etc/xdg/kcm-about-distrorc --group General --key LogoPath /usr/share/pixmaps/hiyori-logo.svg
 
 ### 4. 테마 5종 생성 (색 구성표, 배경화면, 전역 테마) --------------------
+for t in HiyoriRound HiyoriRoundLight; do
+    for f in decoration.svg close.svg minimize.svg maximize.svg restore.svg "${t}rc" metadata.desktop; do
+        test -f "/usr/share/aurorae/themes/$t/$f"
+    done
+done
 bash /ctx/themes.sh
 
 ### 5. 데스크탑 기본값 --------------------------------------------------
 DEFAULT_LNF="org.hiyori.${DEFAULT_THEME}.${DEFAULT_MODE}"
 [[ -d "/usr/share/plasma/look-and-feel/${DEFAULT_LNF}" ]] || { echo "알 수 없는 기본 테마: ${DEFAULT_LNF}"; exit 1; }
 DEFAULT_SCHEME=$(grep -m1 '^ColorScheme=' "/usr/share/plasma/look-and-feel/${DEFAULT_LNF}/contents/defaults" | cut -d= -f2)
+DEFAULT_WALL=$(grep -m1 '^Image=' "/usr/share/plasma/look-and-feel/${DEFAULT_LNF}/contents/defaults" | cut -d= -f2)
+if [[ "$DEFAULT_MODE" == dark ]]; then IMG_DIR=images_dark; else IMG_DIR=images; fi
+DEFAULT_WALL_IMG="file://$(ls /usr/share/wallpapers/"$DEFAULT_WALL"/contents/"$IMG_DIR"/3840x2160.* | head -1)"
 
-# Fedora 계열은 /etc/xdg보다 kde-profile 디렉터리를 먼저 읽으므로 양쪽에 모두 씁니다.
+# Fedora 계열은 /etc/xdg보다 kde-profile 디렉터리를 먼저 읽는 경우가 있어 양쪽에 모두 씁니다.
 KDE_DIRS=(/etc/xdg)
 [[ -d /usr/share/kde-settings/kde-profile/default/xdg ]] && KDE_DIRS+=(/usr/share/kde-settings/kde-profile/default/xdg)
 
@@ -47,34 +111,146 @@ set_default() { # 파일 그룹 키 값
     done
 }
 
-# 기반 이미지가 다른 곳에서 지정해 둔 기본 전역 테마도 함께 바꿉니다.
+echo "== 기존 /etc/xdg/kdeglobals"; cat /etc/xdg/kdeglobals 2>/dev/null || echo "(없음)"
+# 기반 이미지(Aurora)가 다른 곳에서 지정해 둔 기본 전역 테마도 함께 바꿉니다.
 grep -rlE '^LookAndFeelPackage=' /usr/share/kde-settings /etc/xdg 2>/dev/null \
     | xargs -r sed -i "s|^LookAndFeelPackage=.*|LookAndFeelPackage=${DEFAULT_LNF}|" || true
 
 set_default kdeglobals KDE     LookAndFeelPackage "$DEFAULT_LNF"
 set_default kdeglobals General ColorScheme        "$DEFAULT_SCHEME"
 
-# 글꼴
-FONT="Pretendard Variable,${FONT_SIZE},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
-SMALL_FONT="Pretendard Variable,$((FONT_SIZE - 2)),-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+# 글꼴 (Qt6 형식: 이름,크기,-1,5,굵기,...)
+FONT="Pretendard,${FONT_SIZE},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
 set_default kdeglobals General font                 "$FONT"
 set_default kdeglobals General menuFont             "$FONT"
 set_default kdeglobals General toolBarFont          "$FONT"
-set_default kdeglobals General smallestReadableFont "$SMALL_FONT"
-set_default kdeglobals WM      activeFont           "$FONT"
+set_default kdeglobals General smallestReadableFont "Pretendard,$((FONT_SIZE - 2)),-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+set_default kdeglobals General fixed                "D2Coding,${FONT_SIZE},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+set_default kdeglobals WM      activeFont           "Pretendard,${FONT_SIZE},-1,5,500,0,0,0,0,0,0,0,0,0,0,1"
 
-# 기본 브라우저
-set_default kdeglobals General BrowserApplication com.google.Chrome.desktop
+# 창 버튼: 왼쪽은 비우고 오른쪽에 최소화 · 최대화 · 닫기
+set_default kwinrc org.kde.kdecoration2 ButtonsOnLeft  ""
+set_default kwinrc org.kde.kdecoration2 ButtonsOnRight "IAX"
 
-# 한글 입력: fcitx5를 기본 입력기로, 오른쪽 Alt를 한/영 키로
-# (한/영 키가 오른쪽 Alt로 인식되는 키보드 대응)
-set_default kwinrc Wayland InputMethod /usr/share/applications/org.fcitx.Fcitx5.desktop
-set_default kxkbrc Layout  Options          korean:ralt_hangul
-set_default kxkbrc Layout  ResetOldOptions  true
+# 야간 조명: 해가 지면 화면 색온도를 낮춤 (서울 기준)
+set_default kwinrc NightColor Active         true
+set_default kwinrc NightColor Mode           Location
+set_default kwinrc NightColor LatitudeFixed  37.57
+set_default kwinrc NightColor LongitudeFixed 126.98
 
-### 6. 서비스 -----------------------------------------------------------
-# 첫 부팅 때 Chrome, Steam 등 앱을 설치
-systemctl enable hiyori-flatpak-setup.service
+# 잠금 화면 배경 (Dalbit 검증)
+kwriteconfig6 --file /etc/xdg/kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "$DEFAULT_WALL_IMG"
+kwriteconfig6 --file /etc/xdg/kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage "$DEFAULT_WALL_IMG"
+# 로그인 화면 배경 (Fedora 44 이후 = Plasma Login Manager, Dalbit 검증)
+PLM_DEFAULTS=/usr/lib/plasmalogin/defaults.conf
+if rpm -q plasma-login-manager >/dev/null 2>&1 || [ -d /usr/lib/plasmalogin ]; then
+    mkdir -p "$(dirname "$PLM_DEFAULTS")"
+    kwriteconfig6 --file "$PLM_DEFAULTS" --group Greeter --key WallpaperPlugin org.kde.image
+    kwriteconfig6 --file "$PLM_DEFAULTS" --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "$DEFAULT_WALL_IMG"
+    kwriteconfig6 --file "$PLM_DEFAULTS" --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage "$DEFAULT_WALL_IMG"
+else
+    echo "Plasma Login Manager 없음: 로그인 배경은 기반 이미지 기본값 유지"
+fi
 
-### 7. 정리 -------------------------------------------------------------
+### 6. 기본 브라우저: Chrome (Chrome은 첫 부팅 때 설치됨) -----------------
+CHROME=com.google.Chrome.desktop
+for key in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do
+    kwriteconfig6 --file /etc/xdg/mimeapps.list --group "Default Applications" --key "$key" "$CHROME"
+done
+set_default kdeglobals General BrowserApplication "$CHROME"
+
+### 7. 한글 입력 (Dalbit 검증) ------------------------------------------
+FCITX_DESKTOP=/usr/share/applications/org.fcitx.Fcitx5.desktop
+test -f "$FCITX_DESKTOP"
+test -f /etc/xdg/fcitx5/profile
+# 로그인 시 KWin이 fcitx5 실행
+set_default kwinrc Wayland InputMethod            "$FCITX_DESKTOP"
+set_default kwinrc Wayland VirtualKeyboardEnabled true
+# 오른쪽 Alt = 한/영, 오른쪽 Ctrl = 한자 (한/영 키가 Alt로 인식되는 키보드 대응)
+set_default kxkbrc Layout Options         "korean:ralt_hangul,korean:rctrl_hanja"
+set_default kxkbrc Layout ResetOldOptions true
+
+### 8. Windows에서 넘어온 사용자를 위한 편의 (Dalbit 검증) ----------------
+# 작업 관리자: Ctrl+Shift+Esc (원래 단축키 Win+Esc도 유지)
+SYSMON_DESKTOP=/usr/share/applications/org.kde.plasma-systemmonitor.desktop
+if [ -f "$SYSMON_DESKTOP" ]; then
+    kwriteconfig6 --file "$SYSMON_DESKTOP" --group "Desktop Entry" --key X-KDE-Shortcuts "Meta+Esc,Ctrl+Shift+Esc"
+fi
+
+# 파일 관리자 이름: "Dolphin" → "파일 탐색기"
+DOLPHIN_MO=/usr/share/locale/ko/LC_MESSAGES/dolphin.mo
+if [ -f "$DOLPHIN_MO" ]; then
+    msgunfmt "$DOLPHIN_MO" -o /tmp/dolphin-ko.po
+    awk '
+        /^msgid "Dolphin"$/ { print; hit = 1; next }
+        hit && /^msgstr / { print "msgstr \"파일 탐색기\""; hit = 0; next }
+        { hit = 0; print }
+    ' /tmp/dolphin-ko.po > /tmp/dolphin-ko.new.po
+    msgfmt /tmp/dolphin-ko.new.po -o "$DOLPHIN_MO"
+else
+    echo "Dolphin 한국어 번역 파일 없음: 창 제목의 앱 이름은 그대로"
+fi
+DOLPHIN_DESKTOP=/usr/share/applications/org.kde.dolphin.desktop
+if [ -f "$DOLPHIN_DESKTOP" ]; then
+    if grep -q '^Name\[ko\]=' "$DOLPHIN_DESKTOP"; then
+        sed -i 's/^Name\[ko\]=.*/Name[ko]=파일 탐색기/' "$DOLPHIN_DESKTOP"
+    else
+        sed -i '/^\[Desktop Entry\]$/a Name[ko]=파일 탐색기' "$DOLPHIN_DESKTOP"
+    fi
+fi
+
+# KDE Connect: 같은 Wi-Fi의 휴대폰이 PC를 찾을 수 있도록 방화벽에서 해당 서비스만 허용
+if command -v firewall-offline-cmd >/dev/null; then
+    if firewall-offline-cmd --get-services | tr ' ' '\n' | grep -qx kdeconnect; then
+        firewall-offline-cmd --add-service=kdeconnect
+    else
+        echo "firewalld에 kdeconnect 서비스 정의 없음"
+    fi
+fi
+
+### 9. 노트북 전용: 강력 절전 모드 (데스크톱에서는 쓰이지 않음) -----------
+# KDE 전원 프로필 "절전"을 고르면 hiyori-powersave가 적용되도록 연결.
+# 전원 관리 구성이 예상과 다르면 건너뜁니다 (Dalbit에서는 Kinoite 기준으로 검증).
+POWERSAVE_CONF=$( (ls -d /usr/lib/tuned/profiles/powersave/tuned.conf /usr/lib/tuned/powersave/tuned.conf 2>/dev/null || true) | head -1 )
+PPD_CONF=/etc/tuned/ppd.conf
+if [ -n "$POWERSAVE_CONF" ] && [ -f "$PPD_CONF" ] && grep -q '^power-saver=powersave$' "$PPD_CONF"; then
+    TUNED_DIR=$(dirname "$(dirname "$POWERSAVE_CONF")")
+    install -Dm644 /ctx/tuned/hiyori-powersave/tuned.conf "$TUNED_DIR/hiyori-powersave/tuned.conf"
+    sed -i 's/^power-saver=powersave$/power-saver=hiyori-powersave/' "$PPD_CONF"
+    echo "강력 절전 모드 연결: $TUNED_DIR/hiyori-powersave"
+else
+    echo "전원 프로필 구성이 예상과 달라 강력 절전 모드는 건너뜀"
+fi
+
+### 10. 부팅 화면 (Plymouth) — 초기 부팅 파일(initramfs)도 다시 생성 (Dalbit 검증)
+PLY_SRC=/ctx/plymouth
+PLY_DIR=/usr/share/plymouth/themes/hiyori
+mkdir -p "$PLY_DIR"
+rsvg-convert -w 128 -h 128 "$PLY_SRC/mark.svg"  -o "$PLY_DIR/mark.png"
+rsvg-convert -w 300 -h 48  "$PLY_SRC/title.svg" -o "$PLY_DIR/title.png"
+rsvg-convert -w 4   -h 4   "$PLY_SRC/bar.svg"   -o "$PLY_DIR/bar.png"
+install -m644 "$PLY_SRC/hiyori.plymouth" "$PLY_SRC/hiyori.script" "$PLY_DIR/"
+plymouth-set-default-theme hiyori
+plymouth-set-default-theme | grep -qx hiyori
+
+KVER=$(ls /usr/lib/modules)
+[ "$(echo "$KVER" | wc -l)" = 1 ] || { echo "커널이 여러 개: $KVER"; exit 1; }
+echo "initramfs 재생성: $KVER"
+export DRACUT_NO_XATTR=1
+dracut --no-hostonly --kver "$KVER" --reproducible --zstd --add ostree -f "/usr/lib/modules/$KVER/initramfs.img"
+chmod 0600 "/usr/lib/modules/$KVER/initramfs.img"
+# 새 initramfs에 Hiyori 부팅 화면이 들어갔는지 확인
+lsinitrd "/usr/lib/modules/$KVER/initramfs.img" > /tmp/initrd.txt
+grep -q 'usr/share/plymouth/themes/hiyori/hiyori.script' /tmp/initrd.txt
+grep -q 'usr/share/plymouth/themes/hiyori/mark.png' /tmp/initrd.txt
+grep -q 'plymouth/script.so' /tmp/initrd.txt || { echo "initramfs에 plymouth script 플러그인 없음"; exit 1; }
+
+### 11. 실행 권한과 서비스 -----------------------------------------------
+chmod +x /usr/bin/hiyori-battery /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori-flatpak-setup
+systemctl enable hiyori-flatpak-setup.service     # 첫 부팅 때 Chrome, Steam 등 설치
+systemctl enable hiyori-grub-hide-menu.service    # 부팅 메뉴 숨김 (Esc/Shift로 표시)
+systemctl enable hiyori-battery-init.service      # 노트북이면 배터리 보호 모드, 아니면 아무 일도 안 함
+
+### 12. 정리 -------------------------------------------------------------
+if (( ${#TEMP_PKGS[@]} )); then dnf5 remove -y "${TEMP_PKGS[@]}"; fi
 dnf5 clean all

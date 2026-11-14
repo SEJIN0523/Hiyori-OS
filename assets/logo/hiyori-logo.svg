@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">
+  <title>Hiyori OS</title>
+  <!-- 日(날 일): 둥근 사각형과 가로선 하나. 밝은 바탕과 어두운 바탕 모두에서 보이는 색 -->
+  <rect x="16" y="9" width="32" height="46" rx="10" fill="none" stroke="#3d8be6" stroke-width="5.5"/>
+  <path d="M16 32h32" fill="none" stroke="#3d8be6" stroke-width="5.5"/>
+</svg>
