@@ -1,0 +1,72 @@
+name: VM screenshot test
+
+# 최신 이미지를 GitHub 실행기 안의 가상머신으로 부팅해 단계별 화면을 찍습니다.
+# 결과물은 작은 PNG 몇 장뿐이고, 디스크 이미지는 밖으로 내보내지 않습니다.
+on:
+  workflow_dispatch:
+
+env:
+  BIB_IMAGE: quay.io/centos-bootc/bootc-image-builder:latest
+
+jobs:
+  vm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Free disk space
+        uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+
+      - uses: actions/checkout@v4
+
+      - name: Prepare
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/hiyori:latest" >> "$GITHUB_ENV"
+          echo "OWNER=$(id -u):$(id -g)" >> "$GITHUB_ENV"
+          echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build disk image
+        id: build
+        uses: osbuild/bootc-image-builder-action@8661cd3832544ad68c12dcde8681b13ab0f56a8d # main
+        with:
+          builder-image: ${{ env.BIB_IMAGE }}
+          config-file: ./disk_config/vm-test.toml
+          image: ${{ env.IMAGE }}
+          chown: ${{ env.OWNER }}
+          types: qcow2
+          additional-args: --rootfs btrfs
+
+      - name: Install QEMU
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 ovmf
+
+      - name: Boot and capture
+        run: |
+          DISK=$(find "${{ steps.build.outputs.output-directory }}" -name '*.qcow2' | head -1)
+          ls -lh "$DISK"
+          if [ -e /dev/kvm ]; then ACCEL="-enable-kvm -cpu host"; else ACCEL="-cpu max"; echo "KVM 없음: 느린 에뮬레이션으로 진행"; fi
+          cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+          sudo qemu-system-x86_64 $ACCEL -machine q35 -smp "$(nproc)" -m 4G \
+            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+            -drive if=pflash,format=raw,file=vars.fd \
+            -drive file="$DISK",if=virtio,format=qcow2 \
+            -device virtio-vga,xres=1920,yres=1080 -display none \
+            -device qemu-xhci -device usb-tablet \
+            -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+            -qmp unix:/tmp/qmp.sock,server=on,wait=off \
+            -daemonize
+          sudo python3 tools/vm-shots.py /tmp/qmp.sock shots hiyori
+          sudo chown -R "$(id -u):$(id -g)" shots
+          ls -lh shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hiyori-vm-screenshots
+          path: shots
+          if-no-files-found: warn
+          retention-days: 7

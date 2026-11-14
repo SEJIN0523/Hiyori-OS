@@ -1,0 +1,12 @@
+# 화면 확인용 가상머신 디스크 설정 (VM screenshot test 워크플로 전용).
+# 여기서 만든 디스크는 GitHub 실행기 안에서만 쓰이고 밖으로 내보내지 않습니다.
+# 아래 계정은 그 시험용 가상머신에만 있는 임시 계정입니다.
+
+[[customizations.user]]
+name = "hiyori"
+password = "hiyori"
+groups = ["wheel"]
+
+[[customizations.filesystem]]
+mountpoint = "/"
+minsize = "20 GiB"

@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""QEMU 가상머신을 QMP로 조작하면서 단계별 화면을 PNG로 저장합니다.
+
+사용: vm-shots.py <QMP 소켓> <출력 폴더> <로그인 암호>
+
+부팅 화면 → 로그인 화면 → 바탕화면 → 시작 메뉴 → 파일 탐색기 → 터미널에서 점검 도구 →
+다른 테마로 전환 순서로 찍습니다. 화면 내용을 읽지 않고 정해진 시간만 기다리므로,
+가상머신이 느리면 한 단계 앞의 화면이 찍힐 수 있습니다.
+"""
+import json
+import os
+import socket
+import sys
+import time
+
+sock_path, outdir, password = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3]
+os.makedirs(outdir, exist_ok=True)
+
+sock = socket.socket(socket.AF_UNIX)
+sock.connect(sock_path)
+stream = sock.makefile("rw")
+
+
+def cmd(name, **args):
+    stream.write(json.dumps({"execute": name, "arguments": args}) + "\n")
+    stream.flush()
+    while True:
+        reply = json.loads(stream.readline())
+        if "return" in reply or "error" in reply:  # 이벤트 메시지는 건너뜀
+            return reply
+
+
+json.loads(stream.readline())  # 접속 인사
+cmd("qmp_capabilities")
+START = time.time()
+
+
+def shot(name):
+    reply = cmd("screendump", filename=os.path.join(outdir, name + ".png"), format="png")
+    print(f"[{time.time() - START:5.0f}s] {name}: {'ok' if 'return' in reply else reply}", flush=True)
+
+
+def keys(*combo):
+    cmd("send-key", keys=[{"type": "qcode", "data": k} for k in combo], **{"hold-time": 120})
+    time.sleep(0.3)
+
+
+QCODES = {"-": ["minus"], ".": ["dot"], " ": ["spc"], "/": ["slash"], "_": ["shift", "minus"]}
+
+
+def type_text(text):
+    for ch in text:
+        keys(*QCODES.get(ch, [ch]))
+
+
+def wait_until(seconds_from_start):
+    time.sleep(max(0, START + seconds_from_start - time.time()))
+
+
+# 1. 부팅 화면: 처음 1분 동안 5초마다
+for i in range(12):
+    time.sleep(5)
+    shot(f"01-boot-{(i + 1) * 5:02d}s")
+
+# 2. 로그인 화면
+wait_until(150)
+shot("10-login")
+type_text(password)
+keys("ret")
+
+# 3. 바탕화면 (첫 로그인이라 기본 앱 설치 알림이 뜰 수 있음)
+time.sleep(75)
+shot("20-desktop")
+time.sleep(30)
+shot("21-desktop-later")
+
+# 4. 시작 메뉴
+keys("meta_l")
+time.sleep(6)
+shot("30-start-menu")
+keys("esc")
+time.sleep(2)
+
+# 5. 파일 탐색기 (Win+E)
+keys("meta_l", "e")
+time.sleep(20)
+shot("40-files")
+
+# 6. 터미널(Ctrl+Alt+T)에서 점검 도구 실행
+keys("ctrl", "alt", "t")
+time.sleep(15)
+type_text("hiyori-check")
+keys("ret")
+time.sleep(8)
+shot("50-terminal-check")
+
+# 7. 다른 테마로 전환: 벚꽃(어둡게)
+type_text("plasma-apply-lookandfeel -a org.hiyori.sakura.dark")
+keys("ret")
+time.sleep(25)
+shot("60-theme-sakura-dark")
+
+# 8. 다시 기본 테마: 맑은 날(밝게). 기본 앱 설치가 끝났을 시점의 독을 확인
+type_text("plasma-apply-lookandfeel -a org.hiyori.sky.light")
+keys("ret")
+wait_until(150 + 480)
+shot("70-final")
+
+cmd("quit")
