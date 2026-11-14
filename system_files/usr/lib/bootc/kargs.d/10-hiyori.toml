@@ -1,0 +1,2 @@
+# 부팅할 때 글자 메시지 대신 부팅 화면(Plymouth)을 보여 줍니다.
+kargs = ["rhgb", "quiet"]

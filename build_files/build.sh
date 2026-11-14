@@ -157,6 +157,16 @@ fi
 set_default ksplashrc KSplash Engine none
 set_default ksplashrc KSplash Theme  None
 
+# 첫 부팅 때 뜨는 KDE 초기 설정 화면(plasma-setup)은 쓰지 않습니다.
+# 언어, 시간대, 계정은 설치 프로그램에서 한 번만 정하고, 설치 후에는 바로 로그인 화면이 나옵니다.
+# (가상머신 시험에서 이 화면이 영어와 Fedora 배경으로 먼저 뜨는 것을 확인함)
+touch /etc/plasma-setup-done
+systemctl disable plasma-setup.service 2>/dev/null || true
+
+# 설치 프로그램에서 따로 고르지 않았을 때의 기본값: 한국어, 한국 시간
+test -f /etc/locale.conf
+ln -sf ../usr/share/zoneinfo/Asia/Seoul /etc/localtime
+
 ### 6. 기본 브라우저: Chrome (Chrome은 첫 로그인 때 설치됨) ---------------
 # Firefox는 지우지 않고 함께 둡니다. 기본 앱 지정만 Chrome으로 바꿉니다.
 CHROME=com.google.Chrome.desktop
