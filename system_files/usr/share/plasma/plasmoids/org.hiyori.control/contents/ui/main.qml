@@ -138,249 +138,363 @@ PlasmoidItem {
     }
 
     // ---------- 공용 부품 ----------
+    // 모든 부품은 로고와 같은 둥근 사각형 하나의 꼴, 색은 글자색의 옅은 농도와 강조색 하나만 씁니다.
+    readonly property real unit: Kirigami.Units.smallSpacing      // 보통 4px
+    readonly property real tileRadius: unit * 3                    // 칸
+    readonly property real segRadius: unit * 2.5                   // 고르기 막대
+
     component SectionLabel: PlasmaComponents3.Label {
-        font: Kirigami.Theme.smallFont
-        opacity: 0.65
-        Layout.topMargin: Kirigami.Units.smallSpacing
+        font.pointSize: Kirigami.Theme.smallFont.pointSize
+        font.weight: Font.Medium
+        opacity: 0.55
+        Layout.topMargin: root.unit * 2
+        Layout.leftMargin: root.unit * 0.5
     }
 
-    component Card: Rectangle {
-        radius: Kirigami.Units.smallSpacing * 3
-        color: root.tint(0.04)
-        border.width: 1
-        border.color: root.tint(0.10)
+    // 정보 칸: 옅은 바탕의 둥근 사각형
+    component Tile: Rectangle {
+        Layout.fillWidth: true
+        radius: root.tileRadius
+        color: root.tint(0.045)
+    }
+
+    // 고르기 막대: 하나를 고르면 강조색 조각이 그 자리로 미끄러져 감
+    component Segmented: Rectangle {
+        id: seg
+        property var options: []        // [[값, 표시 이름], ...]
+        property string current: ""
+        signal picked(string key)
+        readonly property int idx: {
+            for (let i = 0; i < options.length; i++)
+                if (options[i][0] === current) return i
+            return -1
+        }
+        readonly property real pad: 3
+        readonly property real cellWidth: (width - pad * 2) / Math.max(1, options.length)
+
+        Layout.fillWidth: true
+        implicitHeight: Kirigami.Units.gridUnit * 1.9
+        radius: root.segRadius
+        color: root.tint(0.06)
+
+        Rectangle {
+            visible: seg.idx >= 0
+            x: seg.pad + seg.cellWidth * Math.max(0, seg.idx)
+            y: seg.pad
+            width: seg.cellWidth
+            height: seg.height - seg.pad * 2
+            radius: seg.radius - seg.pad
+            color: Kirigami.Theme.highlightColor
+            Behavior on x { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
+        }
+        Row {
+            anchors { fill: parent; margins: seg.pad }
+            Repeater {
+                model: seg.options
+                delegate: Item {
+                    id: cell
+                    required property var modelData
+                    required property int index
+                    readonly property bool on: index === seg.idx
+                    width: seg.cellWidth
+                    height: parent.height
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: seg.radius - seg.pad
+                        color: root.tint(0.07)
+                        visible: cellMouse.containsMouse && !cell.on
+                    }
+                    PlasmaComponents3.Label {
+                        anchors.centerIn: parent
+                        text: cell.modelData[1]
+                        color: cell.on ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                        font.weight: cell.on ? Font.DemiBold : Font.Normal
+                    }
+                    MouseArea {
+                        id: cellMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: seg.picked(cell.modelData[0])
+                    }
+                }
+            }
+        }
+    }
+
+    // 작은 버튼: 기본은 옅은 바탕, accent면 강조색
+    component PillButton: Rectangle {
+        id: pill
+        property string text
+        property bool accent: false
+        signal activated()
+        readonly property color hl: Kirigami.Theme.highlightColor
+        implicitWidth: pillLabel.implicitWidth + Kirigami.Units.gridUnit * 1.4
+        implicitHeight: Kirigami.Units.gridUnit * 1.6
+        radius: root.unit * 2
+        color: accent
+            ? (pillMouse.pressed ? Qt.darker(hl, 1.12) : pillMouse.containsMouse ? Qt.lighter(hl, 1.08) : hl)
+            : root.tint(pillMouse.pressed ? 0.16 : pillMouse.containsMouse ? 0.11 : 0.07)
+        PlasmaComponents3.Label {
+            id: pillLabel
+            anchors.centerIn: parent
+            text: pill.text
+            font.weight: Font.Medium
+            color: pill.accent ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+        }
+        MouseArea {
+            id: pillMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: pill.activated()
+        }
+    }
+
+    // 아래 줄의 글자 버튼: 마우스를 올리면 옅은 바탕
+    component FooterButton: Rectangle {
+        id: fb
+        property string text
+        signal activated()
+        Layout.fillWidth: true
+        implicitHeight: Kirigami.Units.gridUnit * 1.7
+        radius: root.unit * 2
+        color: fbMouse.containsMouse ? root.tint(fbMouse.pressed ? 0.12 : 0.07) : "transparent"
+        PlasmaComponents3.Label {
+            anchors.centerIn: parent
+            text: fb.text
+            font.pointSize: Kirigami.Theme.smallFont.pointSize
+            opacity: fbMouse.containsMouse ? 1 : 0.7
+        }
+        MouseArea {
+            id: fbMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: fb.activated()
+        }
+    }
+
+    // 칸 안의 한 줄: 제목 + 설명 + 오른쪽 조작
+    component TileRow: RowLayout {
+        property alias title: rowTitle.text
+        property alias subtitle: rowSub.text
+        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: root.unit * 3 }
+        spacing: root.unit * 3
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 1
+            PlasmaComponents3.Label { id: rowTitle; Layout.fillWidth: true; font.weight: Font.Medium; elide: Text.ElideRight }
+            PlasmaComponents3.Label {
+                id: rowSub
+                Layout.fillWidth: true
+                visible: text !== ""
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                opacity: 0.6
+                wrapMode: Text.Wrap
+            }
+        }
     }
 
     // ---------- 패널 ----------
-    fullRepresentation: ColumnLayout {
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 19
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 17
-        spacing: Kirigami.Units.smallSpacing * 2
+    fullRepresentation: Item {
+        readonly property real pad: root.unit * 2
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 20
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 18
+        Layout.preferredHeight: panel.implicitHeight + pad * 2
+        Layout.minimumHeight: panel.implicitHeight + pad * 2
 
-        // 머리
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing * 2
-            Kirigami.Icon {
-                source: "hiyori-symbolic"
-                implicitWidth: Kirigami.Units.iconSizes.smallMedium
-                implicitHeight: implicitWidth
-            }
-            PlasmaComponents3.Label {
-                text: "Hiyori"
-                font.weight: Font.DemiBold
-                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.15
-            }
-            Item { Layout.fillWidth: true }
-            PlasmaComponents3.Label {
-                text: root.batteryText()
-                font: Kirigami.Theme.smallFont
-                opacity: 0.65
-            }
-        }
+        // 위에 붙여 쌓음 (창이 커져도 사이가 벌어지지 않게)
+        ColumnLayout {
+            id: panel
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: parent.pad }
+            spacing: root.unit * 2
 
-        // 분위기: 강조색 둥근 사각형 다섯 개
-        SectionLabel { text: "분위기" }
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing * 1.5
-            Repeater {
-                model: root.moods
-                delegate: Rectangle {
-                    id: chip
-                    required property var modelData
-                    readonly property bool selected: root.st.mood === modelData[0]
-                    Layout.fillWidth: true
-                    implicitHeight: swatch.height + chipLabel.implicitHeight + Kirigami.Units.smallSpacing * 4
-                    radius: Kirigami.Units.smallSpacing * 3
-                    color: root.tint(0.04)
-                    border.width: selected ? 2 : 1
-                    border.color: selected ? Kirigami.Theme.highlightColor : root.tint(0.12)
-
-                    Rectangle {
-                        id: swatch
-                        anchors { top: parent.top; topMargin: Kirigami.Units.smallSpacing * 1.5; horizontalCenter: parent.horizontalCenter }
-                        width: Kirigami.Units.gridUnit * 1.6
+            // 머리: 강조색 칸 안의 日 마크 + 이름 + 배터리
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.bottomMargin: root.unit
+                spacing: root.unit * 2.5
+                Rectangle {
+                    readonly property color hl: Kirigami.Theme.highlightColor
+                    implicitWidth: Kirigami.Units.gridUnit * 1.9
+                    implicitHeight: implicitWidth
+                    radius: width * 0.3
+                    color: Qt.rgba(hl.r, hl.g, hl.b, 0.14)
+                    Kirigami.Icon {
+                        anchors.centerIn: parent
+                        width: Kirigami.Units.iconSizes.small
                         height: width
-                        radius: width * 0.3
-                        color: chip.modelData[2]
-                    }
-                    PlasmaComponents3.Label {
-                        id: chipLabel
-                        anchors { top: swatch.bottom; topMargin: Kirigami.Units.smallSpacing; horizontalCenter: parent.horizontalCenter }
-                        text: chip.modelData[1]
-                        font: Kirigami.Theme.smallFont
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.setMood(chip.modelData[0])
+                        source: "hiyori-symbolic"
+                        isMask: true
+                        color: Kirigami.Theme.highlightColor
                     }
                 }
-            }
-        }
-
-        // 밝기
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-            Repeater {
-                model: [["light", "밝게"], ["dark", "어둡게"]]
-                delegate: PlasmaComponents3.Button {
-                    required property var modelData
+                PlasmaComponents3.Label {
                     Layout.fillWidth: true
-                    text: modelData[1]
-                    checkable: true
-                    checked: root.st.mode === modelData[0]
-                    onClicked: root.setMode(modelData[0])
+                    text: "Hiyori 관리"
+                    font.weight: Font.DemiBold
+                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.15
+                }
+                PlasmaComponents3.Label {
+                    text: root.batteryText()
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    opacity: 0.6
                 }
             }
-        }
 
-        // 전원
-        SectionLabel { text: "전원" }
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-            Repeater {
-                model: [["save", "절전"], ["balanced", "균형"], ["perf", "성능"]]
-                delegate: PlasmaComponents3.Button {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    text: modelData[1]
-                    checkable: true
-                    checked: root.st.power === modelData[0]
-                    onClicked: root.setPower(modelData[0])
-                }
-            }
-        }
-        PlasmaComponents3.Label {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            font: Kirigami.Theme.smallFont
-            opacity: 0.65
-            text: root.st.power === "save" ? "전력을 아끼고 조용하게"
-                : root.st.power === "perf" ? "빠른 반응 우선 · 게임할 때"
-                : "평소 사용에 맞춘 기본값"
-        }
-
-        // 배터리 보호 (지원하는 노트북에서만 보임)
-        Card {
-            visible: root.st.battery !== "unsupported"
-            Layout.fillWidth: true
-            Layout.topMargin: Kirigami.Units.smallSpacing
-            implicitHeight: batteryRow.implicitHeight + Kirigami.Units.smallSpacing * 4
-
+            // 분위기: 강조색 견본 다섯 개. 고른 것은 같은 색 테두리로 감쌈
+            SectionLabel { text: "분위기"; Layout.topMargin: 0 }
             RowLayout {
-                id: batteryRow
-                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Kirigami.Units.smallSpacing * 2 }
-                spacing: Kirigami.Units.smallSpacing * 2
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    PlasmaComponents3.Label { text: "배터리 보호" }
-                    PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                spacing: 0
+                Repeater {
+                    model: root.moods
+                    delegate: Item {
+                        id: chip
+                        required property var modelData
+                        readonly property bool selected: root.st.mood === modelData[0]
+                        readonly property real size: Kirigami.Units.gridUnit * 1.8
                         Layout.fillWidth: true
-                        text: "충전을 일정 수준에서 멈춰 수명을 늘립니다"
-                        font: Kirigami.Theme.smallFont
-                        opacity: 0.65
-                        wrapMode: Text.Wrap
+                        implicitHeight: ring.height + chipLabel.implicitHeight + root.unit * 1.5
+
+                        Rectangle {
+                            id: ring
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: chip.size + 8
+                            height: width
+                            radius: chip.size * 0.3 + 4
+                            color: "transparent"
+                            border.width: 2
+                            border.color: chip.selected ? chip.modelData[2] : "transparent"
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: chip.size
+                                height: width
+                                radius: width * 0.3
+                                color: chip.modelData[2]
+                                scale: chipMouse.containsMouse && !chip.selected ? 1.07 : 1
+                                Behavior on scale { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+                            }
+                        }
+                        PlasmaComponents3.Label {
+                            id: chipLabel
+                            anchors { top: ring.bottom; topMargin: root.unit * 1.5; horizontalCenter: parent.horizontalCenter }
+                            text: chip.modelData[1]
+                            font.pointSize: Kirigami.Theme.smallFont.pointSize
+                            font.weight: chip.selected ? Font.DemiBold : Font.Normal
+                            opacity: chip.selected ? 1 : 0.6
+                        }
+                        MouseArea {
+                            id: chipMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.setMood(chip.modelData[0])
+                        }
                     }
                 }
-                PlasmaComponents3.Switch {
-                    checked: root.st.battery === "on"
-                    onToggled: root.setBattery(checked)
+            }
+            Segmented {
+                Layout.topMargin: root.unit
+                options: [["light", "밝게"], ["dark", "어둡게"]]
+                current: root.st.mode
+                onPicked: key => root.setMode(key)
+            }
+
+            // 전원
+            SectionLabel { text: "전원" }
+            Segmented {
+                options: [["save", "절전"], ["balanced", "균형"], ["perf", "성능"]]
+                current: root.st.power
+                onPicked: key => root.setPower(key)
+            }
+            PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: root.unit * 0.5
+                wrapMode: Text.Wrap
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                opacity: 0.6
+                text: root.st.power === "save" ? "전력을 아끼고 조용하게"
+                    : root.st.power === "perf" ? "빠른 반응 우선 · 게임할 때"
+                    : "평소 사용에 맞춘 기본값"
+            }
+
+            // 배터리 보호 (지원하는 노트북에서만 보임)
+            Tile {
+                visible: root.st.battery !== "unsupported"
+                implicitHeight: batteryRow.implicitHeight + root.unit * 6
+                TileRow {
+                    id: batteryRow
+                    title: "배터리 보호"
+                    subtitle: "충전을 일정 수준에서 멈춰 수명을 늘립니다"
+                    PlasmaComponents3.Switch {
+                        checked: root.st.battery === "on"
+                        onToggled: root.setBattery(checked)
+                    }
                 }
             }
-        }
 
-        // 업데이트
-        SectionLabel { text: "업데이트" }
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: upd.implicitHeight + Kirigami.Units.smallSpacing * 4
-            radius: Kirigami.Units.smallSpacing * 3
-            readonly property color hl: Kirigami.Theme.highlightColor
-            color: root.st.update === "ready" ? Qt.rgba(hl.r, hl.g, hl.b, 0.16) : root.tint(0.04)
-            border.width: 1
-            border.color: root.st.update === "ready" ? Qt.rgba(hl.r, hl.g, hl.b, 0.45) : root.tint(0.10)
+            // 업데이트: 준비되면 강조색이 옅게 깔림
+            SectionLabel { text: "업데이트" }
+            Tile {
+                readonly property color hl: Kirigami.Theme.highlightColor
+                implicitHeight: updRow.implicitHeight + root.unit * 6
+                color: root.st.update === "ready" ? Qt.rgba(hl.r, hl.g, hl.b, 0.13) : root.tint(0.045)
+                TileRow {
+                    id: updRow
+                    title: root.st.update === "ready" ? "업데이트 준비됨" : "최신 상태"
+                    subtitle: root.st.update === "ready"
+                        ? "Hiyori " + root.st.stagedVersion + " · 다시 시작하면 적용"
+                        : (root.st.version ? "Hiyori " + root.st.version : "")
+                    PillButton {
+                        visible: root.st.update === "ready"
+                        accent: true
+                        text: "다시 시작"
+                        // KDE 기본 "다시 시작할까요?" 확인 창
+                        onActivated: root.run("dbus-send --session --type=method_call --dest=org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt.promptReboot")
+                    }
+                }
+            }
 
+            // 되돌리기 (돌아갈 이전 버전이 있을 때만 보임)
+            Tile {
+                visible: !!root.st.rollbackVersion && root.st.update !== "ready"
+                implicitHeight: rbRow.implicitHeight + root.unit * 6
+                TileRow {
+                    id: rbRow
+                    title: "문제가 생겼나요?"
+                    subtitle: root.notice ? root.notice : "이전 버전 " + root.st.rollbackVersion + "(으)로 돌아갈 수 있습니다"
+                    PillButton {
+                        text: "되돌리기"
+                        onActivated: root.rollback()
+                    }
+                }
+            }
+
+            // 아래 줄
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: root.unit
+                implicitHeight: 1
+                color: root.tint(0.08)
+            }
             RowLayout {
-                id: upd
-                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Kirigami.Units.smallSpacing * 2 }
-                spacing: Kirigami.Units.smallSpacing * 2
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    PlasmaComponents3.Label {
-                        text: root.st.update === "ready" ? "업데이트 준비됨" : "최신 상태"
-                        font.weight: Font.Medium
-                    }
-                    PlasmaComponents3.Label {
-                        Layout.fillWidth: true
-                        text: root.st.update === "ready"
-                            ? "Hiyori " + root.st.stagedVersion + " · 다시 시작하면 적용"
-                            : (root.st.version ? "Hiyori " + root.st.version : "")
-                        font: Kirigami.Theme.smallFont
-                        opacity: 0.65
-                        elide: Text.ElideRight
-                    }
+                Layout.fillWidth: true
+                spacing: root.unit
+                FooterButton {
+                    text: "시스템 점검"
+                    onActivated: { root.expanded = false; root.run("konsole --hold -e hiyori-check") }
                 }
-                PlasmaComponents3.Button {
-                    visible: root.st.update === "ready"
-                    text: "다시 시작"
-                    // KDE 기본 "다시 시작할까요?" 확인 창
-                    onClicked: root.run("dbus-send --session --type=method_call --dest=org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt.promptReboot")
+                FooterButton {
+                    text: "작업 관리자"
+                    onActivated: { root.expanded = false; root.run("plasma-systemmonitor") }
                 }
-            }
-        }
-
-        // 되돌리기 (돌아갈 이전 버전이 있을 때만 보임)
-        Card {
-            visible: !!root.st.rollbackVersion && root.st.update !== "ready"
-            Layout.fillWidth: true
-            implicitHeight: rb.implicitHeight + Kirigami.Units.smallSpacing * 4
-
-            RowLayout {
-                id: rb
-                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Kirigami.Units.smallSpacing * 2 }
-                spacing: Kirigami.Units.smallSpacing * 2
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    PlasmaComponents3.Label { text: "문제가 생겼나요?" }
-                    PlasmaComponents3.Label {
-                        Layout.fillWidth: true
-                        text: root.notice ? root.notice : "이전 버전 " + root.st.rollbackVersion + "(으)로 돌아갈 수 있습니다"
-                        font: Kirigami.Theme.smallFont
-                        opacity: 0.65
-                        wrapMode: Text.Wrap
-                    }
+                FooterButton {
+                    text: "설정"
+                    onActivated: { root.expanded = false; root.run("systemsettings") }
                 }
-                PlasmaComponents3.Button {
-                    text: "되돌리기"
-                    onClicked: root.rollback()
-                }
-            }
-        }
-
-        // 아래 메뉴
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 0
-            PlasmaComponents3.ToolButton {
-                text: "시스템 점검"
-                onClicked: { root.expanded = false; root.run("konsole --hold -e hiyori-check") }
-            }
-            Item { Layout.fillWidth: true }
-            PlasmaComponents3.ToolButton {
-                text: "작업 관리자"
-                onClicked: { root.expanded = false; root.run("plasma-systemmonitor") }
-            }
-            Item { Layout.fillWidth: true }
-            PlasmaComponents3.ToolButton {
-                text: "설정"
-                onClicked: { root.expanded = false; root.run("systemsettings") }
             }
         }
     }
