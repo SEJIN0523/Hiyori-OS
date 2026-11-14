@@ -85,6 +85,11 @@ def main():
         m = re.search(r'<g fill="none"[^>]*>(.*?)</g>', f.read_text(encoding="utf-8"), re.S)
         write(OUT / "places" / "scalable" / f.name, folder_icon(m.group(1) if m else ""))
         count += 1
+    # 파일 탐색기는 "공개" 폴더에 folder-public 이름을 씀 (없으면 표시 없는 폴더로 나옴)
+    publicshare = OUT / "places" / "scalable" / "folder-publicshare.svg"
+    if publicshare.exists():
+        write(OUT / "places" / "scalable" / "folder-public.svg", publicshare.read_text(encoding="utf-8"))
+        count += 1
 
     # Hiyori 고유 아이콘 (24×24 좌표계의 선 그림)
     own = {
@@ -113,11 +118,23 @@ Comment=Hiyori OS icons: one rounded-square shape, thin lines, colors from the c
 Comment[ko]=Hiyori OS 아이콘: 둥근 사각형 하나의 꼴, 가는 선, 색은 현재 색 구성표를 따름
 Inherits=breeze,hicolor
 FollowsColorScheme=true
-Directories=places/scalable,apps/scalable
+Directories=places/16,places/22,places/scalable,apps/scalable
+
+# 작은 크기(파일 탐색기 왼쪽 목록 등)에서는 색 폴더 대신 Breeze의 선 아이콘을 씁니다.
+# places/16, places/22는 이미지를 빌드할 때 build.sh가 Breeze에서 같은 이름의 아이콘을 복사해 채웁니다.
+[places/16]
+Size=16
+Type=Fixed
+Context=Places
+
+[places/22]
+Size=22
+Type=Fixed
+Context=Places
 
 [places/scalable]
 Size=64
-MinSize=16
+MinSize=32
 MaxSize=512
 Type=Scalable
 Context=Places

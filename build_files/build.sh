@@ -100,6 +100,18 @@ done
 # 아이콘 테마 (tools/gen-icons.py로 만든 파일)
 test -f /usr/share/icons/hiyori/index.theme
 test -f /usr/share/icons/hiyori/apps/scalable/hiyori-theme.svg
+# 작은 크기의 폴더 아이콘은 Breeze의 선 아이콘을 그대로 씀 (파일 탐색기 왼쪽 목록이 색 폴더로 어지러워지지 않도록).
+# Hiyori 테마가 같은 이름을 갖고 있으면 Breeze보다 먼저 찾히므로, 작은 크기는 Breeze 것을 복사해 둠.
+for size in 16 22; do
+    mkdir -p "/usr/share/icons/hiyori/places/$size"
+    for f in /usr/share/icons/hiyori/places/scalable/*.svg; do
+        name=$(basename "$f")
+        src="/usr/share/icons/breeze/places/$size/$name"
+        [ -f "$src" ] && cp -L "$src" "/usr/share/icons/hiyori/places/$size/$name"
+    done
+    echo "작은 폴더 아이콘 ${size}px: $(ls "/usr/share/icons/hiyori/places/$size" | wc -l)개"
+done
+test -f /usr/share/icons/hiyori/places/16/folder-documents.svg
 gtk-update-icon-cache -f /usr/share/icons/hiyori 2>/dev/null || true
 bash /ctx/themes.sh
 # 독이 쓰는 위젯이 이미지에 있는지 확인

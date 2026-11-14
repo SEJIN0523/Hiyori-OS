@@ -4,11 +4,23 @@ Comment=Hiyori OS icons: one rounded-square shape, thin lines, colors from the c
 Comment[ko]=Hiyori OS 아이콘: 둥근 사각형 하나의 꼴, 가는 선, 색은 현재 색 구성표를 따름
 Inherits=breeze,hicolor
 FollowsColorScheme=true
-Directories=places/scalable,apps/scalable
+Directories=places/16,places/22,places/scalable,apps/scalable
+
+# 작은 크기(파일 탐색기 왼쪽 목록 등)에서는 색 폴더 대신 Breeze의 선 아이콘을 씁니다.
+# places/16, places/22는 이미지를 빌드할 때 build.sh가 Breeze에서 같은 이름의 아이콘을 복사해 채웁니다.
+[places/16]
+Size=16
+Type=Fixed
+Context=Places
+
+[places/22]
+Size=22
+Type=Fixed
+Context=Places
 
 [places/scalable]
 Size=64
-MinSize=16
+MinSize=32
 MaxSize=512
 Type=Scalable
 Context=Places
