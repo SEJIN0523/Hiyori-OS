@@ -52,4 +52,19 @@ plasma-apply-lookandfeel -a "$package"
 # 전역 테마를 적용해도 배경화면은 바뀌지 않으므로 따로 바꿉니다.
 # 배경화면 묶음에는 밝은 그림과 어두운 그림이 함께 들어 있어 밝기에 맞는 쪽이 쓰입니다.
 plasma-apply-wallpaperimage "$wallpaper" || true
+
+# 잠금 화면과 로그인 화면도 같은 그림으로 맞춥니다.
+if [[ "$mode" == dark ]]; then image_dir=images_dark; else image_dir=images; fi
+shopt -s nullglob
+images=("$wallpaper/contents/$image_dir"/3840x2160.*)
+if (( ${#images[@]} )); then
+    image="file://${images[0]}"
+    # 잠금 화면: 내 계정의 설정
+    for key in Image PreviewImage; do
+        kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General \
+            --key "$key" "$image" || true
+    done
+    # 로그인 화면: 시스템 전체의 설정이라 도우미를 통해 바꿈 (PC 앞의 사용자는 암호를 묻지 않음)
+    pkexec /usr/libexec/hiyori/login-wallpaper "$mood" "$mode" >/dev/null 2>&1 || true
+fi
 echo "적용: Hiyori ${NAMES[$mood]} ($([[ $mode == light ]] && echo 밝게 || echo 어둡게))"

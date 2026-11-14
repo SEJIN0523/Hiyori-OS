@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Hiyori 관리 패널용 상태 (JSON 한 줄). dalbit-os의 cc-status를 바탕으로 함.
+set -uo pipefail
+shopt -s nullglob
+
+# 테마: 현재 전역 테마에서 분위기와 밝기를 읽음
+lnf=$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null || true)
+mood=sky
+mode=light
+if [[ "$lnf" =~ ^org\.hiyori\.([a-z]+)\.(light|dark)$ ]]; then
+    mood=${BASH_REMATCH[1]}
+    mode=${BASH_REMATCH[2]}
+fi
+
+# 전원 프로필 (KDE 전원 위젯과 같은 시스템 기능)
+prof=$(busctl get-property net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile 2>/dev/null | sed -E 's/^s "(.*)"$/\1/')
+case "$prof" in power-saver) power=save ;; performance) power=perf ;; *) power=balanced ;; esac
+
+# 배터리 보호 / 잔량 (데스크톱에서는 unsupported)
+battery=$(/usr/bin/bash /usr/bin/hiyori-battery raw 2>/dev/null || echo unsupported)
+cap=""; bstat=""
+bat=(/sys/class/power_supply/BAT*)
+if [ ${#bat[@]} -gt 0 ]; then
+    cap=$(cat "${bat[0]}/capacity" 2>/dev/null || true)
+    bstat=$(cat "${bat[0]}/status" 2>/dev/null || true)
+fi
+
+# 업데이트: 다음 부팅 때 적용될 버전이 있는지, 돌아갈 이전 버전이 있는지
+st=$(rpm-ostree status --json 2>/dev/null || echo '{}')
+booted=$(jq -r '[.deployments[]? | select(.booted == true)][0].version // ""' <<<"$st")
+staged=$(jq -r '[.deployments[]? | select(.staged == true)][0].version // ""' <<<"$st")
+rollback=$(jq -r '[.deployments[]? | select(.booted != true and .staged != true)][0].version // ""' <<<"$st")
+if [ -n "$staged" ]; then update=ready; else update=ok; fi
+
+jq -cn --arg mood "$mood" --arg mode "$mode" --arg power "$power" --arg battery "$battery" \
+       --arg cap "$cap" --arg bstat "$bstat" \
+       --arg update "$update" --arg booted "$booted" --arg staged "$staged" --arg rollback "$rollback" \
+   '{mood:$mood, mode:$mode, power:$power, battery:$battery, capacity:$cap, batteryStatus:$bstat,
+     update:$update, version:$booted, stagedVersion:$staged, rollbackVersion:$rollback}'

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Google Docs
+Name[ko]=Google 문서
+Comment=Documents, spreadsheets and slides in the browser
+Comment[ko]=문서, 스프레드시트, 프레젠테이션을 웹에서 만들고 엽니다 (Word, Excel 파일 포함)
+Exec=/usr/bin/bash /usr/bin/hiyori-webapp https://docs.google.com/
+Icon=hiyori-docs
+Categories=Office;Network;
+Keywords=docs;office;word;excel;문서;오피스;워드;엑셀;
+StartupWMClass=chrome-docs.google.com__-Default

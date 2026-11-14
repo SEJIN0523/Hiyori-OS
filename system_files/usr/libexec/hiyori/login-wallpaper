@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Hiyori OS: 로그인 화면의 배경을 고른 테마의 그림으로 바꿈 (pkexec로 root 실행)
+# 로그인 화면 설정은 시스템 전체의 것이라 관리자 권한이 필요합니다.
+# 허용하는 인자는 분위기 이름과 light / dark 뿐 — 정책: /usr/share/polkit-1/actions/org.hiyori.policy
+set -euo pipefail
+
+mood=${1:-}
+mode=${2:-}
+case "$mood" in sky|sakura|mist|matcha|sunset) ;; *) echo "usage: login-wallpaper <mood> light|dark" >&2; exit 2 ;; esac
+case "$mode" in light) dir=images ;; dark) dir=images_dark ;; *) echo "usage: login-wallpaper <mood> light|dark" >&2; exit 2 ;; esac
+
+# Plasma Login Manager가 없는 시스템에서는 할 일이 없음
+[ -d /usr/lib/plasmalogin ] || exit 0
+
+shopt -s nullglob
+images=(/usr/share/wallpapers/Hiyori-"${mood^}"/contents/"$dir"/3840x2160.*)
+[ ${#images[@]} -gt 0 ] || { echo "배경 그림이 없습니다: $mood $mode" >&2; exit 1; }
+image="file://${images[0]}"
+
+# 배포판 기본값(/usr/lib/plasmalogin/defaults.conf)을 덮어쓰는 파일
+conf=/etc/plasmalogin.conf
+kwriteconfig6 --file "$conf" --group Greeter --key WallpaperPlugin org.kde.image
+kwriteconfig6 --file "$conf" --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "$image"
+kwriteconfig6 --file "$conf" --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage "$image"

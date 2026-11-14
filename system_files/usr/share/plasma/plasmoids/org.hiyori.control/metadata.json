@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "SEJIN0523"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Mood, brightness, power, updates and rollback in one place",
+        "Description[ko]": "분위기, 밝기, 전원, 업데이트, 되돌리기를 한곳에서",
+        "Icon": "hiyori-control",
+        "Id": "org.hiyori.control",
+        "License": "GPL-2.0-or-later",
+        "Name": "Hiyori Control",
+        "Name[ko]": "Hiyori 관리",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

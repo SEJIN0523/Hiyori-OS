@@ -114,7 +114,21 @@ keys("ret")
 wait_until(150 + 480)
 shot("70-final")
 
-# 9. 다시 시작해서 부팅 화면 확인 (첫 부팅에서 부팅 화면 옵션이 추가된 뒤의 모습)
+# 8-1. Hiyori 관리 패널을 창으로 띄워 확인
+type_text("plasmawindowed org.hiyori.control")
+keys("ret")
+time.sleep(20)
+shot("72-control")
+keys("alt", "f4")
+time.sleep(3)
+
+# 8-2. 노을(어둡게)로 바꾼 뒤 다시 시작: 로그인 화면 배경이 따라 바뀌는지 확인
+type_text("hiyori-theme sunset dark")
+keys("ret")
+time.sleep(25)
+shot("75-theme-sunset-dark")
+
+# 9. 다시 시작해서 부팅 화면과 로그인 화면 확인
 type_text("systemctl reboot")
 keys("ret")
 for i in range(18):

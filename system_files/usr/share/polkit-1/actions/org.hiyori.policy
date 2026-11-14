@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Hiyori OS: PC 앞에 앉아 있는 사용자(활성 세션)는 암호 없이 아래 두 가지를 할 수 있음.
+     원격(SSH) 등 비활성 세션은 관리자 인증 필요. 각 동작은 인자가 제한된 도우미 하나만 실행함. -->
+<policyconfig>
+  <vendor>Hiyori OS</vendor>
+
+  <action id="org.hiyori.battery.set">
+    <description>Change battery conservation mode</description>
+    <description xml:lang="ko">배터리 보호 모드 변경</description>
+    <message>Authentication is required to change battery conservation mode</message>
+    <message xml:lang="ko">배터리 보호 모드를 바꾸려면 인증이 필요합니다</message>
+    <icon_name>hiyori</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/hiyori/battery-set</annotate>
+  </action>
+
+  <action id="org.hiyori.login-wallpaper.set">
+    <description>Change the login screen wallpaper</description>
+    <description xml:lang="ko">로그인 화면 배경 변경</description>
+    <message>Authentication is required to change the login screen wallpaper</message>
+    <message xml:lang="ko">로그인 화면 배경을 바꾸려면 인증이 필요합니다</message>
+    <icon_name>hiyori</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/hiyori/login-wallpaper</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hiyori Control
+Name[ko]=Hiyori 관리
+Comment=Mood, brightness, power, updates and rollback
+Comment[ko]=분위기, 밝기, 전원, 업데이트, 되돌리기
+Exec=plasmawindowed org.hiyori.control
+Icon=hiyori-control
+Categories=Settings;System;
+Keywords=hiyori;theme;update;rollback;power;테마;업데이트;되돌리기;전원;관리;

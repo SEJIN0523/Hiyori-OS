@@ -86,9 +86,29 @@ def main():
         write(OUT / "places" / "scalable" / f.name, folder_icon(m.group(1) if m else ""))
         count += 1
 
-    # Hiyori 고유 아이콘
-    half = '<circle cx="12" cy="12" r="7.6"/><path d="M12 4.400a7.600 7.600 0 0 1 0 15.200z" fill="currentColor" stroke="none"/>'
-    write(OUT / "apps" / "scalable" / "hiyori-theme.svg", app_icon(half))
+    # Hiyori 고유 아이콘 (24×24 좌표계의 선 그림)
+    sheet = ('<path d="M7.5 3.5h6.500l4.500 4.500V19a1.500 1.500 0 0 1-1.500 1.500h-9.500A1.500 1.500 0 0 1 6 19V5a1.500 1.500 0 0 1 1.500-1.500z"/>'
+             '<path d="M14 3.500V8h4.500"/>')
+    own = {
+        # 밝게/어둡게: 반이 채워진 원
+        "hiyori-theme": '<circle cx="12" cy="12" r="7.6"/><path d="M12 4.400a7.600 7.600 0 0 1 0 15.200z" fill="currentColor" stroke="none"/>',
+        # 관리: 조절 막대 두 줄
+        "hiyori-control": ('<path d="M4 8.500h8.500M17.500 8.500H20M4 15.500h2.500M11.500 15.500H20"/>'
+                           '<circle cx="15" cy="8.500" r="2.500"/><circle cx="9" cy="15.500" r="2.500"/>'),
+        # 유튜브: 둥근 화면과 채워진 재생 표시
+        "hiyori-youtube": ('<rect x="2.500" y="5.500" width="19" height="13" rx="4.500"/>'
+                           '<path d="M10.300 9.200v5.600l4.800-2.800z" fill="currentColor"/>'),
+        # 문서: 종이와 글줄
+        "hiyori-docs": sheet + '<path d="M9 12.500h6M9 16h6"/>',
+        # 한컴독스: 종이 위의 ㅎ
+        "hiyori-hancom": sheet + '<path d="M11 11h2M9.500 13h5"/><circle cx="12" cy="16.200" r="1.700"/>',
+    }
+    for name, glyph in own.items():
+        write(OUT / "apps" / "scalable" / f"{name}.svg", app_icon(glyph))
+        count += 1
+    # 독의 트레이 옆에 놓이는 관리 버튼은 바탕 없이 선만 (다른 트레이 아이콘과 같은 방식)
+    write(OUT / "apps" / "scalable" / "hiyori-control-symbolic.svg",
+          HEAD + f"  {GLYPH_GROUP}{own['hiyori-control']}</g>\n</svg>\n")
     mark = (ROOT / "assets" / "logo" / "hiyori-symbolic.svg").read_text(encoding="utf-8")
     for name in ("start-here", "start-here-symbolic", "start-here-kde", "start-here-kde-symbolic",
                  "start-here-kde-plasma", "start-here-kde-plasma-symbolic",

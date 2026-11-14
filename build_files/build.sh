@@ -103,8 +103,10 @@ test -f /usr/share/icons/hiyori/apps/scalable/hiyori-theme.svg
 gtk-update-icon-cache -f /usr/share/icons/hiyori 2>/dev/null || true
 bash /ctx/themes.sh
 # 독이 쓰는 위젯이 이미지에 있는지 확인
-test -f /usr/share/plasma/plasmoids/org.hiyori.clock/contents/ui/main.qml
-jq -e .KPlugin.Id /usr/share/plasma/plasmoids/org.hiyori.clock/metadata.json >/dev/null
+for w in org.hiyori.clock org.hiyori.control; do
+    test -f "/usr/share/plasma/plasmoids/$w/contents/ui/main.qml"
+    jq -e .KPlugin.Id "/usr/share/plasma/plasmoids/$w/metadata.json" >/dev/null
+done
 
 ### 5. 데스크탑 기본값 --------------------------------------------------
 DEFAULT_LNF="org.hiyori.${DEFAULT_THEME}.${DEFAULT_MODE}"
@@ -281,10 +283,15 @@ grep -q 'usr/share/plymouth/themes/hiyori/mark.png' /tmp/initrd.txt
 grep -q 'plymouth/script.so' /tmp/initrd.txt || { echo "initramfs에 plymouth script 플러그인 없음"; exit 1; }
 
 ### 11. 실행 권한과 서비스 -----------------------------------------------
-chmod +x /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme \
-    /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify
+chmod +x /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme /usr/bin/hiyori-webapp \
+    /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify \
+    /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
+    /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/login-wallpaper
+# 관리자 권한 도우미의 정책 파일이 올바른 XML인지 확인
+python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" /usr/share/polkit-1/actions/org.hiyori.policy
 # 도구들이 쓰는 명령이 이미지에 있는지 확인
-for c in flatpak notify-send rpm-ostree jq sha256sum kdialog kreadconfig6 plasma-apply-lookandfeel plasma-apply-wallpaperimage; do
+for c in flatpak notify-send rpm-ostree jq sha256sum kdialog kreadconfig6 plasma-apply-lookandfeel plasma-apply-wallpaperimage \
+         plasmawindowed busctl pkexec dbus-send konsole plasma-systemmonitor systemsettings xdg-open; do
     command -v "$c" >/dev/null || { echo "필요한 명령 없음: $c"; exit 1; }
 done
 systemctl enable hiyori-grub-hide-menu.service    # 부팅 메뉴 숨김 (Esc/Shift로 표시)
