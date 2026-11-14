@@ -29,6 +29,17 @@ jobs:
       - name: Build
         run: podman build --pull=newer -t "$IMAGE:latest" .
 
+      # 위젯 QML에 문법 오류가 있으면 올리기 전에 실패 (dalbit-os의 검사 방식)
+      - name: Check widgets
+        run: |
+          podman run --rm "$IMAGE:latest" bash -euxc '
+            dnf5 install -y --setopt=install_weak_deps=False qt6-qtdeclarative-devel > /dev/null
+            QMLFORMAT=$(command -v qmlformat || ls /usr/lib64/qt6/bin/qmlformat)
+            for f in /usr/share/plasma/plasmoids/org.hiyori.*/contents/ui/*.qml; do
+              "$QMLFORMAT" "$f" > /dev/null
+            done
+          '
+
       - name: Push
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin

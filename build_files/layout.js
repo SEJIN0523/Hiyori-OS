@@ -35,7 +35,8 @@ tasks.writeConfig("maxStripes", 1)
 
 dock.addWidget("org.kde.plasma.marginsseparator")
 dock.addWidget("org.kde.plasma.systemtray")
-dock.addWidget("org.kde.plasma.digitalclock")
+// 시간과 날짜를 같은 크기로, 오른쪽 정렬해 보여 주는 Hiyori 시계
+dock.addWidget("org.hiyori.clock")
 
 // 바탕화면은 그림 배경화면을 쓰고, 그림은 전역 테마가 지정합니다.
 var ds = desktops()

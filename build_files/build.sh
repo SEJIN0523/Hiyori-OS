@@ -95,6 +95,9 @@ for t in HiyoriRound HiyoriRoundLight; do
     done
 done
 bash /ctx/themes.sh
+# 독이 쓰는 위젯이 이미지에 있는지 확인
+test -f /usr/share/plasma/plasmoids/org.hiyori.clock/contents/ui/main.qml
+jq -e .KPlugin.Id /usr/share/plasma/plasmoids/org.hiyori.clock/metadata.json >/dev/null
 
 ### 5. 데스크탑 기본값 --------------------------------------------------
 DEFAULT_LNF="org.hiyori.${DEFAULT_THEME}.${DEFAULT_MODE}"
