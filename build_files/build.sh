@@ -20,8 +20,9 @@ PACKAGES=(
     kde-connect
     # 작업 관리자 (Ctrl+Shift+Esc)
     plasma-systemmonitor
-    # 영상 가속 점검 (vainfo)
+    # 점검 도구(hiyori-check)와 업데이트 알림이 쓰는 도구
     libva-utils
+    jq
 )
 
 # 저장소에 없는 패키지가 있으면 어떤 것인지 로그에 남기고 실패 (Dalbit 검증)
@@ -112,7 +113,7 @@ set_default() { # 파일 그룹 키 값
 }
 
 echo "== 기존 /etc/xdg/kdeglobals"; cat /etc/xdg/kdeglobals 2>/dev/null || echo "(없음)"
-# 기반 이미지(Aurora)가 다른 곳에서 지정해 둔 기본 전역 테마도 함께 바꿉니다.
+# 기반 이미지가 다른 곳에서 지정해 둔 기본 전역 테마도 함께 바꿉니다.
 grep -rlE '^LookAndFeelPackage=' /usr/share/kde-settings /etc/xdg 2>/dev/null \
     | xargs -r sed -i "s|^LookAndFeelPackage=.*|LookAndFeelPackage=${DEFAULT_LNF}|" || true
 
@@ -152,10 +153,21 @@ else
     echo "Plasma Login Manager 없음: 로그인 배경은 기반 이미지 기본값 유지"
 fi
 
-### 6. 기본 브라우저: Chrome (Chrome은 첫 부팅 때 설치됨) -----------------
+# 로그인 직후의 KDE 로딩 화면은 끕니다 (부팅 화면 → 로그인 → 바탕화면이 끊김 없이 이어지도록)
+set_default ksplashrc KSplash Engine none
+set_default ksplashrc KSplash Theme  None
+
+### 6. 기본 브라우저: Chrome (Chrome은 첫 로그인 때 설치됨) ---------------
+# Firefox는 지우지 않고 함께 둡니다. 기본 앱 지정만 Chrome으로 바꿉니다.
 CHROME=com.google.Chrome.desktop
-for key in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do
-    kwriteconfig6 --file /etc/xdg/mimeapps.list --group "Default Applications" --key "$key" "$CHROME"
+MIME_FILES=(/etc/xdg/mimeapps.list)
+for f in /etc/xdg/kde-mimeapps.list /usr/share/applications/mimeapps.list /usr/share/applications/kde-mimeapps.list; do
+    [ -f "$f" ] && MIME_FILES+=("$f")
+done
+for f in "${MIME_FILES[@]}"; do
+    for key in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do
+        kwriteconfig6 --file "$f" --group "Default Applications" --key "$key" "$CHROME"
+    done
 done
 set_default kdeglobals General BrowserApplication "$CHROME"
 
@@ -246,10 +258,17 @@ grep -q 'usr/share/plymouth/themes/hiyori/mark.png' /tmp/initrd.txt
 grep -q 'plymouth/script.so' /tmp/initrd.txt || { echo "initramfs에 plymouth script 플러그인 없음"; exit 1; }
 
 ### 11. 실행 권한과 서비스 -----------------------------------------------
-chmod +x /usr/bin/hiyori-battery /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori-flatpak-setup
-systemctl enable hiyori-flatpak-setup.service     # 첫 부팅 때 Chrome, Steam 등 설치
+chmod +x /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check \
+    /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify
+# 도구들이 쓰는 명령이 이미지에 있는지 확인
+for c in flatpak notify-send rpm-ostree jq sha256sum; do
+    command -v "$c" >/dev/null || { echo "필요한 명령 없음: $c"; exit 1; }
+done
 systemctl enable hiyori-grub-hide-menu.service    # 부팅 메뉴 숨김 (Esc/Shift로 표시)
 systemctl enable hiyori-battery-init.service      # 노트북이면 배터리 보호 모드, 아니면 아무 일도 안 함
+# 사용자 세션: 업데이트가 준비되면 "다시 시작하면 적용됩니다" 알림 (모든 사용자)
+systemctl --global enable hiyori-update-notify.timer
+# 기본 앱(Chrome 등)은 첫 로그인 때 /etc/xdg/autostart/hiyori-setup.desktop이 설치합니다.
 
 ### 12. 정리 -------------------------------------------------------------
 if (( ${#TEMP_PKGS[@]} )); then dnf5 remove -y "${TEMP_PKGS[@]}"; fi

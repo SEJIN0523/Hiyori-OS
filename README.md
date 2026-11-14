@@ -1,6 +1,6 @@
 # Hiyori OS
 
-Aurora(Fedora Atomic + KDE Plasma) 기반의 개인용 데스크탑 OS 이미지.
+Fedora Kinoite(KDE Plasma) 기반의 개인용 데스크탑 OS 이미지. Universal Blue의 `kinoite-main` 위에 만듭니다.
 대상 기기: Ryzen 5 8600G(ASRock X600) 데스크톱, Ryzen 5 8640HS 노트북. 두 기기가 같은 이미지를 씁니다.
 
 OS 전체가 하나의 이미지로 빌드되고, 업데이트는 이미지 단위로 교체됩니다.
@@ -15,7 +15,12 @@ OS 전체가 하나의 이미지로 빌드되고, 업데이트는 이미지 단�
 - **테마 5종 × 밝게/어둡게**: 맑은 날(기본), 벚꽃, 새벽 안개, 말차, 노을.
   설정 → 색상 및 테마 → 전역 테마에서 `Hiyori …` 항목을 고르면 바뀝니다.
 - **글꼴**: Pretendard(화면), D2Coding(터미널)
-- **앱**: Chrome(기본 브라우저), Firefox, Steam, VLC. 첫 부팅 때 자동 설치됩니다.
+- **화면 흐름**: 부팅 화면 → 로그인 → 바탕화면. 중간의 KDE 로딩 화면은 껐습니다.
+- **앱**: Chrome(기본 브라우저), VLC, Steam, 그림 보기(Gwenview), 문서 보기(Okular), 압축 관리(Ark).
+  첫 로그인 때 알림과 함께 자동 설치됩니다. Firefox는 처음부터 들어 있습니다.
+- **Chrome 한글 입력**: 한글이 입력되도록 필요한 Chrome 실행 옵션을 자동으로 넣습니다.
+- **업데이트 알림**: 새 버전이 준비되면 "다시 시작하면 적용됩니다" 알림이 한 번 뜹니다.
+- **점검 도구**: 터미널에서 `hiyori-check`를 실행하면 그래픽 가속, 메모리, 전원 상태를 한 화면에 보여 줍니다.
 - **한글 입력**: fcitx5-hangul. 한/영 키, 오른쪽 Alt, Ctrl+Space로 전환합니다.
 - **Windows식 편의**: Ctrl+Shift+Esc 작업 관리자, 파일 관리자 이름을 "파일 탐색기"로 표시.
 - **그 밖에**: 야간 조명, 휴대폰 연동(KDE Connect), 메모리 압축(zram).
@@ -33,7 +38,7 @@ OS 전체가 하나의 이미지로 빌드되고, 업데이트는 이미지 단�
 | `build_files/layout.js` | 독 배치와 독에 고정할 앱 |
 | `build_files/plymouth/` | 부팅 화면 |
 | `system_files/` | 이미지의 `/`에 그대로 복사되는 파일 |
-| `system_files/usr/share/hiyori/flatpaks.list` | 첫 부팅 때 자동 설치할 앱 |
+| `system_files/usr/share/hiyori/flatpaks.list` | 첫 로그인 때 자동 설치할 앱 |
 | `assets/logo/` | 로고 원본 |
 | `assets/legacy/` | 이전 Hiyori OS의 배경화면과 로고 |
 | `tools/gen-decorations.py` | 동그란 창 버튼 장식 생성기 (`python tools/gen-decorations.py`) |
@@ -64,11 +69,11 @@ OS 전체가 하나의 이미지로 빌드되고, 업데이트는 이미지 단�
 
 Hiyori OS 자체는 아직 빌드와 설치를 거치지 않았습니다.
 
-- **dalbit-os에서 확인된 방식을 옮긴 부분**: 부팅 화면, 글꼴 설치, 한글 입력, 잠금·로그인 배경,
-  ISO 설정과 ISO 워크플로, zram, 부팅 메뉴 숨김, 노트북 기능. 단, dalbit-os는 Fedora Kinoite 기반이었고
-  Hiyori OS는 Aurora 기반이라 같은 결과가 나오는지는 첫 빌드에서 확인해야 합니다.
+- **dalbit-os에서 확인된 방식을 옮긴 부분**: 부팅 화면, 글꼴 설치, 한글 입력(Chrome 포함), 잠금·로그인 배경,
+  ISO 설정과 ISO 워크플로, zram, 부팅 메뉴 숨김, 첫 로그인 앱 설치, 업데이트 알림, 점검 도구, 노트북 기능.
+  기반 이미지와 Fedora 버전(`kinoite-main:44`)도 dalbit-os와 같습니다.
 - **화면으로 확인된 적 없는 부분**: 동그란 창 버튼(dalbit-os에서도 빌드만 성공), 테마 5종, 독 배치,
-  시작 버튼의 로고, 야간 조명 기본값.
+  시작 버튼의 로고, 야간 조명 기본값, KDE 로딩 화면 끄기.
 
 첫 빌드 후 확인할 것:
 

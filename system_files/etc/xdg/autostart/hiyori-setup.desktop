@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hiyori Setup
+Name[ko]=Hiyori 기본 앱 설치
+Comment=Install Hiyori OS default apps when the app list changes
+Exec=/usr/bin/bash /usr/bin/hiyori-setup --auto
+Icon=hiyori
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
