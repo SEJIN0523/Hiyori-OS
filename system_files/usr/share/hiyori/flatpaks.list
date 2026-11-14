@@ -1,0 +1,5 @@
+# 첫 부팅 때 Flathub에서 자동 설치할 앱 (한 줄에 하나)
+com.google.Chrome
+org.mozilla.firefox
+com.valvesoftware.Steam
+org.videolan.VLC

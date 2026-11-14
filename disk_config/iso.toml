@@ -1,0 +1,8 @@
+# 설치 ISO 설정. __IMAGE__ 는 빌드 워크플로가 실제 이미지 주소로 바꿉니다.
+# 설치가 끝난 시스템이 이후 업데이트를 해당 레지스트리에서 받도록 지정합니다.
+[customizations.installer.kickstart]
+contents = """
+%post
+bootc switch --mutate-in-place --transport registry __IMAGE__
+%end
+"""

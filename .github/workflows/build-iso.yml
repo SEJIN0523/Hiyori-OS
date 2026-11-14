@@ -1,0 +1,47 @@
+name: Build install ISO
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+
+      - name: Prepare
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/hiyori:latest"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          sed -i "s|__IMAGE__|$IMAGE|" disk_config/iso.toml
+          mkdir -p output
+
+      - name: Pull image
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          sudo podman pull "$IMAGE"
+
+      - name: Build ISO
+        run: |
+          sudo podman run --rm --privileged --pull=newer \
+            --security-opt label=type:unconfined_t \
+            -v ./output:/output \
+            -v ./disk_config/iso.toml:/config.toml:ro \
+            -v /var/lib/containers/storage:/var/lib/containers/storage \
+            quay.io/centos-bootc/bootc-image-builder:latest \
+            --type anaconda-iso --rootfs btrfs \
+            "$IMAGE"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hiyori-install-iso
+          path: output/bootiso/install.iso
+          compression-level: 0
+          retention-days: 7

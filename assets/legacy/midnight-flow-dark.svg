@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440">
+  <title>Midnight Flow B — Night Drape</title>
+  <desc>Original Hiyori OS wallpaper study. SPDX-License-Identifier: MIT.</desc>
+  <defs>
+    <linearGradient id="room" x1="310" y1="250" x2="2410" y2="1370" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0b1326"/>
+      <stop offset=".62" stop-color="#101a33"/>
+      <stop offset="1" stop-color="#151831"/>
+    </linearGradient>
+    <radialGradient id="air" cx="2110" cy="699" r="1170" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3a3a60" stop-opacity=".53"/>
+      <stop offset=".6" stop-color="#262b4d" stop-opacity=".27"/>
+      <stop offset="1" stop-color="#18223e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shadow-fold" x1="1600" y1="1040" x2="2450" y2="315" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#181f3c"/>
+      <stop offset=".52" stop-color="#262b50"/>
+      <stop offset="1" stop-color="#252d54"/>
+    </linearGradient>
+    <linearGradient id="indigo-fold" x1="2208" y1="38" x2="2102" y2="1320" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2a365a"/>
+      <stop offset=".26" stop-color="#414571"/>
+      <stop offset=".52" stop-color="#59577f"/>
+      <stop offset=".74" stop-color="#373d66"/>
+      <stop offset="1" stop-color="#1b2447"/>
+    </linearGradient>
+    <linearGradient id="inner-fold" x1="1970" y1="998" x2="2555" y2="408" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22294c"/>
+      <stop offset=".47" stop-color="#2a3158"/>
+      <stop offset="1" stop-color="#2f3860"/>
+    </linearGradient>
+    <linearGradient id="fold-light" x1="1800" y1="1338" x2="2220" y2="95" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#827fa7" stop-opacity="0"/>
+      <stop offset=".36" stop-color="#75769d" stop-opacity=".19"/>
+      <stop offset=".61" stop-color="#a69abc" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#8a87ac" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="hem" x1="0" y1="1100" x2="0" y2="1440" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0b1327" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0b1327" stop-opacity=".85"/>
+    </linearGradient>
+  </defs>
+  <rect width="2560" height="1440" fill="url(#room)"/>
+  <rect width="2560" height="1440" fill="url(#air)"/>
+  <path d="M1864 -90 C2076 25 2158 210 2088 362 C2001 551 1742 602 1572 752 C1410 895 1413 1070 1531 1221 C1625 1341 1777 1422 1998 1510 H2670 V-90 Z"
+        fill="url(#shadow-fold)"/>
+  <path d="M2000 -90 C2254 45 2320 232 2221 392 C2116 564 1838 609 1665 779 C1521 921 1543 1086 1687 1234 C1791 1341 1941 1421 2147 1510 H2670 V-90 Z"
+        fill="url(#indigo-fold)"/>
+  <path d="M2184 -90 C2422 56 2453 241 2340 420 C2212 623 1940 661 1814 816 C1706 949 1746 1079 1889 1212 C2015 1330 2178 1418 2392 1510 H2670 V-90 Z"
+        fill="url(#inner-fold)"/>
+  <path d="M2184 -90 C2422 56 2453 241 2340 420 C2212 623 1940 661 1814 816 C1706 949 1746 1079 1889 1212 C2015 1330 2178 1418 2392 1510"
+        fill="none" stroke="url(#fold-light)" stroke-width="2.3"/>
+  <rect y="1100" width="2560" height="340" fill="url(#hem)"/>
+</svg>

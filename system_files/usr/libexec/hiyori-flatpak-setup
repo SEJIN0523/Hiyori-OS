@@ -1,0 +1,14 @@
+#!/usr/bin/bash
+# 첫 부팅 때 한 번 실행: Flathub 등록 후 flatpaks.list의 앱 설치
+set -euo pipefail
+
+STAMP=/var/lib/hiyori/flatpaks-installed
+
+flatpak remote-add --system --if-not-exists flathub \
+    https://dl.flathub.org/repo/flathub.flatpakrepo
+
+grep -Ev '^\s*(#|$)' /usr/share/hiyori/flatpaks.list \
+    | xargs -r flatpak install --system --noninteractive --or-update flathub
+
+mkdir -p "$(dirname "$STAMP")"
+touch "$STAMP"

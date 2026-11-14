@@ -1,0 +1,13 @@
+# 빌드 결과물과 큰 파일은 저장소에 올리지 않습니다.
+output/
+*.iso
+*.img
+*.qcow2
+*.raw
+*.vhd
+*.vhdx
+*.vmdk
+*.tar
+*.tar.*
+*.zip
+*.7z
