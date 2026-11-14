@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Hiyori OS 테마 전환: 분위기 5종 × 밝게/어둡게
+#   hiyori-theme                  고르는 창을 띄움
+#   hiyori-theme toggle           지금 분위기에서 밝게 <-> 어둡게
+#   hiyori-theme sakura           분위기만 바꿈 (밝기는 그대로)
+#   hiyori-theme dark             밝기만 바꿈 (분위기는 그대로)
+#   hiyori-theme matcha dark      둘 다 지정
+# 색, 창 장식과 함께 배경화면도 그 분위기의 것으로 바꿉니다.
+set -euo pipefail
+
+MOODS=(sky sakura mist matcha sunset)
+declare -A NAMES=([sky]="맑은 날" [sakura]="벚꽃" [mist]="새벽 안개" [matcha]="말차" [sunset]="노을")
+
+# 지금 적용된 전역 테마에서 분위기와 밝기를 읽음 (Hiyori 테마가 아니면 기본값)
+current=$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null || true)
+mood=sky
+mode=light
+if [[ "$current" =~ ^org\.hiyori\.([a-z]+)\.(light|dark)$ ]]; then
+    mood=${BASH_REMATCH[1]}
+    mode=${BASH_REMATCH[2]}
+fi
+
+is_mood() { local m; for m in "${MOODS[@]}"; do [[ "$m" == "$1" ]] && return 0; done; return 1; }
+
+if (( $# == 0 )); then
+    # 고르는 창 (취소하면 아무것도 바꾸지 않음)
+    args=()
+    for m in "${MOODS[@]}"; do args+=("$m" "${NAMES[$m]}"); done
+    mood=$(kdialog --title "Hiyori 테마" --default "$mood" --menu "분위기를 고르세요" "${args[@]}") || exit 0
+    mode=$(kdialog --title "Hiyori 테마" --default "$mode" --menu "밝기를 고르세요" light "밝게" dark "어둡게") || exit 0
+else
+    for arg in "$@"; do
+        case "$arg" in
+            toggle) if [[ "$mode" == light ]]; then mode=dark; else mode=light; fi ;;
+            light|dark) mode=$arg ;;
+            *)
+                if is_mood "$arg"; then
+                    mood=$arg
+                else
+                    echo "사용법: hiyori-theme [toggle] [${MOODS[*]}] [light|dark]" >&2
+                    exit 2
+                fi ;;
+        esac
+    done
+fi
+
+package="org.hiyori.${mood}.${mode}"
+wallpaper="/usr/share/wallpapers/Hiyori-${mood^}"
+[[ -d "/usr/share/plasma/look-and-feel/$package" ]] || { echo "테마가 없습니다: $package" >&2; exit 1; }
+
+plasma-apply-lookandfeel -a "$package"
+# 전역 테마를 적용해도 배경화면은 바뀌지 않으므로 따로 바꿉니다.
+# 배경화면 묶음에는 밝은 그림과 어두운 그림이 함께 들어 있어 밝기에 맞는 쪽이 쓰입니다.
+plasma-apply-wallpaperimage "$wallpaper" || true
+echo "적용: Hiyori ${NAMES[$mood]} ($([[ $mode == light ]] && echo 밝게 || echo 어둡게))"

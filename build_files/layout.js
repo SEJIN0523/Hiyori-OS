@@ -27,7 +27,8 @@ tasks.writeConfig("launchers", [
     "applications:org.kde.dolphin.desktop",
     "applications:org.videolan.VLC.desktop",
     "applications:org.kde.discover.desktop",
-    "applications:systemsettings.desktop"
+    "applications:systemsettings.desktop",
+    "applications:org.hiyori.theme-toggle.desktop"
 ])
 tasks.writeConfig("iconSpacing", 1)
 tasks.writeConfig("maxStripes", 1)

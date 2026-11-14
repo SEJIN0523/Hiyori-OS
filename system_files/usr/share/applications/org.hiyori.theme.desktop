@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Hiyori Theme
+Name[ko]=Hiyori 테마
+Comment=Choose a mood and light or dark
+Comment[ko]=분위기와 밝기를 고릅니다
+Exec=/usr/bin/bash /usr/bin/hiyori-theme
+Icon=preferences-desktop-theme-global
+Categories=Settings;
+Keywords=theme;dark;light;wallpaper;테마;다크;라이트;배경화면;
+Actions=Toggle;
+
+[Desktop Action Toggle]
+Name=Switch light / dark
+Name[ko]=밝게/어둡게 전환
+Exec=/usr/bin/bash /usr/bin/hiyori-theme toggle

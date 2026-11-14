@@ -20,6 +20,8 @@ PACKAGES=(
     kde-connect
     # 작업 관리자 (Ctrl+Shift+Esc)
     plasma-systemmonitor
+    # 테마 고르는 창(hiyori-theme)
+    kdialog
     # 점검 도구(hiyori-check)와 업데이트 알림이 쓰는 도구
     libva-utils
     jq
@@ -73,6 +75,7 @@ BASE_VER=$(. "$OSR" && echo "$VERSION_ID")
 sed -i -E \
     -e "s/^NAME=.*/NAME=\"${OS_NAME}\"/" \
     -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"${OS_NAME} (Fedora ${BASE_VER} 기반)\"/" \
+    -e 's/^DEFAULT_HOSTNAME=.*/DEFAULT_HOSTNAME="hiyori"/' \
     -e '/^LOGO=/d' \
     "$OSR"
 echo 'LOGO=hiyori' >> "$OSR"
@@ -133,12 +136,6 @@ set_default kdeglobals WM      activeFont           "Pretendard,${FONT_SIZE},-1,
 set_default kwinrc org.kde.kdecoration2 ButtonsOnLeft  ""
 set_default kwinrc org.kde.kdecoration2 ButtonsOnRight "IAX"
 
-# 야간 조명: 해가 지면 화면 색온도를 낮춤 (서울 기준)
-set_default kwinrc NightColor Active         true
-set_default kwinrc NightColor Mode           Location
-set_default kwinrc NightColor LatitudeFixed  37.57
-set_default kwinrc NightColor LongitudeFixed 126.98
-
 # 잠금 화면 배경 (Dalbit 검증)
 kwriteconfig6 --file /etc/xdg/kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "$DEFAULT_WALL_IMG"
 kwriteconfig6 --file /etc/xdg/kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage "$DEFAULT_WALL_IMG"
@@ -162,6 +159,12 @@ set_default ksplashrc KSplash Theme  None
 # (가상머신 시험에서 이 화면이 영어와 Fedora 배경으로 먼저 뜨는 것을 확인함)
 touch /etc/plasma-setup-done
 systemctl disable plasma-setup.service 2>/dev/null || true
+
+# 첫 로그인 때 뜨는 KDE 환영 센터(KDE 마스코트 화면)도 띄우지 않습니다.
+rm -f /etc/xdg/autostart/org.kde.plasma-welcome.desktop
+PLASMA_VER=$(rpm -q --qf '%{VERSION}' plasma-workspace)
+set_default plasma-welcomerc General LastSeenVersion "$PLASMA_VER"
+set_default plasma-welcomerc General ShowUpdatePage  false
 
 # 설치 프로그램에서 따로 고르지 않았을 때의 기본값: 한국어, 한국 시간
 test -f /etc/locale.conf
@@ -268,14 +271,15 @@ grep -q 'usr/share/plymouth/themes/hiyori/mark.png' /tmp/initrd.txt
 grep -q 'plymouth/script.so' /tmp/initrd.txt || { echo "initramfs에 plymouth script 플러그인 없음"; exit 1; }
 
 ### 11. 실행 권한과 서비스 -----------------------------------------------
-chmod +x /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check \
+chmod +x /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme \
     /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify
 # 도구들이 쓰는 명령이 이미지에 있는지 확인
-for c in flatpak notify-send rpm-ostree jq sha256sum; do
+for c in flatpak notify-send rpm-ostree jq sha256sum kdialog kreadconfig6 plasma-apply-lookandfeel plasma-apply-wallpaperimage; do
     command -v "$c" >/dev/null || { echo "필요한 명령 없음: $c"; exit 1; }
 done
 systemctl enable hiyori-grub-hide-menu.service    # 부팅 메뉴 숨김 (Esc/Shift로 표시)
-systemctl enable hiyori-battery-init.service      # 노트북이면 배터리 보호 모드, 아니면 아무 일도 안 함
+systemctl enable hiyori-kargs.service             # 부팅 화면 옵션이 빠져 있으면 추가 (다음 부팅부터 적용)
+systemctl enable hiyori-battery-init.service     # 노트북이면 배터리 보호 모드, 아니면 아무 일도 안 함
 # 사용자 세션: 업데이트가 준비되면 "다시 시작하면 적용됩니다" 알림 (모든 사용자)
 systemctl --global enable hiyori-update-notify.timer
 # 기본 앱(Chrome 등)은 첫 로그인 때 /etc/xdg/autostart/hiyori-setup.desktop이 설치합니다.

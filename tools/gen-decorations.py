@@ -99,8 +99,13 @@ def decoration(t):
               f'<rect x="{c}" width="{side - c}" height="{PAD}" fill="url(#{sp}sh-t)"/>'
               f'<rect y="{c}" width="{PAD}" height="{top - c}" fill="url(#{sp}sh-l)"/>'
               f'<path d="M{PAD} {top} V{c} A{r} {r} 0 0 1 {c} {PAD} H{side} V{top} Z" fill="{title_col}"/>'
-              f'<path d="M{PAD + 0.5} {top} V{c} A{r - 0.5} {r - 0.5} 0 0 1 {c} {PAD + 0.5} H{side}" '
-              f'fill="none" stroke="{oc}" stroke-opacity="{oo}"/>')
+              # 테두리 선: 조각 가장자리에 닿는 직선은 획이 아니라 사각형으로 그림.
+              # 획은 Qt가 경계를 선 굵기의 절반만큼 넓게 계산해 조각이 0.5px 커지고,
+              # 그 결과 조각 전체가 살짝 축소되어 조각 사이에 가는 줄이 보임 (가상머신 캡처에서 확인).
+              f'<rect x="{PAD}" y="{c}" width="1" height="{top - c}" fill="{oc}" fill-opacity="{oo}"/>'
+              f'<path d="M{PAD + 0.5} {c} A{r - 0.5} {r - 0.5} 0 0 1 {c} {PAD + 0.5}" '
+              f'fill="none" stroke="{oc}" stroke-opacity="{oo}"/>'
+              f'<rect x="{c}" y="{PAD}" width="{side - c}" height="1" fill="{oc}" fill-opacity="{oo}"/>')
         el("topleft", X[0], Y[0], side, top, tl)
         tp = (f'<rect width="{cw}" height="{PAD}" fill="url(#{sp}sh-t)"/>'
               f'<rect y="{PAD}" width="{cw}" height="{TITLE}" fill="{title_col}"/>'
@@ -119,7 +124,8 @@ def decoration(t):
               f'<rect y="{OVER}" width="{PAD}" height="{PAD}" fill="url(#{sp}sh-cb)"/>'
               f'<rect x="{PAD}" width="{OVER}" height="{OVER}" fill="{t["window"]}"/>'
               f'<rect x="{PAD}" y="{OVER}" width="{OVER}" height="{PAD}" fill="url(#{sp}sh-b)"/>'
-              f'<path d="M{PAD + 0.5} 0 V{OVER - 0.5} H{side}" fill="none" stroke="{oc}" stroke-opacity="{oo}"/>')
+              f'<rect x="{PAD}" width="1" height="{OVER}" fill="{oc}" fill-opacity="{oo}"/>'
+              f'<rect x="{PAD + 1}" y="{OVER - 1}" width="{OVER - 1}" height="1" fill="{oc}" fill-opacity="{oo}"/>')
         el("bottomleft", X[0], Y[2], side, side, bl)
         bt = (f'<rect width="{cw}" height="{OVER}" fill="{t["window"]}"/>'
               f'<rect y="{OVER}" width="{cw}" height="{PAD}" fill="url(#{sp}sh-b)"/>'
