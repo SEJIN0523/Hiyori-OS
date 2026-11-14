@@ -24,7 +24,6 @@ var tasks = dock.addWidget("org.kde.plasma.icontasks")
 tasks.currentConfigGroup = ["General"]
 tasks.writeConfig("launchers", [
     "applications:com.google.Chrome.desktop",
-    "applications:org.hiyori.web.youtube.desktop",
     "applications:org.kde.dolphin.desktop",
     "applications:org.videolan.VLC.desktop",
     "applications:org.kde.discover.desktop",

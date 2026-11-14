@@ -283,7 +283,7 @@ grep -q 'usr/share/plymouth/themes/hiyori/mark.png' /tmp/initrd.txt
 grep -q 'plymouth/script.so' /tmp/initrd.txt || { echo "initramfs에 plymouth script 플러그인 없음"; exit 1; }
 
 ### 11. 실행 권한과 서비스 -----------------------------------------------
-chmod +x /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme /usr/bin/hiyori-webapp \
+chmod +x /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme \
     /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify \
     /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
     /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/login-wallpaper
@@ -291,7 +291,7 @@ chmod +x /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /us
 python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" /usr/share/polkit-1/actions/org.hiyori.policy
 # 도구들이 쓰는 명령이 이미지에 있는지 확인
 for c in flatpak notify-send rpm-ostree jq sha256sum kdialog kreadconfig6 plasma-apply-lookandfeel plasma-apply-wallpaperimage \
-         plasmawindowed busctl pkexec dbus-send konsole plasma-systemmonitor systemsettings xdg-open; do
+         plasmawindowed busctl pkexec dbus-send konsole plasma-systemmonitor systemsettings; do
     command -v "$c" >/dev/null || { echo "필요한 명령 없음: $c"; exit 1; }
 done
 systemctl enable hiyori-grub-hide-menu.service    # 부팅 메뉴 숨김 (Esc/Shift로 표시)
