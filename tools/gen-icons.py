@@ -68,7 +68,8 @@ def main():
 
     count = 0
     # 앱 아이콘: 선 그림 묶음(<g transform=...>...</g>)의 안쪽만 가져옴
-    skip = re.compile(r"^(dalbit|distributor-logo|start-here)")
+    # Steam은 원래 아이콘을 씁니다 (사용자 요청).
+    skip = re.compile(r"^(dalbit|distributor-logo|start-here|steam\.|com\.valvesoftware\.Steam\.)")
     for f in sorted((src / "apps" / "scalable").glob("*.svg")):
         if skip.match(f.name):
             continue
