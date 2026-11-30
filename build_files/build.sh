@@ -100,6 +100,7 @@ done
 # 아이콘 테마 (tools/gen-icons.py로 만든 파일)
 test -f /usr/share/icons/hiyori/index.theme
 test -f /usr/share/icons/hiyori/apps/scalable/hiyori-theme.svg
+test -f /usr/share/icons/hiyori/apps/scalable/hiyori-blank.svg
 # 작은 크기의 폴더 아이콘은 Breeze의 선 아이콘을 그대로 씀 (파일 탐색기 왼쪽 목록이 색 폴더로 어지러워지지 않도록).
 # Hiyori 테마가 같은 이름을 갖고 있으면 Breeze보다 먼저 찾히므로, 작은 크기는 Breeze 것을 복사해 둠.
 for size in 16 22; do
@@ -252,11 +253,10 @@ fi
 # - 아래쪽 상태 표시줄(항목 개수)은 끔. 메뉴 → "상태 표시줄 표시"로 다시 켤 수 있음
 # - 도구 모음은 아이콘만 ("나누기" 같은 글자 없이)
 # - 왼쪽 목록은 첫 로그인 때 /usr/libexec/hiyori/places가 만듦 (hiyori-setup에서 실행)
-# - 왼쪽 목록은 아이콘 없이 글자만. Dolphin은 0을 "자동 크기"로 읽으므로 가장 작은 값인 1px로 둠
-#   (KIO kfileplacesview.cpp: 글자는 아이콘 폭만큼 오른쪽에서 시작, 줄 높이는 아이콘과 글자 중 큰 쪽).
-#   목록에서 오른쪽 클릭 → 아이콘 크기로 다시 아이콘을 보이게 할 수 있음
+# - 왼쪽 목록은 아이콘 없이 글자만: 항목마다 빈 아이콘(hiyori-blank)을 places가 넣고, 아이콘 칸은 16px로 고정.
+#   KIO는 줄 높이를 아이콘 크기로만 정하므로 아이콘 칸을 1px로 줄이면 글자가 겹침(2026-11-30 캡처에서 확인)
 set_default dolphinrc General ShowStatusBar Disabled
-set_default dolphinrc PlacesPanel IconSize 1
+set_default dolphinrc PlacesPanel IconSize 16
 for dir in "${KDE_DIRS[@]}"; do
     kwriteconfig6 --file "$dir/dolphinrc" --group MainWindow --group "Toolbar mainToolBar" --key ToolButtonStyle IconOnly
 done

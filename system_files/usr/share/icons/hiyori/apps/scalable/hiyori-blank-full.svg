@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- 파일 탐색기 왼쪽 목록을 글자만 보이게 하는 빈 아이콘 (보이지 않는 사각형 하나) -->
+  <rect width="16" height="16" fill="#000000" fill-opacity="0"/>
+</svg>
