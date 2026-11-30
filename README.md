@@ -61,7 +61,7 @@ OS 전체가 하나의 이미지로 빌드되고, 업데이트는 이미지 단�
 ## 빌드와 설치
 
 1. Actions 탭에서 `Build OS image`를 수동 실행하면 이미지를 만들어
-   `ghcr.io/sejin0523/hiyori:latest`에 올립니다. push나 일정으로는 실행되지 않고 수동으로만 돕니다.
+   `ghcr.io/sejin0523/hiyori:latest`에 올립니다. push로는 실행되지 않고, 그 밖에는 주 1회만 자동 실행됩니다.
 2. GitHub의 Packages에서 `hiyori` 패키지 공개 범위를 **Public**으로 바꿉니다.
    (설치된 PC가 로그인 없이 업데이트를 받으려면 필요합니다.)
 3. Actions 탭에서 `Build install ISO`를 수동 실행하고, 결과물 ISO를 받습니다.

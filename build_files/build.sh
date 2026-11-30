@@ -298,8 +298,14 @@ install -m644 "$PLY_SRC/hiyori.plymouth" "$PLY_SRC/hiyori.script" "$PLY_DIR/"
 plymouth-set-default-theme hiyori
 plymouth-set-default-theme | grep -qx hiyori
 
-KVER=$(ls /usr/lib/modules)
-[ "$(echo "$KVER" | wc -l)" = 1 ] || { echo "커널이 여러 개: $KVER"; exit 1; }
+# 커널 버전은 설치된 kernel-core 패키지에서 읽습니다. 2026-11-29 빌드에서 기반 이미지의
+# /usr/lib/modules에 폴더가 두 개(7.3.4, 7.3.6) 생겨 폴더 목록만으로는 고를 수 없었습니다.
+echo "/usr/lib/modules: $(ls /usr/lib/modules | tr '\n' ' ')"
+KVER=$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core | sort -V | tail -n1)
+if [ "$(rpm -q kernel-core | wc -l)" != 1 ]; then
+    echo "kernel-core가 여러 개 설치되어 있어 가장 새 버전을 씁니다: $KVER"
+fi
+[ -e "/usr/lib/modules/$KVER/vmlinuz" ] || { echo "커널 파일 없음: /usr/lib/modules/$KVER/vmlinuz"; exit 1; }
 echo "initramfs 재생성: $KVER"
 export DRACUT_NO_XATTR=1
 dracut --no-hostonly --kver "$KVER" --reproducible --zstd --add ostree -f "/usr/lib/modules/$KVER/initramfs.img"
