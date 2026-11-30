@@ -22,6 +22,16 @@ mkdir -p "$STATE_DIR"
 # 파일 탐색기 왼쪽 목록 기본 구성 (목록 파일이 이미 있으면 그대로 둠)
 /usr/bin/python3 /usr/libexec/hiyori/places || true
 
+# Chrome 실행 옵션 (로그인할 때마다 확인, 이미 있으면 그대로)
+# - Wayland에서 fcitx5 한글 입력
+# - 가운데 버튼 자동 스크롤 (Windows처럼). 리눅스 Chrome에서는 기본으로 꺼져 있음.
+#   Chrome이 시작할 때 "지원되지 않는 명령줄 플래그" 안내 막대를 띄우지만 동작에는 문제없음
+CHROME_FLAGS="$HOME/.var/app/com.google.Chrome/config/chrome-flags.conf"
+mkdir -p "$(dirname "$CHROME_FLAGS")"
+for flag in --enable-wayland-ime --wayland-text-input-version=3 --enable-blink-features=MiddleClickAutoscroll; do
+    grep -qxF -- "$flag" "$CHROME_FLAGS" 2>/dev/null || echo "$flag" >> "$CHROME_FLAGS"
+done
+
 LIST_HASH=$(sha256sum "$LIST" | cut -d' ' -f1)
 if [ "$AUTO" = 1 ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$LIST_HASH" ]; then
     exit 0   # 목록이 그대로면 아무것도 하지 않음
@@ -44,12 +54,6 @@ if (( ${#MISSING[@]} )); then
     flatpak install --user -y --noninteractive flathub "${MISSING[@]}"
 fi
 
-# Chrome(Wayland)에서 fcitx5 한글 입력 활성화
-CHROME_FLAGS="$HOME/.var/app/com.google.Chrome/config/chrome-flags.conf"
-mkdir -p "$(dirname "$CHROME_FLAGS")"
-for flag in --enable-wayland-ime --wayland-text-input-version=3; do
-    grep -qxF -- "$flag" "$CHROME_FLAGS" 2>/dev/null || echo "$flag" >> "$CHROME_FLAGS"
-done
 
 echo "$LIST_HASH" > "$STAMP"
 if (( ${#MISSING[@]} )); then

@@ -209,3 +209,9 @@ Haruna는 Kirigami 앱이라 히요리 색 구성표와 밝게/어둡게를 그�
 - `layout.js`: 독의 고정 앱을 Haruna로 (새 사용자에게만 적용)
 - `build.sh`: 주요 동영상·음악 형식의 기본 앱을 Haruna로
 - 아이콘: VLC와 같은 재생 그림을 `org.kde.haruna.svg`로 둠. `gen-icons.py`가 아이콘 폴더를 지우고 다시 만들므로, Haruna 아이콘과 빈 아이콘(`hiyori-blank`)도 생성기에 넣었습니다.
+
+### Chrome 가운데 버튼 자동 스크롤 (2026-11-30)
+
+사용자가 Windows처럼 가운데 버튼을 누르고 움직이는 자동 스크롤이 없다고 했습니다. 리눅스 Chrome은 이 기능을 꺼 두고 있어서
+`--enable-blink-features=MiddleClickAutoscroll`을 Chrome 실행 옵션에 넣었습니다. Chrome이 시작할 때 "지원되지 않는 명령줄 플래그" 안내가 뜹니다.
+Chrome 실행 옵션은 앱 목록이 바뀔 때만 쓰이던 것을 로그인할 때마다 확인하도록 `hiyori-setup`에서 앞으로 옮겼습니다.
