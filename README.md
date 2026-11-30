@@ -1,7 +1,7 @@
 # Hiyori OS
 
 Fedora Kinoite(KDE Plasma) 기반의 개인용 데스크탑 OS 이미지. Universal Blue의 `kinoite-main` 위에 만듭니다.
-대상 기기: Ryzen 5 8600G(ASRock X600) 데스크톱, Ryzen 5 8640HS 노트북. 두 기기가 같은 이미지를 씁니다.
+대상 기기: Ryzen 7 8700G · Ryzen 5 8600G(ASRock X600) 데스크톱, Ryzen 5 8640HS 노트북. 두 기기가 같은 이미지를 씁니다.
 
 OS 전체가 하나의 이미지로 빌드되고, 업데이트는 이미지 단위로 교체됩니다.
 업데이트 후 문제가 생기면 부팅할 때 Esc를 눌러 메뉴를 띄우고 이전 버전을 고르면 됩니다.
@@ -78,7 +78,7 @@ OS 전체가 하나의 이미지로 빌드되고, 업데이트는 이미지 단�
 
 ## 지금 어디까지 왔나
 
-이미지 빌드, 가상머신 화면 캡처, 설치 ISO 빌드까지 성공했습니다. 실제 PC에는 아직 설치하지 않았습니다.
+이미지 빌드, 가상머신 화면 캡처, 설치 ISO 빌드에 이어 2026-11-30 데스크톱(8700G · X600)에 처음 설치했습니다.
 
 - 무엇이 확인됐고 무엇이 남았는지: [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)
 - 무엇을 왜 그렇게 정했는지: [`docs/DEVELOPMENT_LOG.md`](docs/DEVELOPMENT_LOG.md)
