@@ -11,7 +11,8 @@ for (var p = 0; p < existing.length; p++) {
 var dock = new Panel
 dock.location = "bottom"
 dock.height = Math.round(gridUnit * 3.2)
-dock.hiding = "none"
+// 창 피하기: 평소엔 보이고, 창이 독 자리까지 오면 숨음. 최대화한 창이 화면 끝까지 참 (2026-11-30 사용자 결정)
+dock.hiding = "dodgewindows"
 dock.floating = true
 dock.alignment = "center"
 try { dock.lengthMode = "fit" } catch (e) { print("Hiyori: lengthMode not supported: " + e) }
