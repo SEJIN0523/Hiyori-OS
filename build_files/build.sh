@@ -252,7 +252,11 @@ fi
 # - 아래쪽 상태 표시줄(항목 개수)은 끔. 메뉴 → "상태 표시줄 표시"로 다시 켤 수 있음
 # - 도구 모음은 아이콘만 ("나누기" 같은 글자 없이)
 # - 왼쪽 목록은 첫 로그인 때 /usr/libexec/hiyori/places가 만듦 (hiyori-setup에서 실행)
+# - 왼쪽 목록은 아이콘 없이 글자만. Dolphin은 0을 "자동 크기"로 읽으므로 가장 작은 값인 1px로 둠
+#   (KIO kfileplacesview.cpp: 글자는 아이콘 폭만큼 오른쪽에서 시작, 줄 높이는 아이콘과 글자 중 큰 쪽).
+#   목록에서 오른쪽 클릭 → 아이콘 크기로 다시 아이콘을 보이게 할 수 있음
 set_default dolphinrc General ShowStatusBar Disabled
+set_default dolphinrc PlacesPanel IconSize 1
 for dir in "${KDE_DIRS[@]}"; do
     kwriteconfig6 --file "$dir/dolphinrc" --group MainWindow --group "Toolbar mainToolBar" --key ToolButtonStyle IconOnly
 done
