@@ -209,6 +209,15 @@ for f in "${MIME_FILES[@]}"; do
 done
 set_default kdeglobals General BrowserApplication "$CHROME"
 
+# 동영상과 음악은 Haruna로 (첫 로그인 때 설치됨). VLC가 함께 깔려 있어도 Haruna가 먼저 열림
+HARUNA=org.kde.haruna.desktop
+for f in "${MIME_FILES[@]}"; do
+    for key in video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo video/mpeg video/x-flv \
+               video/3gpp video/ogg audio/mpeg audio/flac audio/ogg audio/x-wav audio/mp4 audio/aac; do
+        kwriteconfig6 --file "$f" --group "Default Applications" --key "$key" "$HARUNA"
+    done
+done
+
 ### 7. 한글 입력 (Dalbit 검증) ------------------------------------------
 FCITX_DESKTOP=/usr/share/applications/org.fcitx.Fcitx5.desktop
 test -f "$FCITX_DESKTOP"

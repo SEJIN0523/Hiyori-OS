@@ -80,6 +80,20 @@ def main():
         write(OUT / "apps" / "scalable" / f.name, app_icon(m.group(1)))
         count += 1
 
+    # 미디어 플레이어 Haruna는 VLC와 같은 재생 그림을 씀 (2026-11-30 기본 플레이어를 Haruna로 바꿈)
+    vlc = OUT / "apps" / "scalable" / "org.videolan.VLC.svg"
+    if vlc.exists():
+        write(OUT / "apps" / "scalable" / "org.kde.haruna.svg", vlc.read_text(encoding="utf-8"))
+        count += 1
+
+    # 파일 탐색기 왼쪽 목록을 글자만 보이게 하는 빈 아이콘 (/usr/libexec/hiyori/places가 사용)
+    blank = ('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">\n'
+             '  <!-- 파일 탐색기 왼쪽 목록을 글자만 보이게 하는 빈 아이콘 (보이지 않는 사각형 하나) -->\n'
+             '  <rect width="16" height="16" fill="#000000" fill-opacity="0"/>\n</svg>\n')
+    for name in ("hiyori-blank", "hiyori-blank-full"):
+        write(OUT / "apps" / "scalable" / f"{name}.svg", blank)
+        count += 1
+
     # 폴더: 안의 표시(마지막 <g>...</g>)만 가져옴
     for f in sorted((src / "places" / "scalable").glob("*.svg")):
         m = re.search(r'<g fill="none"[^>]*>(.*?)</g>', f.read_text(encoding="utf-8"), re.S)

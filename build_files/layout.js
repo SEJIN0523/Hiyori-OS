@@ -26,7 +26,7 @@ tasks.currentConfigGroup = ["General"]
 tasks.writeConfig("launchers", [
     "applications:com.google.Chrome.desktop",
     "applications:org.kde.dolphin.desktop",
-    "applications:org.videolan.VLC.desktop",
+    "applications:org.kde.haruna.desktop",
     "applications:org.kde.discover.desktop",
     "applications:systemsettings.desktop"
 ])

@@ -7,7 +7,7 @@
 com.google.Chrome
 
 # 미디어
-org.videolan.VLC
+org.kde.haruna
 org.kde.gwenview
 
 # 문서와 압축 파일

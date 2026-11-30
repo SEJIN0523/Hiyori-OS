@@ -199,3 +199,13 @@ Chrome 한글 입력도 실물에서 잘 된다고 확인했습니다.
 사용자가 독 가시성으로 "창 피하기"를 골랐습니다. `layout.js`의 `dock.hiding`을 `dodgewindows`로 바꿨습니다.
 이 배치는 새 사용자를 만들 때만 적용되므로, 이미 설치한 8700G 데스크톱은 독 오른쪽 클릭 → 패널 편집에서 한 번 직접 바꿉니다.
 사용자는 미디어 플레이어(VLC)가 조금 못생겼다고 했습니다. 자주 쓰지는 않을 것 같다고 해서 아직 바꾸지 않았습니다.
+
+### 미디어 플레이어를 VLC에서 Haruna로 (2026-11-30)
+
+사용자가 VLC 생김새가 히요리 분위기와 안 맞는다고 해서 KDE의 Haruna(mpv 기반)로 바꿨습니다.
+Haruna는 Kirigami 앱이라 히요리 색 구성표와 밝게/어둡게를 그대로 따릅니다.
+
+- `flatpaks.list`: `org.videolan.VLC` → `org.kde.haruna`. 목록이 바뀌었으므로 이미 설치한 PC도 업데이트 후 다음 로그인 때 Haruna가 자동 설치됩니다. VLC는 지우지 않습니다.
+- `layout.js`: 독의 고정 앱을 Haruna로 (새 사용자에게만 적용)
+- `build.sh`: 주요 동영상·음악 형식의 기본 앱을 Haruna로
+- 아이콘: VLC와 같은 재생 그림을 `org.kde.haruna.svg`로 둠. `gen-icons.py`가 아이콘 폴더를 지우고 다시 만들므로, Haruna 아이콘과 빈 아이콘(`hiyori-blank`)도 생성기에 넣었습니다.
