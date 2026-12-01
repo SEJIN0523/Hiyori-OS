@@ -340,7 +340,10 @@ PlasmoidItem {
         property string label: ""
         readonly property real size: Kirigami.Units.gridUnit * 2.7
         readonly property real stroke: 3.5
+        // 레이아웃의 최대 폭은 안쪽 부품에서 정해지므로, 넓어질 수 있게 따로 풀어 줌 (네 고리가 칸 전체에 고르게 퍼지도록)
         Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        Layout.maximumWidth: Number.POSITIVE_INFINITY
         spacing: root.unit * 2
 
         Item {
@@ -451,7 +454,7 @@ PlasmoidItem {
 
             // 자원: 제목 없이 고리 네 개만. 여백을 넉넉히 두어 한눈에 보이게
             Tile {
-                implicitHeight: resCol.implicitHeight + root.unit * 9
+                implicitHeight: resCol.implicitHeight + root.unit * 8
                 ColumnLayout {
                     id: resCol
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: root.unit * 4 }

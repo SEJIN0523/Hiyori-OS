@@ -242,3 +242,7 @@ Dolphin 등은 도구 막대 양옆 3px을 창 바탕색(239,240,241)으로 남�
 - **Alt+F4**: KWin 스크립트 `hiyori-close-or-logout`. 창이 선택되어 있으면 닫고, 바탕화면·독이 선택되어 있거나 선택된 창이 없으면 종료 창(`LogoutPrompt.promptAll`).
   KDE 기본 "창 닫기"가 Alt+F4를 쥐고 있어서, `hiyori-setup`이 로그인 때 한 번(`altf4-v1` 표시) kglobalaccel의 `setForeignShortcut`으로 기본 단축키를 비우고 스크립트에 Alt+F4를 줍니다.
   가상머신 캡처에 바탕화면 Alt+F4 장면(`77-altf4-desktop`)을 추가했습니다.
+
+첫 캡처(`85cbee1`)에서 Alt+F4 종료 창과 자원 고리는 동작했지만, 고리 네 개가 칸 왼쪽에 몰렸고 트레이 정리는 적용되지 않았습니다.
+고리는 레이아웃의 최대 폭을 풀어 고르게 퍼지게 했고, 트레이 정리는 첫 로그인에 독 설정 파일이 생기기 전에 실행되어 그냥 끝난 것으로 보고
+`tray-tidy-once`(트레이가 생길 때까지 최대 2분 대기, 성공했을 때만 표시)를 `systemd-run --user`로 따로 띄우게 바꿨습니다.

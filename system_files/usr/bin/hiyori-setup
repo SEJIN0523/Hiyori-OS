@@ -46,9 +46,10 @@ if [ ! -e "$STATE_DIR/altf4-v1" ]; then
     fi
 fi
 # 2) 독의 시스템 트레이를 Wi-Fi · 소리 · 배터리만 보이게 (나머지는 ^ 버튼 안으로). 독을 잠깐 내렸다 올리므로 뒤에서 실행
+#    기다리는 동안 이 스크립트가 끝나도 이어지도록 별도 사용자 작업으로 띄움 (자세한 건 tray-tidy-once)
 if [ ! -e "$STATE_DIR/tray-tidy-v1" ]; then
-    touch "$STATE_DIR/tray-tidy-v1"
-    ( sleep 8; /usr/bin/bash /usr/libexec/hiyori/tray-tidy >/dev/null 2>&1 ) &
+    systemd-run --user --collect --quiet --unit="hiyori-tray-tidy-$$" /usr/bin/bash /usr/libexec/hiyori/tray-tidy-once \
+        || setsid -f /usr/bin/bash /usr/libexec/hiyori/tray-tidy-once >/dev/null 2>&1 || true
 fi
 
 LIST_HASH=$(sha256sum "$LIST" | cut -d' ' -f1)
