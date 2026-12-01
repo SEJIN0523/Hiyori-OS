@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Hiyori OS: 독의 시스템 트레이를 Wi-Fi · 소리 · 배터리만 보이게 정리 (나머지는 ^ 버튼 안에서 그대로 쓸 수 있음)
 # 어떤 항목을 보이고 숨길지는 dalbit-os의 tray-tidy와 같습니다.
-# 달빛은 독을 내린 뒤 설정 파일을 고쳤지만, Hiyori는 실행 중인 독에 Plasma 스크립트를 보내 바로 바꿉니다.
-# (첫 로그인 때는 독 설정이 아직 파일에 쓰이지 않아 달빛 방식이 아무 일도 못 했음 — 2026-12-01 가상머신 캡처)
+# 달빛은 독을 내린 뒤 설정 파일의 옛 시스템 트레이 컨테이너(org.kde.plasma.private.systemtray)를 고쳤지만,
+# Plasma 6.6부터는 그 컨테이너가 없어져 아무 일도 하지 않았습니다 (2026-12-01 가상머신 캡처).
+# Hiyori는 실행 중인 독에 Plasma 스크립트를 보내 시스템 트레이 자신의 설정을 바로 바꿉니다.
 # 결과: 정리한 트레이마다 "tidied <번호>" 한 줄
 set -euo pipefail
 
@@ -17,16 +18,21 @@ var ps = panels();
 for (var i = 0; i < ps.length; i++) {
     var ws = ps[i].widgets("org.kde.plasma.systemtray");
     for (var j = 0; j < ws.length; j++) {
-        var id = ws[j].readConfig("SystrayContainmentId");
-        var c = desktopById(id);
-        if (!c) { print("no-containment " + id); continue; }
-        c.currentConfigGroup = ["General"];
-        c.writeConfig("shownItems", shown);
-        c.writeConfig("hiddenItems", hidden);
-        c.writeConfig("scaleIconsToFit", false);
-        c.writeConfig("iconSpacing", 2);
-        try { c.reloadConfig(); } catch (e) { }
-        print("tidied " + id);
+        // Plasma 6.6부터 시스템 트레이는 따로 된 컨테이너 없이 자기 설정(General)에 목록을 둠.
+        // 옛 구조(SystrayContainmentId)가 남아 있으면 그쪽도 함께 맞춤
+        var targets = [ws[j]];
+        ws[j].currentConfigGroup = [];
+        var oldId = ws[j].readConfig("SystrayContainmentId");
+        if (oldId) { var old = desktopById(oldId); if (old) targets.push(old); }
+        for (var k = 0; k < targets.length; k++) {
+            var t = targets[k];
+            t.currentConfigGroup = ["General"];
+            t.writeConfig("shownItems", shown);
+            t.writeConfig("hiddenItems", hidden);
+            t.writeConfig("scaleIconsToFit", false);
+            try { t.reloadConfig(); } catch (e) { }
+        }
+        print("tidied " + ws[j].id);
     }
 }
 '

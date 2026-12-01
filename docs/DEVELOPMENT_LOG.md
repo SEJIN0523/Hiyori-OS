@@ -251,3 +251,8 @@ Dolphin 등은 도구 막대 양옆 3px을 창 바탕색(239,240,241)으로 남�
 대상을 찾지 못한 것으로 봅니다. 그래서 방식을 바꿨습니다.
 - 새 사용자: `layout.js`가 독을 만들 때 시스템 트레이 컨테이너(`SystrayContainmentId`)에 바로 보일 항목/숨길 항목을 씀
 - 이미 쓰던 사용자: `tray-tidy`가 실행 중인 독에 `org.kde.PlasmaShell.evaluateScript`로 같은 스크립트를 보냄(독을 내리지 않음). 결과는 `~/.local/state/hiyori/tray.log`
+
+세 번째 캡처의 기록(`tray.log`)이 `no-containment`만 반복해 원인을 찾았습니다. Plasma 6.6부터 시스템 트레이에 따로 된 컨테이너
+(`org.kde.plasma.private.systemtray`, `SystrayContainmentId`)가 없어지고, 보일 항목/숨길 항목을 시스템 트레이 자기 설정(General)에 둡니다
+(plasma-workspace `SystemTray::migrateFromSystrayContainer`). 달빛의 트레이 정리도 같은 이유로 지금 Plasma에서는 아무 일도 하지 않습니다.
+`layout.js`와 `tray-tidy` 모두 시스템 트레이 자신에 쓰도록 고쳤습니다.

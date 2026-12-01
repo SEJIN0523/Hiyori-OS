@@ -37,17 +37,15 @@ dock.addWidget("org.kde.plasma.marginsseparator")
 var tray = dock.addWidget("org.kde.plasma.systemtray")
 // 시스템 트레이는 Wi-Fi · 소리 · 배터리만 보이게 (나머지는 ^ 안으로). 이미 쓰던 사용자는 /usr/libexec/hiyori/tray-tidy가 같은 일을 함
 try {
-    var trayBox = desktopById(tray.readConfig("SystrayContainmentId"))
-    if (trayBox) {
-        trayBox.currentConfigGroup = ["General"]
-        trayBox.writeConfig("shownItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume", "org.kde.plasma.battery"])
-        trayBox.writeConfig("hiddenItems", ["org.kde.plasma.clipboard", "org.kde.plasma.brightness", "org.kde.plasma.bluetooth",
-            "org.kde.plasma.keyboardlayout", "org.kde.plasma.manage-inputmethod", "Fcitx", "fcitx", "org.fcitx.Fcitx5",
-            "org.kde.kdeconnect", "org.kde.kscreen", "org.kde.plasma.devicenotifier", "org.kde.plasma.mediacontroller",
-            "org.kde.plasma.vault", "org.kde.plasma.weather", "xwaylandvideobridge", "org.kde.plasma.printmanager",
-            "org.kde.plasma.cameraindicator"])
-        trayBox.writeConfig("scaleIconsToFit", false)
-    }
+    // Plasma 6.6부터 시스템 트레이는 따로 된 컨테이너 없이 자기 설정(General)에 목록을 둠
+    tray.currentConfigGroup = ["General"]
+    tray.writeConfig("shownItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume", "org.kde.plasma.battery"])
+    tray.writeConfig("hiddenItems", ["org.kde.plasma.clipboard", "org.kde.plasma.brightness", "org.kde.plasma.bluetooth",
+        "org.kde.plasma.keyboardlayout", "org.kde.plasma.manage-inputmethod", "Fcitx", "fcitx", "org.fcitx.Fcitx5",
+        "org.kde.kdeconnect", "org.kde.kscreen", "org.kde.plasma.devicenotifier", "org.kde.plasma.mediacontroller",
+        "org.kde.plasma.vault", "org.kde.plasma.weather", "xwaylandvideobridge", "org.kde.plasma.printmanager",
+        "org.kde.plasma.cameraindicator"])
+    tray.writeConfig("scaleIconsToFit", false)
 } catch (e) { print("Hiyori: tray config failed: " + e) }
 // 분위기, 밝기, 전원, 업데이트, 되돌리기를 모은 Hiyori 관리 버튼
 dock.addWidget("org.hiyori.control")
