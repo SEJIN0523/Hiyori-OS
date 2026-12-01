@@ -1,46 +1,34 @@
 #!/usr/bin/env bash
-# Hiyori OS: 독의 시스템 트레이를 Wi-Fi · 소리 · 배터리만 보이게 정리 (dalbit-os의 tray-tidy에서 가져옴)
-# 숨긴 항목은 트레이의 ^ 버튼을 누르면 그대로 쓸 수 있습니다. 첫 로그인 때 hiyori-setup이 한 번 실행합니다.
-# 작업표시줄(plasmashell)을 잠깐 내린 상태에서 설정 파일을 직접 고친 뒤 다시 띄운다.
-# (실행 중인 작업표시줄은 종료할 때 자기 설정으로 파일을 덮어쓰기 때문)
+# Hiyori OS: 독의 시스템 트레이를 Wi-Fi · 소리 · 배터리만 보이게 정리 (나머지는 ^ 버튼 안에서 그대로 쓸 수 있음)
+# 어떤 항목을 보이고 숨길지는 dalbit-os의 tray-tidy와 같습니다.
+# 달빛은 독을 내린 뒤 설정 파일을 고쳤지만, Hiyori는 실행 중인 독에 Plasma 스크립트를 보내 바로 바꿉니다.
+# (첫 로그인 때는 독 설정이 아직 파일에 쓰이지 않아 달빛 방식이 아무 일도 못 했음 — 2026-12-01 가상머신 캡처)
+# 결과: 정리한 트레이마다 "tidied <번호>" 한 줄
 set -euo pipefail
 
-CFG_NAME=plasma-org.kde.plasma.desktop-appletsrc
-CFG="${XDG_CONFIG_HOME:-$HOME/.config}/$CFG_NAME"
-
-SHOWN="org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.battery"
-HIDDEN="org.kde.plasma.clipboard,org.kde.plasma.brightness,org.kde.plasma.bluetooth,org.kde.plasma.keyboardlayout,org.kde.plasma.manage-inputmethod,Fcitx,fcitx,org.fcitx.Fcitx5,org.kde.kdeconnect,org.kde.kscreen,org.kde.plasma.devicenotifier,org.kde.plasma.mediacontroller,org.kde.plasma.vault,org.kde.plasma.weather,xwaylandvideobridge,org.kde.plasma.printmanager,org.kde.plasma.cameraindicator"
-
-stop_shell() {
-    systemctl --user stop plasma-plasmashell.service 2>/dev/null || kquitapp6 plasmashell 2>/dev/null || true
-    sleep 1
+JS='
+var shown = ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume", "org.kde.plasma.battery"];
+var hidden = ["org.kde.plasma.clipboard", "org.kde.plasma.brightness", "org.kde.plasma.bluetooth",
+    "org.kde.plasma.keyboardlayout", "org.kde.plasma.manage-inputmethod", "Fcitx", "fcitx", "org.fcitx.Fcitx5",
+    "org.kde.kdeconnect", "org.kde.kscreen", "org.kde.plasma.devicenotifier", "org.kde.plasma.mediacontroller",
+    "org.kde.plasma.vault", "org.kde.plasma.weather", "xwaylandvideobridge", "org.kde.plasma.printmanager",
+    "org.kde.plasma.cameraindicator"];
+var ps = panels();
+for (var i = 0; i < ps.length; i++) {
+    var ws = ps[i].widgets("org.kde.plasma.systemtray");
+    for (var j = 0; j < ws.length; j++) {
+        var id = ws[j].readConfig("SystrayContainmentId");
+        var c = desktopById(id);
+        if (!c) { print("no-containment " + id); continue; }
+        c.currentConfigGroup = ["General"];
+        c.writeConfig("shownItems", shown);
+        c.writeConfig("hiddenItems", hidden);
+        c.writeConfig("scaleIconsToFit", false);
+        c.writeConfig("iconSpacing", 2);
+        try { c.reloadConfig(); } catch (e) { }
+        print("tidied " + id);
+    }
 }
-start_shell() {
-    systemctl --user start plasma-plasmashell.service 2>/dev/null || (kstart plasmashell >/dev/null 2>&1 &) || true
-}
-
-[ -f "$CFG" ] || { echo "작업표시줄 설정 파일이 없습니다: $CFG"; exit 0; }
-
-stop_shell
-# 시스템 트레이 컨테이너 번호 찾기: [Containments][N] 그룹 안의 plugin=org.kde.plasma.private.systemtray
-mapfile -t IDS < <(awk '
-    /^\[Containments\]\[[0-9]+\]$/ { grp = $0; next }
-    /^\[/ { grp = ""; next }
-    grp != "" && $0 == "plugin=org.kde.plasma.private.systemtray" {
-        gsub(/[^0-9]/, "", grp); print grp
-    }' "$CFG")
-
-if (( ${#IDS[@]} == 0 )); then
-    echo "시스템 트레이를 찾지 못했습니다. 작업표시줄을 그대로 다시 띄웁니다."
-    start_shell
-    exit 0
-fi
-
-for id in "${IDS[@]}"; do
-    kwriteconfig6 --file "$CFG_NAME" --group Containments --group "$id" --group General --key scaleIconsToFit false
-    kwriteconfig6 --file "$CFG_NAME" --group Containments --group "$id" --group General --key iconSpacing 2
-    kwriteconfig6 --file "$CFG_NAME" --group Containments --group "$id" --group General --key shownItems "$SHOWN"
-    kwriteconfig6 --file "$CFG_NAME" --group Containments --group "$id" --group General --key hiddenItems "$HIDDEN"
-    echo "트레이 정리: 컨테이너 $id"
-done
-start_shell
+'
+dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$JS" \
+    | sed -n 's/^ *string "\(.*\)"$/\1/p'

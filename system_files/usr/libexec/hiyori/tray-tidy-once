@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
 # Hiyori OS: 사용자마다 한 번만 독의 시스템 트레이 정리 (hiyori-setup이 로그인 때 따로 띄움)
-# 첫 로그인에는 독 설정 파일이 아직 없을 수 있으니, 시스템 트레이가 파일에 생길 때까지 (최대 2분) 기다림.
-# 성공했을 때만 표시를 남겨, 못 했으면 다음 로그인 때 다시 시도합니다.
+# 독(plasmashell)이 뜰 때까지 최대 2분 기다렸다가 tray-tidy를 실행합니다.
+# 성공했을 때만 표시를 남겨, 못 했으면 다음 로그인 때 다시 시도합니다. 기록: ~/.local/state/hiyori/tray.log
 set -uo pipefail
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/hiyori"
 MARK="$STATE_DIR/tray-tidy-v1"
-APPLETSRC="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
+LOG="$STATE_DIR/tray.log"
 [ -e "$MARK" ] && exit 0
 mkdir -p "$STATE_DIR"
 
 for _ in $(seq 60); do
     sleep 2
-    grep -q '^plugin=org.kde.plasma.private.systemtray$' "$APPLETSRC" 2>/dev/null || continue
-    sleep 5   # 독이 다 뜰 때까지 조금 더
-    if /usr/bin/bash /usr/libexec/hiyori/tray-tidy | tee /dev/stderr | grep -q '트레이 정리: 컨테이너'; then
+    out=$(/usr/bin/bash /usr/libexec/hiyori/tray-tidy 2>&1) || continue
+    [ -n "$out" ] && echo "$(date '+%F %T') $out" >> "$LOG"
+    if grep -q '^tidied' <<<"$out"; then
         touch "$MARK"
+        exit 0
     fi
-    exit 0
+    # 독은 떴지만 트레이를 아직 못 찾음: 조금 더 기다려 봄
 done
-echo "시스템 트레이를 찾지 못해 다음 로그인 때 다시 시도합니다" >&2
+echo "$(date '+%F %T') 2분 안에 정리하지 못함 (다음 로그인 때 다시 시도)" >> "$LOG"
