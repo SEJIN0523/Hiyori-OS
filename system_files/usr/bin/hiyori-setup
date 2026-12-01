@@ -24,13 +24,15 @@ mkdir -p "$STATE_DIR"
 
 # Chrome 실행 옵션 (로그인할 때마다 확인, 이미 있으면 그대로)
 # - Wayland에서 fcitx5 한글 입력
-# - 가운데 버튼 자동 스크롤 (Windows처럼). 리눅스 Chrome에서는 기본으로 꺼져 있음.
-#   Chrome이 시작할 때 "지원되지 않는 명령줄 플래그" 안내 막대를 띄우지만 동작에는 문제없음
 CHROME_FLAGS="$HOME/.var/app/com.google.Chrome/config/chrome-flags.conf"
 mkdir -p "$(dirname "$CHROME_FLAGS")"
-for flag in --enable-wayland-ime --wayland-text-input-version=3 --enable-blink-features=MiddleClickAutoscroll; do
+for flag in --enable-wayland-ime --wayland-text-input-version=3; do
     grep -qxF -- "$flag" "$CHROME_FLAGS" 2>/dev/null || echo "$flag" >> "$CHROME_FLAGS"
 done
+# 가운데 버튼 자동 스크롤 플래그는 Chrome이 켤 때마다 "지원되지 않는 명령줄 플래그" 막대를 띄워서 뺌 (2026-12-01).
+# 이 막대를 끄는 정책(CommandLineFlagSecurityWarningsEnabled)은 Windows·macOS용이라 리눅스에서는 못 끔.
+# 자동 스크롤은 Chrome 웹 스토어의 확장 프로그램으로 대신함. 예전에 넣은 줄은 여기서 지움
+sed -i '/^--enable-blink-features=MiddleClickAutoscroll$/d' "$CHROME_FLAGS" 2>/dev/null || true
 
 LIST_HASH=$(sha256sum "$LIST" | cut -d' ' -f1)
 if [ "$AUTO" = 1 ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$LIST_HASH" ]; then
