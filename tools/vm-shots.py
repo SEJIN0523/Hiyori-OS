@@ -114,6 +114,12 @@ keys("ret")
 wait_until(150 + 480)
 shot("70-final")
 
+# 8-0. 트레이 정리 점검: 표시 파일, 사용자 기록, 독 설정의 시스템 트레이 부분
+type_text("clear; ls ~/.local/state/hiyori; journalctl --user -b --no-pager -o cat | grep -i -E 'tray|트레이' | tail -12; grep -n -B2 -A8 'private.systemtray' ~/.config/plasma-org.kde.plasma.desktop-appletsrc | head -30")
+keys("ret")
+time.sleep(6)
+shot("71-tray-debug")
+
 # 8-1. Hiyori 관리 패널을 창으로 띄워 확인
 type_text("plasmawindowed org.hiyori.control")
 keys("ret")
