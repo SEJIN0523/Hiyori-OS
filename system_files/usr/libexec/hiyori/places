@@ -8,7 +8,9 @@
 - 아이콘 없이 글자만 보이도록 모든 항목에 빈 아이콘(hiyori-blank)을 씁니다.
   휴지통에 파일이 있으면 KIO가 이름 뒤에 "-full"을 붙이므로 hiyori-blank-full도 함께 둡니다.
 
-목록 파일(~/.local/share/user-places.xbel)이 이미 있으면 아무것도 하지 않습니다.
+목록 파일(~/.local/share/user-places.xbel)이 이미 있으면(첫 로그인 때 KDE가 먼저 만들어 버린 경우 등),
+한 번만 기존 파일을 고칩니다: 홈 · 사용자 폴더 · 휴지통의 아이콘을 빈 아이콘으로 바꾸고 원격 · 최근 · 내장 디스크 묶음을 숨김.
+사용자가 직접 넣은 항목과 이름은 건드리지 않습니다. 한 번 고친 뒤에는 표시 파일(places-v2)이 있어 다시 하지 않습니다.
 형식과 키 이름은 KIO의 kfileplacesmodel.cpp를 따릅니다 (kde_places_version 4).
 """
 import os
@@ -21,7 +23,9 @@ from xml.sax.saxutils import escape
 home = Path.home()
 data = Path(os.environ.get("XDG_DATA_HOME") or home / ".local" / "share")
 target = data / "user-places.xbel"
-if target.exists():
+state = Path(os.environ.get("XDG_STATE_HOME") or home / ".local" / "state") / "hiyori"
+mark = state / "places-v2"
+if mark.exists():
     raise SystemExit(0)
 
 # 사용자 폴더(바탕화면, 문서 ...)가 아직 없으면 먼저 만듦
@@ -46,6 +50,41 @@ def url(path):
 
 
 BLANK = "hiyori-blank"
+hidden = {"Places": "false", "Remote": "true", "RecentlySaved": "true", "SearchFor": "true",
+          "Devices": "true", "RemovableDevices": "false", "Tags": "false"}
+
+
+def done():
+    state.mkdir(parents=True, exist_ok=True)
+    mark.touch()
+    raise SystemExit(0)
+
+
+if target.exists():
+    import re
+    text = target.read_text(encoding="utf-8")
+    ours = {url(home), "trash:/"} | {url(p) for p in map(xdg_dir, ("DESKTOP", "DOCUMENTS", "DOWNLOAD", "PICTURES", "MUSIC", "VIDEOS")) if p}
+
+    def blank_icon(m):
+        block = m.group(0)
+        href = re.search(r'href="([^"]*)"', block).group(1).replace("&amp;", "&")
+        if href in ours:
+            block = re.sub(r'<bookmark:icon name="[^"]*"/>', f'<bookmark:icon name="{BLANK}"/>', block)
+        return block
+
+    text = re.sub(r"<bookmark href=.*?</bookmark>", blank_icon, text, flags=re.S)
+    for k, v in hidden.items():
+        tag = f"GroupState-{k}-IsHidden"
+        if f"<{tag}>" in text:
+            text = re.sub(rf"<{tag}>[^<]*</{tag}>", f"<{tag}>{v}</{tag}>", text, count=1)
+        else:
+            # 맨 앞 KDE 메타데이터(파일 전체 설정) 안에 넣음
+            text = text.replace('<metadata owner="http://www.kde.org">', f'<metadata owner="http://www.kde.org"><{tag}>{v}</{tag}>', 1)
+    tmp = target.with_suffix(".xbel.hiyori-tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, target)
+    done()
+
 stamp = int(time.time())
 items = []
 
@@ -68,8 +107,6 @@ for name in ("DESKTOP", "DOCUMENTS", "DOWNLOAD", "PICTURES", "MUSIC", "VIDEOS"):
         add(url(p), p.name, BLANK, False)
 add("trash:/", "Trash", BLANK, True)
 
-hidden = {"Places": "false", "Remote": "true", "RecentlySaved": "true", "SearchFor": "true",
-          "Devices": "true", "RemovableDevices": "false", "Tags": "false"}
 meta = "".join(f"<GroupState-{k}-IsHidden>{v}</GroupState-{k}-IsHidden>" for k, v in hidden.items())
 
 xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xbel>\n'
@@ -86,3 +123,5 @@ data.mkdir(parents=True, exist_ok=True)
 tmp = target.with_suffix(".xbel.tmp")
 tmp.write_text(xml, encoding="utf-8")
 tmp.replace(target)
+state.mkdir(parents=True, exist_ok=True)
+mark.touch()
