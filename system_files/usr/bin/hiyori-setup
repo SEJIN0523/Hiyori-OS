@@ -34,6 +34,23 @@ done
 # 자동 스크롤은 Chrome 웹 스토어의 확장 프로그램으로 대신함. 예전에 넣은 줄은 여기서 지움
 sed -i '/^--enable-blink-features=MiddleClickAutoscroll$/d' "$CHROME_FLAGS" 2>/dev/null || true
 
+# 한 번만 하는 사용자 설정 (각각 표시 파일로 기억)
+# 1) Alt+F4: KDE 기본 "창 닫기" 대신 Hiyori 스크립트(바탕화면에서는 종료 창)에 연결.
+#    Alt+F4 = Qt::AltModifier(0x08000000) | Qt::Key_F4(0x01000033) = 150994995
+if [ ! -e "$STATE_DIR/altf4-v1" ]; then
+    if busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel setForeignShortcut asai \
+            4 kwin "Window Close" KWin "Close Window" 0 \
+       && busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel setForeignShortcut asai \
+            4 kwin "Hiyori Close Or Logout" KWin "Hiyori: 창 닫기 (바탕화면에서는 종료 창)" 1 150994995; then
+        touch "$STATE_DIR/altf4-v1"
+    fi
+fi
+# 2) 독의 시스템 트레이를 Wi-Fi · 소리 · 배터리만 보이게 (나머지는 ^ 버튼 안으로). 독을 잠깐 내렸다 올리므로 뒤에서 실행
+if [ ! -e "$STATE_DIR/tray-tidy-v1" ]; then
+    touch "$STATE_DIR/tray-tidy-v1"
+    ( sleep 8; /usr/bin/bash /usr/libexec/hiyori/tray-tidy >/dev/null 2>&1 ) &
+fi
+
 LIST_HASH=$(sha256sum "$LIST" | cut -d' ' -f1)
 if [ "$AUTO" = 1 ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$LIST_HASH" ]; then
     exit 0   # 목록이 그대로면 아무것도 하지 않음

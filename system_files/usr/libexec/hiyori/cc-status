@@ -32,8 +32,20 @@ staged=$(jq -r '[.deployments[]? | select(.staged == true)][0].version // ""' <<
 rollback=$(jq -r '[.deployments[]? | select(.booted != true and .staged != true)][0].version // ""' <<<"$st")
 if [ -n "$staged" ]; then update=ready; else update=ok; fi
 
+# 휴대폰 (KDE Connect: 연결되어 있는 첫 기기의 ID · 이름 · 배터리). dalbit-os에서 가져옴
+phone=""; phone_id=""; phone_batt=""
+line=$(kdeconnect-cli -a --id-name-only 2>/dev/null | head -n1 || true)
+if [ -n "$line" ]; then
+    phone_id=${line%% *}
+    phone=${line#* }
+    phone_batt=$(busctl --user get-property org.kde.kdeconnect "/modules/kdeconnect/devices/$phone_id/battery" \
+        org.kde.kdeconnect.device.battery charge 2>/dev/null | awk '{ print $2 }' || true)
+fi
+
 jq -cn --arg mood "$mood" --arg mode "$mode" --arg power "$power" --arg battery "$battery" \
        --arg cap "$cap" --arg bstat "$bstat" \
+       --arg phone "$phone" --arg phoneId "$phone_id" --arg phoneBattery "$phone_batt" \
        --arg update "$update" --arg booted "$booted" --arg staged "$staged" --arg rollback "$rollback" \
    '{mood:$mood, mode:$mode, power:$power, battery:$battery, capacity:$cap, batteryStatus:$bstat,
+     phone:$phone, phoneId:$phoneId, phoneBattery:$phoneBattery,
      update:$update, version:$booted, stagedVersion:$staged, rollbackVersion:$rollback}'

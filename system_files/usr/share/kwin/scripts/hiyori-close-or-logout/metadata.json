@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Id": "hiyori-close-or-logout",
+        "Name": "Hiyori Alt+F4",
+        "Name[ko]": "Hiyori Alt+F4",
+        "Description": "Alt+F4 closes the active window, or shows the shutdown dialog on the desktop like Windows",
+        "Description[ko]": "Alt+F4로 창을 닫고, 바탕화면에서는 Windows처럼 종료 창을 띄웁니다",
+        "EnabledByDefault": true,
+        "License": "MIT"
+    },
+    "KPackageStructure": "KWin/Script",
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

@@ -1,11 +1,12 @@
 /*
  * Hiyori 관리
- * 독의 Hiyori 관리 버튼을 누르면 열리는 패널: 분위기 · 밝기 · 전원 · 배터리 보호 · 업데이트 · 되돌리기
+ * 독의 Hiyori 관리 버튼을 누르면 열리는 패널: 자원 · 분위기 · 밝기 · 전원 · 배터리 보호 · 휴대폰 · 업데이트 · 되돌리기
  * dalbit-os의 컨트롤 센터를 바탕으로 했습니다.
  * 시스템 작업은 /usr/libexec/hiyori 의 도우미 스크립트와 hiyori-* 명령을 그대로 부릅니다.
  */
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.kirigami as Kirigami
@@ -26,8 +27,11 @@ PlasmoidItem {
     property var st: ({
         mood: "sky", mode: "light", power: "balanced", battery: "unsupported",
         capacity: "", batteryStatus: "",
+        phone: "", phoneId: "", phoneBattery: "",
         update: "ok", version: "", stagedVersion: "", rollbackVersion: ""
     })
+    // 자원 칸 (패널이 열려 있을 때만 2초마다 cc-stats로 읽음)
+    property var stats: ({ cpu: "", memUsed: "", memTotal: "", gpu: "", temp: "", power: "", minutes: "", batteryStatus: "" })
     property int nonce: 0
     property string notice: ""
 
@@ -44,7 +48,13 @@ PlasmoidItem {
         connectedSources: []
         onNewData: (sourceName, data) => {
             disconnectSource(sourceName)
-            if (sourceName.indexOf("cc-status") !== -1) {
+            if (sourceName.indexOf("cc-stats") !== -1) {
+                try {
+                    root.stats = JSON.parse(data["stdout"])
+                } catch (e) {
+                    console.warn("hiyori-control: stats parse failed:", e)
+                }
+            } else if (sourceName.indexOf("cc-status") !== -1) {
                 try {
                     root.st = JSON.parse(data["stdout"])
                 } catch (e) {
@@ -94,6 +104,26 @@ PlasmoidItem {
                 : st.batteryStatus === "Not charging" ? " · 충전 멈춤" : ""
         return "배터리 " + st.capacity + "%" + s
     }
+    // 자원 칸의 숫자 (0~1 비율과 표시 글자)
+    function frac(v, max) {
+        const n = parseFloat(v)
+        return isNaN(n) ? 0 : Math.max(0, Math.min(1, n / max))
+    }
+    function memPercent() {
+        const u = parseFloat(stats.memUsed), t = parseFloat(stats.memTotal)
+        return (isNaN(u) || isNaN(t) || t <= 0) ? "" : String(Math.round(100 * u / t))
+    }
+    function powerText() {
+        if (!stats.power) return ""
+        let t = "배터리 소모 " + stats.power + "W"
+        const m = parseInt(stats.minutes)
+        if (!isNaN(m) && m > 0) {
+            const h = Math.floor(m / 60), mm = m % 60
+            const left = (h > 0 ? h + "시간 " : "") + mm + "분"
+            t += stats.batteryStatus === "Charging" ? " · 완충까지 " + left : " · 약 " + left + " 남음"
+        }
+        return t
+    }
     function tint(alpha) {
         const c = Kirigami.Theme.textColor
         return Qt.rgba(c.r, c.g, c.b, alpha)
@@ -103,6 +133,11 @@ PlasmoidItem {
     Timer { interval: 10 * 60 * 1000; running: true; repeat: true; onTriggered: root.refresh() }
     // 명령 실행 직후 상태 다시 읽기
     Timer { id: refreshTimer; interval: 1500; onTriggered: root.refresh() }
+    Timer {
+        interval: 2000; repeat: true; triggeredOnStart: true
+        running: root.expanded
+        onTriggered: root.run(root.helpers + "cc-stats")
+    }
 
     onExpandedChanged: {
         if (root.expanded) {
@@ -296,6 +331,77 @@ PlasmoidItem {
         }
     }
 
+    // 자원 고리: 가는 고리 하나에 강조색이 차오름. 가운데 숫자, 아래 이름
+    component Gauge: ColumnLayout {
+        id: gauge
+        property real value: 0          // 0~1
+        property string valueText: ""
+        property string unit: "%"
+        property string label: ""
+        readonly property real size: Kirigami.Units.gridUnit * 2.7
+        readonly property real stroke: 3.5
+        Layout.fillWidth: true
+        spacing: root.unit * 2
+
+        Item {
+            Layout.alignment: Qt.AlignHCenter
+            implicitWidth: gauge.size
+            implicitHeight: gauge.size
+            Shape {
+                anchors.fill: parent
+                layer.enabled: true
+                layer.samples: 4
+                ShapePath {
+                    strokeColor: root.tint(0.09)
+                    strokeWidth: gauge.stroke
+                    fillColor: "transparent"
+                    capStyle: ShapePath.RoundCap
+                    PathAngleArc {
+                        centerX: gauge.size / 2; centerY: gauge.size / 2
+                        radiusX: (gauge.size - gauge.stroke) / 2; radiusY: radiusX
+                        startAngle: 0; sweepAngle: 360
+                    }
+                }
+                ShapePath {
+                    strokeColor: Kirigami.Theme.highlightColor
+                    strokeWidth: gauge.stroke
+                    fillColor: "transparent"
+                    capStyle: ShapePath.RoundCap
+                    PathAngleArc {
+                        id: arc
+                        centerX: gauge.size / 2; centerY: gauge.size / 2
+                        radiusX: (gauge.size - gauge.stroke) / 2; radiusY: radiusX
+                        startAngle: -90
+                        sweepAngle: Math.max(0.5, 360 * gauge.value)
+                        Behavior on sweepAngle { NumberAnimation { duration: Kirigami.Units.longDuration * 2; easing.type: Easing.OutCubic } }
+                    }
+                }
+            }
+            RowLayout {
+                anchors.centerIn: parent
+                spacing: 1
+                PlasmaComponents3.Label {
+                    Layout.alignment: Qt.AlignBaseline
+                    text: gauge.valueText !== "" ? gauge.valueText : "–"
+                    font.weight: Font.DemiBold
+                }
+                PlasmaComponents3.Label {
+                    Layout.alignment: Qt.AlignBaseline
+                    visible: gauge.valueText !== ""
+                    text: gauge.unit
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.9
+                    opacity: 0.55
+                }
+            }
+        }
+        PlasmaComponents3.Label {
+            Layout.alignment: Qt.AlignHCenter
+            text: gauge.label
+            font.pointSize: Kirigami.Theme.smallFont.pointSize
+            opacity: 0.6
+        }
+    }
+
     // ---------- 패널 ----------
     fullRepresentation: Item {
         readonly property real pad: root.unit * 2
@@ -343,8 +449,33 @@ PlasmoidItem {
                 }
             }
 
+            // 자원: 제목 없이 고리 네 개만. 여백을 넉넉히 두어 한눈에 보이게
+            Tile {
+                implicitHeight: resCol.implicitHeight + root.unit * 9
+                ColumnLayout {
+                    id: resCol
+                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: root.unit * 4 }
+                    spacing: root.unit * 3
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: root.unit * 2
+                        Gauge { label: "CPU"; value: root.frac(root.stats.cpu, 100); valueText: root.stats.cpu }
+                        Gauge { label: "메모리"; value: root.frac(root.memPercent(), 100); valueText: root.memPercent() }
+                        Gauge { label: "그래픽"; value: root.frac(root.stats.gpu, 100); valueText: root.stats.gpu }
+                        Gauge { label: "온도"; value: root.frac(root.stats.temp, 100); valueText: root.stats.temp; unit: "°" }
+                    }
+                    PlasmaComponents3.Label {
+                        visible: text !== ""
+                        Layout.alignment: Qt.AlignHCenter
+                        text: root.powerText()
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                        opacity: 0.6
+                    }
+                }
+            }
+
             // 분위기: 강조색 견본 다섯 개. 고른 것은 같은 색 테두리로 감쌈
-            SectionLabel { text: "분위기"; Layout.topMargin: 0 }
+            SectionLabel { text: "분위기" }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 0
@@ -432,6 +563,26 @@ PlasmoidItem {
                     PlasmaComponents3.Switch {
                         checked: root.st.battery === "on"
                         onToggled: root.setBattery(checked)
+                    }
+                }
+            }
+
+            // 휴대폰 (KDE Connect로 연결된 기기가 있을 때만 보임)
+            SectionLabel { text: "휴대폰"; visible: root.st.phoneId !== "" }
+            Tile {
+                visible: root.st.phoneId !== ""
+                implicitHeight: phoneRow.implicitHeight + root.unit * 6
+                TileRow {
+                    id: phoneRow
+                    title: root.st.phone
+                    subtitle: root.st.phoneBattery !== "" ? "배터리 " + root.st.phoneBattery + "% · 연결됨" : "연결됨"
+                    PillButton {
+                        text: "보내기"
+                        onActivated: { root.expanded = false; root.run(root.helpers + "cc-phone send " + root.st.phoneId) }
+                    }
+                    PillButton {
+                        text: "찾기"
+                        onActivated: root.run(root.helpers + "cc-phone ring " + root.st.phoneId)
                     }
                 }
             }

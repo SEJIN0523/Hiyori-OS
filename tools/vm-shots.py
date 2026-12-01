@@ -128,6 +128,17 @@ keys("ret")
 time.sleep(25)
 shot("75-theme-sunset-dark")
 
+# 8-3. Alt+F4를 바탕화면에서 누르면 종료 창이 뜨는지 (바탕화면 보기 → Alt+F4 → 취소 → 다시 터미널로)
+keys("meta_l", "d")
+time.sleep(3)
+keys("alt", "f4")
+time.sleep(5)
+shot("77-altf4-desktop")
+keys("esc")
+time.sleep(2)
+keys("meta_l", "d")
+time.sleep(3)
+
 # 9. 다시 시작해서 부팅 화면과 로그인 화면 확인
 type_text("systemctl reboot")
 keys("ret")
