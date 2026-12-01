@@ -582,7 +582,7 @@ PlasmoidItem {
                 }
                 RowSep {}
                 ListRow {
-                    icon: "weather-clear-night"
+                    icon: "contrast"
                     title: "어둡게"
                     PlasmaComponents3.Switch {
                         checked: root.st.mode === "dark"
