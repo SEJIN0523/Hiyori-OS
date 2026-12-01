@@ -1,6 +1,7 @@
 /*
  * Hiyori 관리
- * 독의 Hiyori 관리 버튼을 누르면 열리는 패널: 자원 · 분위기 · 밝기 · 전원 · 배터리 보호 · 휴대폰 · 업데이트 · 되돌리기
+ * 독의 Hiyori 관리 버튼을 누르면 열리는 패널: 큰 제목 아래 자원 고리, 그리고 아이폰 설정 앱 같은 묶음 목록
+ * (모양: 분위기 · 어둡게 / 전원: 절전·균형·성능 · 배터리 보호 / 기기: 휴대폰 · 업데이트 · 되돌리기 · 점검 · 작업 관리자 · 설정)
  * dalbit-os의 컨트롤 센터를 바탕으로 했습니다.
  * 시스템 작업은 /usr/libexec/hiyori 의 도우미 스크립트와 hiyori-* 명령을 그대로 부릅니다.
  */
@@ -286,27 +287,95 @@ PlasmoidItem {
         }
     }
 
-    // 아래 줄의 글자 버튼: 마우스를 올리면 옅은 바탕
-    component FooterButton: Rectangle {
-        id: fb
-        property string text
+    // 묶음 목록 (아이폰 설정처럼): 둥근 칸 하나에 줄을 쌓고 줄 사이는 가는 선
+    component Group: Tile {
+        default property alias rows: groupCol.data
+        implicitHeight: groupCol.implicitHeight
+        clip: true
+        ColumnLayout {
+            id: groupCol
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            spacing: 0
+        }
+    }
+    component RowSep: Rectangle {
+        Layout.fillWidth: true
+        Layout.leftMargin: root.unit * 3 + root.iconBox + root.unit * 3
+        implicitHeight: 1
+        color: root.tint(0.07)
+    }
+
+    // 묶음 안의 한 줄: 강조색 아이콘 칸 + 제목/설명 + 오른쪽 조작. clickable이면 › 표시와 눌림 효과
+    readonly property real iconBox: Kirigami.Units.gridUnit * 1.45
+    component ListRow: Item {
+        id: lr
+        property string icon: ""
+        property string title: ""
+        property string subtitle: ""
+        property string value: ""          // 오른쪽 회색 글자
+        property bool clickable: false
+        default property alias trailing: trailingRow.data
         signal activated()
         Layout.fillWidth: true
-        implicitHeight: Kirigami.Units.gridUnit * 1.7
-        radius: root.unit * 2
-        color: fbMouse.containsMouse ? root.tint(fbMouse.pressed ? 0.12 : 0.07) : "transparent"
-        PlasmaComponents3.Label {
-            anchors.centerIn: parent
-            text: fb.text
-            font.pointSize: Kirigami.Theme.smallFont.pointSize
-            opacity: fbMouse.containsMouse ? 1 : 0.7
+        implicitHeight: Math.max(Kirigami.Units.gridUnit * 2.5, lrCol.implicitHeight + root.unit * 5)
+
+        Rectangle {
+            anchors.fill: parent
+            color: root.tint(lrMouse.pressed ? 0.08 : 0.04)
+            visible: lr.clickable && lrMouse.containsMouse
         }
         MouseArea {
-            id: fbMouse
+            id: lrMouse
             anchors.fill: parent
+            enabled: lr.clickable
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: fb.activated()
+            onClicked: lr.activated()
+        }
+        RowLayout {
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: root.unit * 3; rightMargin: root.unit * 3 }
+            spacing: root.unit * 3
+            Rectangle {
+                implicitWidth: root.iconBox
+                implicitHeight: root.iconBox
+                radius: width * 0.3
+                color: Kirigami.Theme.highlightColor
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    width: Math.round(root.iconBox * 0.58)
+                    height: width
+                    source: lr.icon
+                    isMask: true
+                    color: Kirigami.Theme.highlightedTextColor
+                }
+            }
+            ColumnLayout {
+                id: lrCol
+                Layout.fillWidth: true
+                spacing: 1
+                PlasmaComponents3.Label { Layout.fillWidth: true; text: lr.title; elide: Text.ElideRight }
+                PlasmaComponents3.Label {
+                    Layout.fillWidth: true
+                    visible: lr.subtitle !== ""
+                    text: lr.subtitle
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    opacity: 0.6
+                    wrapMode: Text.Wrap
+                }
+            }
+            PlasmaComponents3.Label {
+                visible: lr.value !== ""
+                text: lr.value
+                opacity: 0.55
+            }
+            RowLayout { id: trailingRow; spacing: root.unit * 1.5 }
+            Kirigami.Icon {
+                visible: lr.clickable
+                implicitWidth: Kirigami.Units.iconSizes.small
+                implicitHeight: implicitWidth
+                source: "go-next-symbolic"
+                opacity: 0.4
+            }
         }
     }
 
@@ -419,40 +488,31 @@ PlasmoidItem {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: parent.pad }
             spacing: root.unit * 2
 
-            // 머리: 강조색 칸 안의 日 마크 + 이름 + 배터리
-            RowLayout {
+            // 머리: 큰 제목 + 상태 한 줄 (아이폰 설정 앱처럼)
+            ColumnLayout {
                 Layout.fillWidth: true
+                Layout.leftMargin: root.unit
+                Layout.topMargin: root.unit
                 Layout.bottomMargin: root.unit
-                spacing: root.unit * 2.5
-                Rectangle {
-                    readonly property color hl: Kirigami.Theme.highlightColor
-                    implicitWidth: Kirigami.Units.gridUnit * 1.9
-                    implicitHeight: implicitWidth
-                    radius: width * 0.3
-                    color: Qt.rgba(hl.r, hl.g, hl.b, 0.14)
-                    Kirigami.Icon {
-                        anchors.centerIn: parent
-                        width: Kirigami.Units.iconSizes.small
-                        height: width
-                        source: "hiyori-symbolic"
-                        isMask: true
-                        color: Kirigami.Theme.highlightColor
-                    }
-                }
+                spacing: 2
                 PlasmaComponents3.Label {
                     Layout.fillWidth: true
                     text: "Hiyori 관리"
-                    font.weight: Font.DemiBold
-                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.15
+                    font.weight: Font.Bold
+                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.6
                 }
                 PlasmaComponents3.Label {
-                    text: root.batteryText()
+                    Layout.fillWidth: true
+                    text: [root.st.version ? "Hiyori " + root.st.version : "",
+                           root.st.update === "ready" ? "업데이트 준비됨" : "최신 상태",
+                           root.batteryText()].filter(t => t !== "").join(" · ")
                     font.pointSize: Kirigami.Theme.smallFont.pointSize
                     opacity: 0.6
+                    elide: Text.ElideRight
                 }
             }
 
-            // 자원: 제목 없이 고리 네 개만. 여백을 넉넉히 두어 한눈에 보이게
+            // 자원: 제목 없이 고리 네 개만
             Tile {
                 implicitHeight: resCol.implicitHeight + root.unit * 8
                 ColumnLayout {
@@ -477,90 +537,87 @@ PlasmoidItem {
                 }
             }
 
-            // 분위기: 강조색 견본 다섯 개. 고른 것은 같은 색 테두리로 감쌈
-            SectionLabel { text: "분위기" }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                Repeater {
-                    model: root.moods
-                    delegate: Item {
-                        id: chip
-                        required property var modelData
-                        readonly property bool selected: root.st.mood === modelData[0]
-                        readonly property real size: Kirigami.Units.gridUnit * 1.8
-                        Layout.fillWidth: true
-                        implicitHeight: ring.height + chipLabel.implicitHeight + root.unit * 1.5
-
-                        Rectangle {
-                            id: ring
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: chip.size + 8
-                            height: width
-                            radius: chip.size * 0.3 + 4
-                            color: "transparent"
-                            border.width: 2
-                            border.color: chip.selected ? chip.modelData[2] : "transparent"
-
+            // 모양: 분위기 줄(오른쪽에 강조색 견본) + 어둡게 스위치
+            SectionLabel { text: "모양" }
+            Group {
+                ListRow {
+                    icon: "color-picker"
+                    title: "분위기"
+                    subtitle: { for (const m of root.moods) if (m[0] === root.st.mood) return m[1]; return "" }
+                    Repeater {
+                        model: root.moods
+                        delegate: Item {
+                            id: chip
+                            required property var modelData
+                            readonly property bool selected: root.st.mood === modelData[0]
+                            readonly property real size: Kirigami.Units.gridUnit * 0.95
+                            implicitWidth: size + 6
+                            implicitHeight: size + 6
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: width * 0.3
+                                color: "transparent"
+                                border.width: 1.5
+                                border.color: chip.selected ? chip.modelData[2] : "transparent"
+                            }
                             Rectangle {
                                 anchors.centerIn: parent
                                 width: chip.size
                                 height: width
                                 radius: width * 0.3
                                 color: chip.modelData[2]
-                                scale: chipMouse.containsMouse && !chip.selected ? 1.07 : 1
+                                scale: chipMouse.containsMouse && !chip.selected ? 1.12 : 1
                                 Behavior on scale { NumberAnimation { duration: Kirigami.Units.shortDuration } }
                             }
-                        }
-                        PlasmaComponents3.Label {
-                            id: chipLabel
-                            anchors { top: ring.bottom; topMargin: root.unit * 1.5; horizontalCenter: parent.horizontalCenter }
-                            text: chip.modelData[1]
-                            font.pointSize: Kirigami.Theme.smallFont.pointSize
-                            font.weight: chip.selected ? Font.DemiBold : Font.Normal
-                            opacity: chip.selected ? 1 : 0.6
-                        }
-                        MouseArea {
-                            id: chipMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.setMood(chip.modelData[0])
+                            MouseArea {
+                                id: chipMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.setMood(chip.modelData[0])
+                            }
+                            PlasmaComponents3.ToolTip { text: chip.modelData[1]; visible: chipMouse.containsMouse }
                         }
                     }
                 }
-            }
-            Segmented {
-                Layout.topMargin: root.unit
-                options: [["light", "밝게"], ["dark", "어둡게"]]
-                current: root.st.mode
-                onPicked: key => root.setMode(key)
+                RowSep {}
+                ListRow {
+                    icon: "weather-clear-night"
+                    title: "어둡게"
+                    PlasmaComponents3.Switch {
+                        checked: root.st.mode === "dark"
+                        onToggled: root.setMode(checked ? "dark" : "light")
+                    }
+                }
             }
 
-            // 전원
+            // 전원: 고르기 막대 + 한 줄 설명. 노트북이면 배터리 보호 줄
             SectionLabel { text: "전원" }
-            Segmented {
-                options: [["save", "절전"], ["balanced", "균형"], ["perf", "성능"]]
-                current: root.st.power
-                onPicked: key => root.setPower(key)
-            }
-            PlasmaComponents3.Label {
-                Layout.fillWidth: true
-                Layout.leftMargin: root.unit * 0.5
-                wrapMode: Text.Wrap
-                font.pointSize: Kirigami.Theme.smallFont.pointSize
-                opacity: 0.6
-                text: root.st.power === "save" ? "전력을 아끼고 조용하게"
-                    : root.st.power === "perf" ? "빠른 반응 우선 · 게임할 때"
-                    : "평소 사용에 맞춘 기본값"
-            }
-
-            // 배터리 보호 (지원하는 노트북에서만 보임)
-            Tile {
-                visible: root.st.battery !== "unsupported"
-                implicitHeight: batteryRow.implicitHeight + root.unit * 6
-                TileRow {
-                    id: batteryRow
+            Group {
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: root.unit * 3
+                    spacing: root.unit * 2
+                    Segmented {
+                        options: [["save", "절전"], ["balanced", "균형"], ["perf", "성능"]]
+                        current: root.st.power
+                        onPicked: key => root.setPower(key)
+                    }
+                    PlasmaComponents3.Label {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: root.unit * 0.5
+                        wrapMode: Text.Wrap
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                        opacity: 0.6
+                        text: root.st.power === "save" ? "전력을 아끼고 조용하게"
+                            : root.st.power === "perf" ? "빠른 반응 우선 · 게임할 때"
+                            : "평소 사용에 맞춘 기본값"
+                    }
+                }
+                RowSep { visible: root.st.battery !== "unsupported" }
+                ListRow {
+                    visible: root.st.battery !== "unsupported"
+                    icon: "battery-full"
                     title: "배터리 보호"
                     subtitle: "충전을 일정 수준에서 멈춰 수명을 늘립니다"
                     PlasmaComponents3.Switch {
@@ -570,15 +627,14 @@ PlasmoidItem {
                 }
             }
 
-            // 휴대폰 (KDE Connect로 연결된 기기가 있을 때만 보임)
-            SectionLabel { text: "휴대폰"; visible: root.st.phoneId !== "" }
-            Tile {
-                visible: root.st.phoneId !== ""
-                implicitHeight: phoneRow.implicitHeight + root.unit * 6
-                TileRow {
-                    id: phoneRow
+            // 기기: 휴대폰 · 업데이트 · 되돌리기 · 점검 · 작업 관리자 · 설정
+            SectionLabel { text: "기기" }
+            Group {
+                ListRow {
+                    visible: root.st.phoneId !== ""
+                    icon: "smartphone"
                     title: root.st.phone
-                    subtitle: root.st.phoneBattery !== "" ? "배터리 " + root.st.phoneBattery + "% · 연결됨" : "연결됨"
+                    subtitle: root.st.phoneBattery !== "" ? "배터리 " + root.st.phoneBattery + "%" : "연결됨"
                     PillButton {
                         text: "보내기"
                         onActivated: { root.expanded = false; root.run(root.helpers + "cc-phone send " + root.st.phoneId) }
@@ -588,20 +644,12 @@ PlasmoidItem {
                         onActivated: root.run(root.helpers + "cc-phone ring " + root.st.phoneId)
                     }
                 }
-            }
-
-            // 업데이트: 준비되면 강조색이 옅게 깔림
-            SectionLabel { text: "업데이트" }
-            Tile {
-                readonly property color hl: Kirigami.Theme.highlightColor
-                implicitHeight: updRow.implicitHeight + root.unit * 6
-                color: root.st.update === "ready" ? Qt.rgba(hl.r, hl.g, hl.b, 0.13) : root.tint(0.045)
-                TileRow {
-                    id: updRow
-                    title: root.st.update === "ready" ? "업데이트 준비됨" : "최신 상태"
-                    subtitle: root.st.update === "ready"
-                        ? "Hiyori " + root.st.stagedVersion + " · 다시 시작하면 적용"
-                        : (root.st.version ? "Hiyori " + root.st.version : "")
+                RowSep { visible: root.st.phoneId !== "" }
+                ListRow {
+                    icon: "view-refresh"
+                    title: "업데이트"
+                    subtitle: root.st.update === "ready" ? "Hiyori " + root.st.stagedVersion + " · 다시 시작하면 적용" : ""
+                    value: root.st.update === "ready" ? "" : "최신 상태"
                     PillButton {
                         visible: root.st.update === "ready"
                         accent: true
@@ -610,43 +658,38 @@ PlasmoidItem {
                         onActivated: root.run("dbus-send --session --type=method_call --dest=org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt.promptReboot")
                     }
                 }
-            }
-
-            // 되돌리기 (돌아갈 이전 버전이 있을 때만 보임)
-            Tile {
-                visible: !!root.st.rollbackVersion && root.st.update !== "ready"
-                implicitHeight: rbRow.implicitHeight + root.unit * 6
-                TileRow {
+                RowSep { visible: rbRow.visible }
+                ListRow {
                     id: rbRow
-                    title: "문제가 생겼나요?"
-                    subtitle: root.notice ? root.notice : "이전 버전 " + root.st.rollbackVersion + "(으)로 돌아갈 수 있습니다"
+                    // 되돌리기 (돌아갈 이전 버전이 있을 때만 보임)
+                    visible: !!root.st.rollbackVersion && root.st.update !== "ready"
+                    icon: "edit-undo"
+                    title: "이전 버전으로"
+                    subtitle: root.notice ? root.notice : "Hiyori " + root.st.rollbackVersion
                     PillButton {
                         text: "되돌리기"
                         onActivated: root.rollback()
                     }
                 }
-            }
-
-            // 아래 줄
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.topMargin: root.unit
-                implicitHeight: 1
-                color: root.tint(0.08)
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: root.unit
-                FooterButton {
-                    text: "시스템 점검"
+                RowSep {}
+                ListRow {
+                    icon: "checkmark"
+                    title: "시스템 점검"
+                    clickable: true
                     onActivated: { root.expanded = false; root.run("konsole --hold -e hiyori-check") }
                 }
-                FooterButton {
-                    text: "작업 관리자"
+                RowSep {}
+                ListRow {
+                    icon: "view-statistics"
+                    title: "작업 관리자"
+                    clickable: true
                     onActivated: { root.expanded = false; root.run("plasma-systemmonitor") }
                 }
-                FooterButton {
-                    text: "설정"
+                RowSep {}
+                ListRow {
+                    icon: "configure"
+                    title: "설정"
+                    clickable: true
                     onActivated: { root.expanded = false; root.run("systemsettings") }
                 }
             }
