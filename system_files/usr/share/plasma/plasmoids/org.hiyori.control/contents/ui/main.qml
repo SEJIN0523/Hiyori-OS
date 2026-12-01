@@ -184,7 +184,8 @@ PlasmoidItem {
         font.weight: Font.Medium
         opacity: 0.55
         Layout.topMargin: root.unit * 2
-        Layout.leftMargin: root.unit * 0.5
+        // 묶음 안 아이콘 칸의 왼쪽 선에 맞춤 (제목 · 묶음 이름 · 아이콘이 한 줄로 서도록)
+        Layout.leftMargin: root.unit * 3
     }
 
     // 정보 칸: 옅은 바탕의 둥근 사각형
@@ -491,7 +492,7 @@ PlasmoidItem {
             // 머리: 큰 제목 + 상태 한 줄 (아이폰 설정 앱처럼)
             ColumnLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: root.unit
+                Layout.leftMargin: root.unit * 3      // 아이콘 칸의 왼쪽 선에 맞춤
                 Layout.topMargin: root.unit
                 Layout.bottomMargin: root.unit
                 spacing: 2
