@@ -71,6 +71,16 @@ make_scheme() { # 기반(BreezeLight|BreezeDark) ID 이름 강조색
         -e "s|^ColorScheme=.*|ColorScheme=$2|" \
         -e "s|${BREEZE_ACCENT}|$4|g" \
         "$SCHEMES/$1.colors" > "$SCHEMES/$2.colors"
+    # 머리글(도구 막대) 바탕을 창 바탕과 같게.
+    # Breeze 색은 선택된 창의 도구 막대를 진하게 칠하는데, 앱이 도구 막대 양옆에 3px씩 창 바탕색을 남겨서
+    # 그 띠가 창 가장자리에서 위로 삐져나온 회색선처럼 보였음 (2026-12-01 실제 PC 스크린샷에서 확인).
+    local f="$SCHEMES/$2.colors" bg
+    bg=$(kreadconfig6 --file "$f" --group "Colors:Window" --key BackgroundNormal)
+    [[ -n "$bg" ]] || { echo "창 바탕색을 읽지 못했습니다: $f"; exit 1; }
+    for key in BackgroundNormal BackgroundAlternate; do
+        kwriteconfig6 --file "$f" --group "Colors:Header" --key "$key" "$bg"
+        kwriteconfig6 --file "$f" --group "Colors:Header" --group "Inactive" --key "$key" "$bg"
+    done
 }
 
 make_lnf() { # 패키지ID 이름 색구성표 아이콘테마 배경화면 창장식
