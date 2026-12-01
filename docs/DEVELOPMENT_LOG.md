@@ -256,3 +256,6 @@ Dolphin 등은 도구 막대 양옆 3px을 창 바탕색(239,240,241)으로 남�
 (`org.kde.plasma.private.systemtray`, `SystrayContainmentId`)가 없어지고, 보일 항목/숨길 항목을 시스템 트레이 자기 설정(General)에 둡니다
 (plasma-workspace `SystemTray::migrateFromSystrayContainer`). 달빛의 트레이 정리도 같은 이유로 지금 Plasma에서는 아무 일도 하지 않습니다.
 `layout.js`와 `tray-tidy` 모두 시스템 트레이 자신에 쓰도록 고쳤습니다.
+
+네 번째 캡처(`1737432`)에서 `tray.log`에 `tidied 6`이 찍히고 독 트레이가 네트워크 · 소리 · 전원(배터리 위젯, 데스크톱에서는 전원 프로필 아이콘) · ^로 정리된 것을 확인했습니다.
+Alt+F4 종료 창, 자원 고리 배치도 같은 캡처에서 다시 확인했습니다. 휴대폰 칸은 가상머신에 연결된 기기가 없어 실물에서 확인이 필요합니다.
