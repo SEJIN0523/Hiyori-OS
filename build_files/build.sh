@@ -339,6 +339,7 @@ chmod +x /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /us
     /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
     /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/login-wallpaper /usr/libexec/hiyori/places \
     /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once
+python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/login-screens
 for f in /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once; do bash -n "$f"; done
 # 관리자 권한 도우미의 정책 파일이 올바른 XML인지 확인
 python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" /usr/share/polkit-1/actions/org.hiyori.policy
@@ -349,6 +350,7 @@ for c in flatpak notify-send rpm-ostree jq sha256sum kdialog kreadconfig6 plasma
 done
 systemctl enable hiyori-grub-hide-menu.service    # 부팅 메뉴 숨김 (Esc/Shift로 표시)
 systemctl enable hiyori-kargs.service             # 부팅 화면 옵션이 빠져 있으면 추가 (다음 부팅부터 적용)
+systemctl enable hiyori-login-screens.service   # 로그인 화면은 주 모니터 하나에만 (사용자 모니터 설정에서 맞춤)
 systemctl enable hiyori-battery-init.service     # 노트북이면 배터리 보호 모드, 아니면 아무 일도 안 함
 # 사용자 세션: 업데이트가 준비되면 "다시 시작하면 적용됩니다" 알림 (모든 사용자)
 systemctl --global enable hiyori-update-notify.timer

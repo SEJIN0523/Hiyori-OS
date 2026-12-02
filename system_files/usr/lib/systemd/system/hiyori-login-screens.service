@@ -1,0 +1,15 @@
+[Unit]
+Description=Hiyori OS: 로그인 화면을 주 모니터 하나에만 띄우도록 배치 맞춤
+# 로그인 화면이 뜨기 전에 한 번. 사용자 폴더(/var/home)가 붙은 뒤에 실행
+After=local-fs.target systemd-user-sessions.service
+Before=plasmalogin.service display-manager.service
+ConditionPathExists=/var/lib/plasmalogin
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/libexec/hiyori/login-screens
+# 실패해도 로그인 화면은 그대로 뜨도록
+SuccessExitStatus=0 1
+
+[Install]
+WantedBy=multi-user.target
