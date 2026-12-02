@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Hiyori OS: 로그인 화면을 주 모니터 하나에만 띄웁니다 (부팅 때 root로, 로그인 화면이 뜨기 전에 한 번).
+"""Hiyori OS: 로그인 화면이 사용자와 같은 모니터 배치를 쓰게 맞춤 (부팅 때 root로, 로그인 화면이 뜨기 전에 한 번).
 
 Plasma Login Manager는 로그인 전에 뜨므로 사용자가 맞춘 모니터 배치를 모릅니다.
 배치 정보가 없으면 해상도가 다른 모니터들을 겹쳐 그려 시계와 입력창이 어긋나 보였습니다(2026-12-01, 8700G PC).
-그래서 사용자의 모니터 설정(~/.config/kwinoutputconfig.json) 가운데 가장 최근 것을 골라,
-주 화면(우선순위가 가장 앞선 켜진 모니터) 하나만 켠 버전을 로그인 화면 쪽(/var/lib/plasmalogin/.config/)에 씁니다.
-Windows처럼 로그인은 주 모니터에만, 로그인한 뒤에는 사용자 배치 그대로입니다.
+그래서 사용자의 모니터 설정(~/.config/kwinoutputconfig.json) 가운데 가장 최근 것을 로그인 화면 쪽
+(/var/lib/plasmalogin/.config/)에 그대로 복사합니다. 로그인 창은 주 화면에만 뜨고, 다른 모니터는 배경만 보입니다.
+
+처음에는 주 화면 하나만 켠 배치를 썼지만, 그러면 부팅 화면 → 로그인 → 바탕화면으로 넘어갈 때 둘째 모니터가
+켜졌다 꺼졌다 다시 켜졌습니다. 배치를 똑같이 두면 화면 전환이 한 번 줄고, 모드가 같아 깜빡임도 적습니다.
 
 시스템 설정 → 로그인 화면 → "Plasma 설정 적용…"을 매번 손으로 하던 일을 대신합니다.
-형식은 KWin의 outputconfigurationstore.cpp를 따릅니다: [{"name":"outputs",...},{"name":"setups","data":[{"outputs":[{enabled,outputIndex,priority,position,...}]}]}]
+형식은 KWin의 outputconfigurationstore.cpp를 따릅니다: [{"name":"outputs",...},{"name":"setups",...}]
 """
 import json
 import os
@@ -59,30 +61,12 @@ def candidates():
     return sorted(found, reverse=True)
 
 
-def primary_only(cfg):
-    """setups마다 주 화면 하나만 켜고 나머지는 끔. 형식이 다르면 None"""
+def valid(cfg):
+    """KWin 모니터 설정 형식인지 (outputs와 setups 묶음이 있는 목록)"""
     if not isinstance(cfg, list):
-        return None
-    setups = next((x for x in cfg if isinstance(x, dict) and x.get("name") == "setups" and isinstance(x.get("data"), list)), None)
-    outputs = next((x for x in cfg if isinstance(x, dict) and x.get("name") == "outputs" and isinstance(x.get("data"), list)), None)
-    if setups is None or outputs is None:
-        return None
-    changed = 0
-    for setup in setups["data"]:
-        outs = setup.get("outputs") if isinstance(setup, dict) else None
-        if not isinstance(outs, list):
-            continue
-        enabled = [o for o in outs if isinstance(o, dict) and o.get("enabled") is True and isinstance(o.get("priority"), int)]
-        if len(enabled) < 2:
-            continue
-        main = min(enabled, key=lambda o: o["priority"])
-        for o in enabled:
-            if o is not main:
-                o["enabled"] = False
-        main["position"] = {"x": 0, "y": 0}
-        main["replicationSource"] = ""
-        changed += 1
-    return cfg, changed
+        return False
+    names = {x.get("name") for x in cfg if isinstance(x, dict) and isinstance(x.get("data"), list)}
+    return {"outputs", "setups"} <= names
 
 
 def main():
@@ -93,11 +77,9 @@ def main():
         return 0
     for _mtime, path, uid in candidates():
         cfg = read_user_config(path, uid)
-        result = primary_only(cfg) if cfg is not None else None
-        if result is None:
+        if cfg is None or not valid(cfg):
             log(f"읽을 수 없거나 형식이 다름: {path}")
             continue
-        cfg, changed = result
         data = json.dumps(cfg, indent=4, ensure_ascii=False) + "\n"
         try:
             if TARGET.read_text(encoding="utf-8") == data:
@@ -112,7 +94,7 @@ def main():
         os.chown(tmp, greeter.pw_uid, greeter.pw_gid)
         os.chmod(tmp, 0o644)
         os.replace(tmp, TARGET)
-        log(f"{path}에서 로그인 화면 배치를 맞춤 (모니터 여러 대인 배치 {changed}개를 주 화면 하나로)")
+        log(f"{path}의 모니터 배치를 로그인 화면에 맞춤")
         return 0
     log("사용자 모니터 설정이 아직 없음")
     return 0

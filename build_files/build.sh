@@ -350,7 +350,7 @@ for c in flatpak notify-send rpm-ostree jq sha256sum kdialog kreadconfig6 plasma
 done
 systemctl enable hiyori-grub-hide-menu.service    # 부팅 메뉴 숨김 (Esc/Shift로 표시)
 systemctl enable hiyori-kargs.service             # 부팅 화면 옵션이 빠져 있으면 추가 (다음 부팅부터 적용)
-systemctl enable hiyori-login-screens.service   # 로그인 화면은 주 모니터 하나에만 (사용자 모니터 설정에서 맞춤)
+systemctl enable hiyori-login-screens.service   # 로그인 화면도 사용자와 같은 모니터 배치로 (겹침 방지)
 systemctl enable hiyori-battery-init.service     # 노트북이면 배터리 보호 모드, 아니면 아무 일도 안 함
 # 사용자 세션: 업데이트가 준비되면 "다시 시작하면 적용됩니다" 알림 (모든 사용자)
 systemctl --global enable hiyori-update-notify.timer
