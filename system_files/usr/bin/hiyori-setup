@@ -22,6 +22,13 @@ mkdir -p "$STATE_DIR"
 # 파일 탐색기 왼쪽 목록 기본 구성 (목록 파일이 이미 있으면 그대로 둠)
 /usr/bin/python3 /usr/libexec/hiyori/places || true
 
+# 글꼴 설정을 사용자 쪽에도 둠: Flatpak 앱(Chrome 등)은 시스템의 /etc/fonts를 보지 않고
+# ~/.config/fontconfig만 읽으므로, 여기에 두어야 웹 페이지의 기본 고딕(sans-serif)도 Pretendard가 됨 (로그인마다 최신으로)
+FC_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d"
+mkdir -p "$FC_DIR"
+cmp -s /etc/fonts/conf.d/60-hiyori-fonts.conf "$FC_DIR/60-hiyori-fonts.conf" 2>/dev/null \
+    || cp /etc/fonts/conf.d/60-hiyori-fonts.conf "$FC_DIR/60-hiyori-fonts.conf"
+
 # Chrome 실행 옵션 (로그인할 때마다 확인, 이미 있으면 그대로)
 # - Wayland에서 fcitx5 한글 입력
 CHROME_FLAGS="$HOME/.var/app/com.google.Chrome/config/chrome-flags.conf"
