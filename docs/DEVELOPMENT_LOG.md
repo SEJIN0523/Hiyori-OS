@@ -301,3 +301,9 @@ ASUS 모니터를 잠깐 끄고 시스템 설정 → 로그인 화면 → "Plasm
 시스템 글꼴 설정(`/etc/fonts/conf.d/60-hiyori-fonts.conf`)은 Flatpak 앱 안에서는 보이지 않습니다. Flatpak은 런타임 자체의 /etc/fonts와
 사용자의 `~/.config/fontconfig`만 씁니다. 그래서 Chrome에서 웹 페이지의 기본 고딕(sans-serif)이 Pretendard가 아니었을 수 있습니다.
 `hiyori-setup`이 로그인마다 같은 파일을 `~/.config/fontconfig/conf.d/`에 맞춰 둡니다.
+
+### Chrome 글자 선명도 (2026-12-03)
+
+스크린샷 확대 결과 Dolphin은 서브픽셀(RGB) 렌더링, Chrome은 회색조 렌더링이라 Chrome 글자가 흐리게 보였습니다.
+KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문입니다. `60-hiyori-fonts.conf`에 KDE 기본값과 같은 렌더링 규칙
+(antialias, hintslight, rgba=rgb, lcddefault)을 넣었습니다. 이 파일은 로그인마다 사용자 fontconfig에도 복사되므로 Chrome에도 적용됩니다.
