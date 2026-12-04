@@ -50,7 +50,7 @@ QCODES = {"-": ["minus"], ".": ["dot"], " ": ["spc"], "/": ["slash"], "_": ["shi
 
 def type_text(text):
     for ch in text:
-        keys(*QCODES.get(ch, [ch]))
+        keys(*QCODES.get(ch, ["shift", ch.lower()] if ch.isupper() else [ch]))
 
 
 def wait_until(seconds_from_start):
@@ -119,6 +119,10 @@ type_text("ls .local/state/hiyori")
 keys("ret")
 type_text("cat .local/state/hiyori/tray.log")
 keys("ret")
+type_text("ls .config/MangoHud .local/state/hiyori/game-overlay.log")
+keys("ret")
+type_text("cat .local/state/hiyori/game-overlay.log")
+keys("ret")
 time.sleep(6)
 shot("71-tray-debug")
 
@@ -127,6 +131,8 @@ type_text("plasmawindowed org.hiyori.control")
 keys("ret")
 time.sleep(20)
 shot("72-control")
+time.sleep(60)
+shot("73-control-graph")   # 고리 아래 작은 그래프가 쌓였는지
 keys("alt", "f4")
 time.sleep(3)
 

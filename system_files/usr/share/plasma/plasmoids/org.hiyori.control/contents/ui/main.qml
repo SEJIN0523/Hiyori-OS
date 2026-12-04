@@ -8,6 +8,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import QtQuick.Controls as QQC2
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.kirigami as Kirigami
@@ -35,6 +36,12 @@ PlasmoidItem {
     property var stats: ({ cpu: "", memUsed: "", memTotal: "", gpu: "", temp: "", power: "", minutes: "", batteryStatus: "" })
     property int nonce: 0
     property string notice: ""
+    // 고정(핀): 켜면 다른 곳을 눌러도 패널이 닫히지 않음 (게임 옆에 띄워 두고 보기용). 독 버튼을 다시 누르면 닫힘
+    property bool pinned: false
+    hideOnWindowDeactivate: !pinned
+    // 자원 그래프: 최근 기록 (2초 간격 × 60 = 2분). 패널이 열려 있는 동안만 쌓임
+    readonly property int histLen: 60
+    property var hist: ({ cpu: [], mem: [], gpu: [], temp: [] })
 
     Plasmoid.icon: "hiyori-control-symbolic"
     toolTipMainText: "Hiyori 관리"
@@ -52,6 +59,7 @@ PlasmoidItem {
             if (sourceName.indexOf("cc-stats") !== -1) {
                 try {
                     root.stats = JSON.parse(data["stdout"])
+                    root.pushHist()
                 } catch (e) {
                     console.warn("hiyori-control: stats parse failed:", e)
                 }
@@ -73,6 +81,17 @@ PlasmoidItem {
         exec.connectSource(cmd + " #" + nonce)
     }
     function refresh() { run(helpers + "cc-status") }
+    // 앱을 여는 줄을 누르면 패널을 닫음. 단, 고정해 둔 동안은 그대로 둠
+    function collapse() { if (!pinned) expanded = false }
+    function pushHist() {
+        const add = (arr, v) => {
+            const n = parseFloat(v)
+            const out = arr.concat([isNaN(n) ? NaN : n])
+            return out.length > histLen ? out.slice(out.length - histLen) : out
+        }
+        hist = { cpu: add(hist.cpu, stats.cpu), mem: add(hist.mem, memPercent()),
+                 gpu: add(hist.gpu, stats.gpu), temp: add(hist.temp, stats.temp) }
+    }
     function patch(changes) { st = Object.assign({}, st, changes) }
 
     function setMood(m) {
@@ -408,6 +427,7 @@ PlasmoidItem {
         property string valueText: ""
         property string unit: "%"
         property string label: ""
+        property var history: []        // 최근 값들 (0~100). 고리 아래 작은 그래프
         readonly property real size: Kirigami.Units.gridUnit * 2.7
         readonly property real stroke: 3.5
         // 레이아웃의 최대 폭은 안쪽 부품에서 정해지므로, 넓어질 수 있게 따로 풀어 줌 (네 고리가 칸 전체에 고르게 퍼지도록)
@@ -473,6 +493,48 @@ PlasmoidItem {
             font.pointSize: Kirigami.Theme.smallFont.pointSize
             opacity: 0.6
         }
+        // 작은 그래프: 왼쪽이 2분 전, 오른쪽이 지금. 선은 강조색, 아래는 옅게 채움
+        Canvas {
+            id: spark
+            Layout.fillWidth: true
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 1.6
+            readonly property color line: Kirigami.Theme.highlightColor
+            readonly property color base: root.tint(0.09)
+            onLineChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            Connections { target: gauge; function onHistoryChanged() { spark.requestPaint() } }
+            onPaint: {
+                const ctx = getContext("2d")
+                ctx.reset()
+                const w = width, h = height, pad = 2
+                // 바닥선
+                ctx.strokeStyle = base
+                ctx.lineWidth = 1
+                ctx.beginPath(); ctx.moveTo(0, h - 0.5); ctx.lineTo(w, h - 0.5); ctx.stroke()
+                const d = gauge.history
+                if (!d || d.length < 2) return
+                const step = w / (root.histLen - 1)
+                const x0 = w - (d.length - 1) * step
+                const y = v => h - pad - (Math.max(0, Math.min(100, v)) / 100) * (h - pad * 2)
+                const pts = []
+                for (let i = 0; i < d.length; i++) if (!isNaN(d[i])) pts.push([x0 + i * step, y(d[i])])
+                if (pts.length < 2) return
+                ctx.beginPath()
+                ctx.moveTo(pts[0][0], h)
+                for (const p of pts) ctx.lineTo(p[0], p[1])
+                ctx.lineTo(pts[pts.length - 1][0], h)
+                ctx.closePath()
+                ctx.fillStyle = Qt.rgba(line.r, line.g, line.b, 0.16)
+                ctx.fill()
+                ctx.beginPath()
+                ctx.moveTo(pts[0][0], pts[0][1])
+                for (const p of pts) ctx.lineTo(p[0], p[1])
+                ctx.strokeStyle = line
+                ctx.lineWidth = 1.5
+                ctx.lineJoin = "round"
+                ctx.stroke()
+            }
+        }
     }
 
     // ---------- 패널 ----------
@@ -496,11 +558,25 @@ PlasmoidItem {
                 Layout.topMargin: root.unit
                 Layout.bottomMargin: root.unit
                 spacing: 2
-                PlasmaComponents3.Label {
+                RowLayout {
                     Layout.fillWidth: true
-                    text: "Hiyori 관리"
-                    font.weight: Font.Bold
-                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.6
+                    PlasmaComponents3.Label {
+                        Layout.fillWidth: true
+                        text: "Hiyori 관리"
+                        font.weight: Font.Bold
+                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.6
+                    }
+                    // 고정 버튼: 켜 두면 게임이나 다른 창을 눌러도 패널이 떠 있음
+                    PlasmaComponents3.ToolButton {
+                        id: pinButton
+                        icon.name: "window-pin"
+                        checkable: true
+                        checked: root.pinned
+                        onToggled: root.pinned = checked
+                        display: QQC2.AbstractButton.IconOnly
+                        text: root.pinned ? "고정 풀기" : "열어 두기"
+                        PlasmaComponents3.ToolTip { text: root.pinned ? "고정 풀기" : "열어 두기 (다른 곳을 눌러도 닫히지 않음)" }
+                    }
                 }
                 PlasmaComponents3.Label {
                     Layout.fillWidth: true
@@ -523,10 +599,10 @@ PlasmoidItem {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: root.unit * 2
-                        Gauge { label: "CPU"; value: root.frac(root.stats.cpu, 100); valueText: root.stats.cpu }
-                        Gauge { label: "메모리"; value: root.frac(root.memPercent(), 100); valueText: root.memPercent() }
-                        Gauge { label: "그래픽"; value: root.frac(root.stats.gpu, 100); valueText: root.stats.gpu }
-                        Gauge { label: "온도"; value: root.frac(root.stats.temp, 100); valueText: root.stats.temp; unit: "°" }
+                        Gauge { label: "CPU"; value: root.frac(root.stats.cpu, 100); valueText: root.stats.cpu; history: root.hist.cpu }
+                        Gauge { label: "메모리"; value: root.frac(root.memPercent(), 100); valueText: root.memPercent(); history: root.hist.mem }
+                        Gauge { label: "그래픽"; value: root.frac(root.stats.gpu, 100); valueText: root.stats.gpu; history: root.hist.gpu }
+                        Gauge { label: "온도"; value: root.frac(root.stats.temp, 100); valueText: root.stats.temp; unit: "°"; history: root.hist.temp }
                     }
                     PlasmaComponents3.Label {
                         visible: text !== ""
@@ -638,7 +714,7 @@ PlasmoidItem {
                     subtitle: root.st.phoneBattery !== "" ? "배터리 " + root.st.phoneBattery + "%" : "연결됨"
                     PillButton {
                         text: "보내기"
-                        onActivated: { root.expanded = false; root.run(root.helpers + "cc-phone send " + root.st.phoneId) }
+                        onActivated: { root.collapse(); root.run(root.helpers + "cc-phone send " + root.st.phoneId) }
                     }
                     PillButton {
                         text: "찾기"
@@ -674,24 +750,31 @@ PlasmoidItem {
                 }
                 RowSep {}
                 ListRow {
+                    icon: "input-gaming"
+                    title: "게임 중 성능 표시"
+                    subtitle: "게임 화면 위에 CPU · 그래픽 · 메모리 · 온도 그래프"
+                    value: "Shift+F12"
+                }
+                RowSep {}
+                ListRow {
                     icon: "checkmark"
                     title: "시스템 점검"
                     clickable: true
-                    onActivated: { root.expanded = false; root.run("konsole --hold -e hiyori-check") }
+                    onActivated: { root.collapse(); root.run("konsole --hold -e hiyori-check") }
                 }
                 RowSep {}
                 ListRow {
                     icon: "view-statistics"
                     title: "작업 관리자"
                     clickable: true
-                    onActivated: { root.expanded = false; root.run("plasma-systemmonitor") }
+                    onActivated: { root.collapse(); root.run("plasma-systemmonitor") }
                 }
                 RowSep {}
                 ListRow {
                     icon: "configure"
                     title: "설정"
                     clickable: true
-                    onActivated: { root.expanded = false; root.run("systemsettings") }
+                    onActivated: { root.collapse(); root.run("systemsettings") }
                 }
             }
         }

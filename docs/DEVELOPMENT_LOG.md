@@ -307,3 +307,15 @@ ASUS 모니터를 잠깐 끄고 시스템 설정 → 로그인 화면 → "Plasm
 스크린샷 확대 결과 Dolphin은 서브픽셀(RGB) 렌더링, Chrome은 회색조 렌더링이라 Chrome 글자가 흐리게 보였습니다.
 KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문입니다. `60-hiyori-fonts.conf`에 KDE 기본값과 같은 렌더링 규칙
 (antialias, hintslight, rgba=rgb, lcddefault)을 넣었습니다. 이 파일은 로그인마다 사용자 fontconfig에도 복사되므로 Chrome에도 적용됩니다.
+
+### 게임 중 성능 표시 · 관리 패널 그래프와 고정 (2026-12-05)
+
+- **게임 화면 위 성능 표시 (MangoHud)**: `mangohud` 패키지(Flatpak이 아닌 게임용)를 넣었습니다. Steam은 Flatpak이라
+  `/usr/libexec/hiyori/game-overlay`가 로그인마다 뒤에서 Steam 런타임에 맞는 `org.freedesktop.Platform.VulkanLayer.MangoHud` 확장을 설치하고,
+  `flatpak override --user --env=MANGOHUD=1`로 게임마다 실리게 합니다. 처음에는 숨겨져 있고 **왼쪽 Shift+F12**로 켜고 끕니다.
+  설정은 `/usr/share/hiyori/MangoHud.conf`(CPU·그래픽·메모리·VRAM·온도·FPS 숫자와 사용률·온도 그래프, 둥근 반투명 칸)를
+  `~/.config/MangoHud`와 Steam의 `~/.var/app/com.valvesoftware.Steam/config/MangoHud`에 복사합니다. 첫 줄의 `hiyori-managed`를 지우면 더는 덮어쓰지 않습니다.
+  기록: `~/.local/state/hiyori/game-overlay.log`.
+- **관리 패널 그래프**: 자원 고리 네 개 아래에 최근 2분(2초 간격 60개) 흐름을 작은 선 그래프로 그립니다(Canvas, 강조색).
+- **관리 패널 고정**: 제목 오른쪽 핀 버튼으로 `hideOnWindowDeactivate`를 끕니다. 고정 중에는 다른 창을 눌러도, 목록에서 앱을 열어도 패널이 닫히지 않습니다.
+  독 버튼이나 Esc로 닫습니다. 재부팅하면 풀립니다. 창 모드 게임 옆이나 두 번째 모니터에 띄워 보는 용도입니다(전체 화면 게임 위에는 MangoHud를 씀).
