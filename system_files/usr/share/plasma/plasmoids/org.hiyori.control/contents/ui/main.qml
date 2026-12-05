@@ -584,7 +584,8 @@ PlasmoidItem {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    PlasmaComponents3.Label { text: bg.title; font.weight: Font.Medium }
+                    // 보조 정보가 없을 때도 이 칸이 넓어져 값이 오른쪽 끝에 붙도록 이름에도 fillWidth
+                    PlasmaComponents3.Label { Layout.fillWidth: true; text: bg.title; font.weight: Font.Medium }
                     PlasmaComponents3.Label {
                         Layout.fillWidth: true
                         visible: text !== ""
