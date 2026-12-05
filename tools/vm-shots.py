@@ -45,6 +45,18 @@ def keys(*combo):
     time.sleep(0.3)
 
 
+def click(x, y):
+    """화면 좌표(1920x1080)를 왼쪽 버튼으로 한 번 누름 (usb-tablet 절대 좌표 0~32767)"""
+    ax = [{"type": "abs", "data": {"axis": "x", "value": int(x * 32767 / 1920)}},
+          {"type": "abs", "data": {"axis": "y", "value": int(y * 32767 / 1080)}}]
+    cmd("input-send-event", events=ax)
+    time.sleep(0.2)
+    cmd("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}])
+    time.sleep(0.1)
+    cmd("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}])
+    time.sleep(0.5)
+
+
 QCODES = {"-": ["minus"], ".": ["dot"], " ": ["spc"], "/": ["slash"], "_": ["shift", "minus"]}
 
 
@@ -133,6 +145,10 @@ time.sleep(20)
 shot("72-control")
 time.sleep(60)
 shot("73-control-graph")   # 고리 아래 작은 그래프가 쌓였는지
+# 자원 탭: 탭 막대의 "자원" 자리(빗나가도 고리 칸을 누르면 자원 탭으로 감)를 눌러 큰 그래프 확인
+click(1080, 241)
+time.sleep(6)
+shot("74-control-res")
 keys("alt", "f4")
 time.sleep(3)
 

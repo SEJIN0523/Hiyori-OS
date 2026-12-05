@@ -339,3 +339,10 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - 관리 패널 업데이트 줄에 **지금 확인** 버튼을 넣었습니다. `/usr/libexec/hiyori/cc-update`가 `rpm-ostree upgrade`를 돌리고
   결과(staged · latest · error)를 돌려주면 패널이 "다시 시작" 버튼 또는 결과 한 줄을 보여 줍니다.
 - `49-hiyori-update.rules`: 화면 앞의 wheel 사용자는 업데이트 받기(`org.projectatomic.rpmostree1.upgrade`)에 암호를 묻지 않습니다.
+
+### 관리 패널 자원 탭 (2026-12-06)
+
+- 제목 아래에 탭 막대(관리 · 자원)를 넣었습니다. 관리 탭의 자원 고리 칸을 눌러도 자원 탭으로 갑니다.
+- 자원 탭: CPU(평균 클럭) · 그래픽(VRAM) · 메모리(사용/전체) · 온도(CPU와 그래픽 두 선)의 큰 그래프. 최근 5분(2초 간격 150개), 눈금 25·50·75%.
+- `cc-stats`에 `gpuTemp`, `vramUsed`, `vramTotal`, `cpuGhz`를 더했습니다. cpufreq 파일이 없는 환경에서 `cat`이 입력을 기다리며 멈추지 않도록 빈 목록을 따로 확인합니다.
+- `tools/vm-shots.py`에 마우스 누르기(`click`)를 넣고 자원 탭 화면(74-control-res)을 찍습니다.

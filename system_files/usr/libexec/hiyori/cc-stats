@@ -17,9 +17,24 @@ cpu=""
 read -r mem_used mem_total < <(awk '/^MemTotal:/ { t = $2 } /^MemAvailable:/ { a = $2 }
     END { printf "%.1f %.1f\n", (t - a) / 1048576, t / 1048576 }' /proc/meminfo)
 
-# 내장 그래픽 사용률 (amdgpu)
-gpu=""
-for f in /sys/class/drm/card*/device/gpu_busy_percent; do gpu=$(cat "$f" 2>/dev/null); break; done
+# 그래픽 사용률 · VRAM · 온도 (amdgpu). 사용률을 알려 주는 첫 그래픽 장치 기준
+gpu=""; vram_used=""; vram_total=""; gpu_temp=""
+for f in /sys/class/drm/card*/device/gpu_busy_percent; do
+    gpu=$(cat "$f" 2>/dev/null)
+    dev=${f%/gpu_busy_percent}
+    if [ -r "$dev/mem_info_vram_used" ] && [ -r "$dev/mem_info_vram_total" ]; then
+        read -r vram_used vram_total < <(awk -v u="$(cat "$dev/mem_info_vram_used")" -v t="$(cat "$dev/mem_info_vram_total")" \
+            'BEGIN { printf "%.1f %.1f\n", u / 1073741824, t / 1073741824 }')
+    fi
+    for t in "$dev"/hwmon/hwmon*/temp1_input; do gpu_temp=$(( $(cat "$t") / 1000 )); break; done
+    break
+done
+
+# CPU 평균 클럭 (GHz)
+# (nullglob이라 파일이 없으면 목록이 비므로, 비었을 때 cat이 입력을 기다리지 않게 따로 확인)
+freqs=(/sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq)
+cpu_ghz=""
+(( ${#freqs[@]} )) && cpu_ghz=$(cat "${freqs[@]}" 2>/dev/null | awk '{ s += $1; n++ } END { if (n) printf "%.1f", s / n / 1000000 }')
 
 # CPU 온도 (Ryzen: k10temp Tctl)
 temp=""
@@ -60,5 +75,6 @@ if (( ${#bat[@]} )); then
 fi
 
 jq -cn --arg cpu "$cpu" --arg mu "$mem_used" --arg mt "$mem_total" --arg gpu "$gpu" \
-       --arg temp "$temp" --arg power "$power" --arg minutes "$minutes" --arg bstat "$bstat" \
-   '{cpu:$cpu, memUsed:$mu, memTotal:$mt, gpu:$gpu, temp:$temp, power:$power, minutes:$minutes, batteryStatus:$bstat}'
+       --arg temp "$temp" --arg gt "$gpu_temp" --arg vu "$vram_used" --arg vt "$vram_total" --arg ghz "$cpu_ghz" \
+       --arg power "$power" --arg minutes "$minutes" --arg bstat "$bstat" \
+   '{cpu:$cpu, memUsed:$mu, memTotal:$mt, gpu:$gpu, temp:$temp, gpuTemp:$gt, vramUsed:$vu, vramTotal:$vt, cpuGhz:$ghz, power:$power, minutes:$minutes, batteryStatus:$bstat}'

@@ -42,9 +42,13 @@ PlasmoidItem {
     property bool updating: false
     property string updateMsg: ""
     hideOnWindowDeactivate: !pinned
-    // 자원 그래프: 최근 기록 (2초 간격 × 60 = 2분). 패널이 열려 있는 동안만 쌓임
-    readonly property int histLen: 60
-    property var hist: ({ cpu: [], mem: [], gpu: [], temp: [] })
+    // 자원 그래프: 최근 기록 (2초 간격 × 150 = 5분). 패널이 열려 있는 동안만 쌓임
+    // 관리 탭의 작은 그래프는 마지막 60개(2분), 자원 탭의 큰 그래프는 전부(5분)를 그림
+    readonly property int histLen: 150
+    readonly property int sparkLen: 60
+    property var hist: ({ cpu: [], mem: [], gpu: [], temp: [], gpuTemp: [] })
+    // 탭: manage(관리) · res(자원)
+    property string tab: "manage"
 
     Plasmoid.icon: "hiyori-control-symbolic"
     toolTipMainText: "Hiyori 관리"
@@ -106,7 +110,8 @@ PlasmoidItem {
             return out.length > histLen ? out.slice(out.length - histLen) : out
         }
         hist = { cpu: add(hist.cpu, stats.cpu), mem: add(hist.mem, memPercent()),
-                 gpu: add(hist.gpu, stats.gpu), temp: add(hist.temp, stats.temp) }
+                 gpu: add(hist.gpu, stats.gpu), temp: add(hist.temp, stats.temp),
+                 gpuTemp: add(hist.gpuTemp, stats.gpuTemp) }
     }
     function patch(changes) { st = Object.assign({}, st, changes) }
 
@@ -529,7 +534,7 @@ PlasmoidItem {
                 ctx.beginPath(); ctx.moveTo(0, h - 0.5); ctx.lineTo(w, h - 0.5); ctx.stroke()
                 const d = gauge.history
                 if (!d || d.length < 2) return
-                const step = w / (root.histLen - 1)
+                const step = w / (root.sparkLen - 1)
                 const x0 = w - (d.length - 1) * step
                 const y = v => h - pad - (Math.max(0, Math.min(100, v)) / 100) * (h - pad * 2)
                 const pts = []
@@ -549,6 +554,133 @@ PlasmoidItem {
                 ctx.lineWidth = 1.5
                 ctx.lineJoin = "round"
                 ctx.stroke()
+            }
+        }
+    }
+
+    // 자원 탭의 큰 그래프 칸: 이름 · 보조 정보 · 지금 값, 아래에 5분 흐름 (눈금 25 · 50 · 75 %)
+    // history2가 있으면 두 번째 선(옅은 글자색)을 함께 그림 (온도: CPU · 그래픽)
+    component BigGraph: Tile {
+        id: bg
+        property string title: ""
+        property string detail: ""
+        property string valueText: ""
+        property string unit: "%"
+        property real maxValue: 100
+        property var history: []
+        property var history2: []
+        property string label1: ""
+        property string label2: ""
+        readonly property color c1: Kirigami.Theme.highlightColor
+        readonly property color c2: root.tint(0.5)
+        implicitHeight: bgCol.implicitHeight + root.unit * 6
+
+        ColumnLayout {
+            id: bgCol
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: root.unit * 3 }
+            spacing: root.unit * 1.5
+            RowLayout {
+                Layout.fillWidth: true
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    PlasmaComponents3.Label { text: bg.title; font.weight: Font.Medium }
+                    PlasmaComponents3.Label {
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: bg.detail
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                        opacity: 0.6
+                        elide: Text.ElideRight
+                    }
+                }
+                RowLayout {
+                    spacing: 1
+                    PlasmaComponents3.Label {
+                        Layout.alignment: Qt.AlignBaseline
+                        text: bg.valueText !== "" ? bg.valueText : "–"
+                        font.weight: Font.DemiBold
+                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.7
+                    }
+                    PlasmaComponents3.Label {
+                        Layout.alignment: Qt.AlignBaseline
+                        visible: bg.valueText !== ""
+                        text: bg.unit
+                        opacity: 0.55
+                    }
+                }
+            }
+            Canvas {
+                id: bgc
+                Layout.fillWidth: true
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 3.6
+                readonly property color grid: root.tint(0.08)
+                onWidthChanged: requestPaint()
+                onGridChanged: requestPaint()
+                Connections {
+                    target: bg
+                    function onHistoryChanged() { bgc.requestPaint() }
+                    function onHistory2Changed() { bgc.requestPaint() }
+                    function onC1Changed() { bgc.requestPaint() }
+                }
+                function series(ctx, d, col, fill) {
+                    const w = width, h = height, pad = 2
+                    if (!d || d.length < 2) return
+                    const step = w / (root.histLen - 1)
+                    const x0 = w - (d.length - 1) * step
+                    const y = v => h - pad - (Math.max(0, Math.min(bg.maxValue, v)) / bg.maxValue) * (h - pad * 2)
+                    const pts = []
+                    for (let i = 0; i < d.length; i++) if (!isNaN(d[i])) pts.push([x0 + i * step, y(d[i])])
+                    if (pts.length < 2) return
+                    if (fill) {
+                        ctx.beginPath()
+                        ctx.moveTo(pts[0][0], h)
+                        for (const p of pts) ctx.lineTo(p[0], p[1])
+                        ctx.lineTo(pts[pts.length - 1][0], h)
+                        ctx.closePath()
+                        ctx.fillStyle = Qt.rgba(col.r, col.g, col.b, 0.14)
+                        ctx.fill()
+                    }
+                    ctx.beginPath()
+                    ctx.moveTo(pts[0][0], pts[0][1])
+                    for (const p of pts) ctx.lineTo(p[0], p[1])
+                    ctx.strokeStyle = col
+                    ctx.lineWidth = 1.75
+                    ctx.lineJoin = "round"
+                    ctx.stroke()
+                }
+                onPaint: {
+                    const ctx = getContext("2d")
+                    ctx.reset()
+                    const w = width, h = height
+                    ctx.strokeStyle = grid
+                    ctx.lineWidth = 1
+                    for (const f of [0.25, 0.5, 0.75]) {
+                        const yy = Math.round(h * (1 - f)) + 0.5
+                        ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(w, yy); ctx.stroke()
+                    }
+                    ctx.beginPath(); ctx.moveTo(0, h - 0.5); ctx.lineTo(w, h - 0.5); ctx.stroke()
+                    series(ctx, bg.history2, bg.c2, false)
+                    series(ctx, bg.history, bg.c1, true)
+                }
+            }
+            // 아래 줄: 5분 전 · (범례) · 지금
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: root.unit * 2
+                PlasmaComponents3.Label { text: "5분 전"; font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.9; opacity: 0.45 }
+                Item { Layout.fillWidth: true }
+                Repeater {
+                    model: bg.label2 !== "" ? [[bg.label1, bg.c1], [bg.label2, bg.c2]] : []
+                    delegate: RowLayout {
+                        required property var modelData
+                        spacing: root.unit
+                        Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 2.5; color: modelData[1] }
+                        PlasmaComponents3.Label { text: modelData[0]; font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.9; opacity: 0.6 }
+                    }
+                }
+                Item { Layout.fillWidth: true }
+                PlasmaComponents3.Label { text: "지금"; font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.9; opacity: 0.45 }
             }
         }
     }
@@ -605,9 +737,62 @@ PlasmoidItem {
                 }
             }
 
-            // 자원: 제목 없이 고리 네 개만
+            // 탭: 관리 · 자원
+            Segmented {
+                options: [["manage", "관리"], ["res", "자원"]]
+                current: root.tab
+                onPicked: key => root.tab = key
+            }
+
+            // ===== 자원 탭: 큰 그래프 네 칸 =====
+            ColumnLayout {
+                visible: root.tab === "res"
+                Layout.fillWidth: true
+                spacing: root.unit * 2
+                BigGraph {
+                    title: "CPU"
+                    detail: root.stats.cpuGhz ? "평균 " + root.stats.cpuGhz + " GHz" : ""
+                    valueText: root.stats.cpu
+                    history: root.hist.cpu
+                }
+                BigGraph {
+                    title: "그래픽"
+                    detail: root.stats.vramTotal ? "VRAM " + root.stats.vramUsed + " / " + root.stats.vramTotal + " GB" : ""
+                    valueText: root.stats.gpu
+                    history: root.hist.gpu
+                }
+                BigGraph {
+                    title: "메모리"
+                    detail: root.stats.memTotal ? root.stats.memUsed + " / " + root.stats.memTotal + " GB" : ""
+                    valueText: root.memPercent()
+                    history: root.hist.mem
+                }
+                BigGraph {
+                    title: "온도"
+                    detail: root.stats.gpuTemp ? "그래픽 " + root.stats.gpuTemp + "°" : ""
+                    valueText: root.stats.temp
+                    unit: "°"
+                    history: root.hist.temp
+                    history2: root.hist.gpuTemp
+                    label1: "CPU"
+                    label2: root.stats.gpuTemp ? "그래픽" : ""
+                }
+            }
+
+            // ===== 관리 탭 =====
+            ColumnLayout {
+            visible: root.tab === "manage"
+            Layout.fillWidth: true
+            spacing: root.unit * 2
+
+            // 자원: 제목 없이 고리 네 개만 (누르면 자원 탭으로)
             Tile {
                 implicitHeight: resCol.implicitHeight + root.unit * 8
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.tab = "res"
+                }
                 ColumnLayout {
                     id: resCol
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: root.unit * 4 }
@@ -615,10 +800,10 @@ PlasmoidItem {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: root.unit * 2
-                        Gauge { label: "CPU"; value: root.frac(root.stats.cpu, 100); valueText: root.stats.cpu; history: root.hist.cpu }
-                        Gauge { label: "메모리"; value: root.frac(root.memPercent(), 100); valueText: root.memPercent(); history: root.hist.mem }
-                        Gauge { label: "그래픽"; value: root.frac(root.stats.gpu, 100); valueText: root.stats.gpu; history: root.hist.gpu }
-                        Gauge { label: "온도"; value: root.frac(root.stats.temp, 100); valueText: root.stats.temp; unit: "°"; history: root.hist.temp }
+                        Gauge { label: "CPU"; value: root.frac(root.stats.cpu, 100); valueText: root.stats.cpu; history: root.hist.cpu.slice(-root.sparkLen) }
+                        Gauge { label: "메모리"; value: root.frac(root.memPercent(), 100); valueText: root.memPercent(); history: root.hist.mem.slice(-root.sparkLen) }
+                        Gauge { label: "그래픽"; value: root.frac(root.stats.gpu, 100); valueText: root.stats.gpu; history: root.hist.gpu.slice(-root.sparkLen) }
+                        Gauge { label: "온도"; value: root.frac(root.stats.temp, 100); valueText: root.stats.temp; unit: "°"; history: root.hist.temp.slice(-root.sparkLen) }
                     }
                     PlasmaComponents3.Label {
                         visible: text !== ""
@@ -806,6 +991,7 @@ PlasmoidItem {
                     onActivated: { root.collapse(); root.run("systemsettings") }
                 }
             }
+            }   // 관리 탭 끝
         }
     }
 }
