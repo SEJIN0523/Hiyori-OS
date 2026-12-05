@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Hiyori OS: 독의 파일 탐색기(Dolphin) 버튼을 "내 컴퓨터"(org.hiyori.computer)로 바꿈 (윈도우의 탐색기 버튼처럼 시작 화면이 내 PC)
+# 실행 중인 독에 Plasma 스크립트를 보내 작업 관리자 위젯의 launchers 목록만 고칩니다. 다른 버튼과 순서는 그대로.
+# 결과: 확인한 작업 관리자마다 "launchers <번호> <changed|kept>" 한 줄
+set -euo pipefail
+
+JS='
+var from = "applications:org.kde.dolphin.desktop";
+var to = "applications:org.hiyori.computer.desktop";
+var ps = panels();
+for (var i = 0; i < ps.length; i++) {
+    var ws = ps[i].widgets("org.kde.plasma.icontasks").concat(ps[i].widgets("org.kde.plasma.taskmanager"));
+    for (var j = 0; j < ws.length; j++) {
+        var w = ws[j];
+        w.currentConfigGroup = ["General"];
+        var l = w.readConfig("launchers");
+        if (typeof l === "string") l = l ? l.split(",") : [];
+        l = l || [];
+        var changed = false;
+        if (l.indexOf(to) === -1) {
+            var k = l.indexOf(from);
+            if (k !== -1) { l[k] = to; changed = true; }
+        }
+        if (changed) {
+            w.writeConfig("launchers", l);
+            try { w.reloadConfig(); } catch (e) { }
+        }
+        print("launchers " + w.id + " " + (changed ? "changed" : "kept"));
+    }
+}
+'
+dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$JS" \
+    | sed -n 's/^ *string "\(.*\)"$/\1/p'

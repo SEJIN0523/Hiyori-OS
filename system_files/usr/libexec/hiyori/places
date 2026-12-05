@@ -2,15 +2,17 @@
 """파일 탐색기 왼쪽 목록을 Hiyori 기본 구성으로 만듭니다 (첫 로그인 때 한 번).
 
 - 위치: 홈, 바탕화면, 문서, 다운로드, 사진, 음악, 비디오, 휴지통
-- 원격(네트워크), 최근, 내장 디스크(장치) 묶음은 숨김. USB 같은 이동식 장치는 그대로 보임.
+- 원격(네트워크), 최근 묶음은 숨김. 내장 디스크(장치)와 USB 같은 이동식 장치는 보임
+  (2026-12-06: 윈도우처럼 드라이브가 보이도록 장치 묶음을 다시 켬. KDE가 남은 용량 막대도 그려 줌).
   숨긴 묶음은 목록에서 오른쪽 클릭 → "모든 항목 보이기"로 다시 볼 수 있습니다.
 - 이름은 실제 폴더 이름을 씁니다 ("바탕 화면"이 아니라 "바탕화면"으로 나와 좁은 목록에서도 잘리지 않음).
 - 아이콘 없이 글자만 보이도록 모든 항목에 빈 아이콘(hiyori-blank)을 씁니다.
   휴지통에 파일이 있으면 KIO가 이름 뒤에 "-full"을 붙이므로 hiyori-blank-full도 함께 둡니다.
 
 목록 파일(~/.local/share/user-places.xbel)이 이미 있으면(첫 로그인 때 KDE가 먼저 만들어 버린 경우 등),
-한 번만 기존 파일을 고칩니다: 홈 · 사용자 폴더 · 휴지통의 아이콘을 빈 아이콘으로 바꾸고 원격 · 최근 · 내장 디스크 묶음을 숨김.
-사용자가 직접 넣은 항목과 이름은 건드리지 않습니다. 한 번 고친 뒤에는 표시 파일(places-v2)이 있어 다시 하지 않습니다.
+한 번만 기존 파일을 고칩니다: 홈 · 사용자 폴더 · 휴지통의 아이콘을 빈 아이콘으로 바꾸고 원격 · 최근 묶음을 숨김.
+이미 예전 방식(places-v2)으로 고친 파일은 장치 묶음만 다시 보이게 합니다.
+사용자가 직접 넣은 항목과 이름은 건드리지 않습니다. 한 번 고친 뒤에는 표시 파일(places-v3)이 있어 다시 하지 않습니다.
 형식과 키 이름은 KIO의 kfileplacesmodel.cpp를 따릅니다 (kde_places_version 4).
 """
 import os
@@ -24,7 +26,8 @@ home = Path.home()
 data = Path(os.environ.get("XDG_DATA_HOME") or home / ".local" / "share")
 target = data / "user-places.xbel"
 state = Path(os.environ.get("XDG_STATE_HOME") or home / ".local" / "state") / "hiyori"
-mark = state / "places-v2"
+mark = state / "places-v3"
+old_mark = state / "places-v2"
 if mark.exists():
     raise SystemExit(0)
 
@@ -51,7 +54,7 @@ def url(path):
 
 BLANK = "hiyori-blank"
 hidden = {"Places": "false", "Remote": "true", "RecentlySaved": "true", "SearchFor": "true",
-          "Devices": "true", "RemovableDevices": "false", "Tags": "false"}
+          "Devices": "false", "RemovableDevices": "false", "Tags": "false"}
 
 
 def done():
@@ -60,8 +63,32 @@ def done():
     raise SystemExit(0)
 
 
+import re
+
+
+def set_groups(text, groups):
+    for k, v in groups.items():
+        tag = f"GroupState-{k}-IsHidden"
+        if f"<{tag}>" in text:
+            text = re.sub(rf"<{tag}>[^<]*</{tag}>", f"<{tag}>{v}</{tag}>", text, count=1)
+        else:
+            # 맨 앞 KDE 메타데이터(파일 전체 설정) 안에 넣음
+            text = text.replace('<metadata owner="http://www.kde.org">', f'<metadata owner="http://www.kde.org"><{tag}>{v}</{tag}>', 1)
+    return text
+
+
+def save(text):
+    tmp = target.with_suffix(".xbel.hiyori-tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, target)
+
+
+# 예전 방식으로 이미 정리한 사용자: 장치 묶음만 다시 보이게 (다른 묶음은 사용자가 바꿨을 수 있으니 그대로)
+if target.exists() and old_mark.exists():
+    save(set_groups(target.read_text(encoding="utf-8"), {"Devices": "false"}))
+    done()
+
 if target.exists():
-    import re
     text = target.read_text(encoding="utf-8")
     ours = {url(home), "trash:/"} | {url(p) for p in map(xdg_dir, ("DESKTOP", "DOCUMENTS", "DOWNLOAD", "PICTURES", "MUSIC", "VIDEOS")) if p}
 
@@ -73,16 +100,7 @@ if target.exists():
         return block
 
     text = re.sub(r"<bookmark href=.*?</bookmark>", blank_icon, text, flags=re.S)
-    for k, v in hidden.items():
-        tag = f"GroupState-{k}-IsHidden"
-        if f"<{tag}>" in text:
-            text = re.sub(rf"<{tag}>[^<]*</{tag}>", f"<{tag}>{v}</{tag}>", text, count=1)
-        else:
-            # 맨 앞 KDE 메타데이터(파일 전체 설정) 안에 넣음
-            text = text.replace('<metadata owner="http://www.kde.org">', f'<metadata owner="http://www.kde.org"><{tag}>{v}</{tag}>', 1)
-    tmp = target.with_suffix(".xbel.hiyori-tmp")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, target)
+    save(set_groups(text, hidden))
     done()
 
 stamp = int(time.time())

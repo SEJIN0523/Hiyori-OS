@@ -152,6 +152,18 @@ shot("74-control-res")
 keys("alt", "f4")
 time.sleep(3)
 
+# 8-1b. 내 컴퓨터 창 (폴더 · 드라이브 · 네트워크)과 독의 버튼이 바뀌었는지
+type_text("plasmawindowed org.hiyori.computer")
+keys("ret")
+time.sleep(15)
+shot("76-computer")
+keys("alt", "f4")
+time.sleep(3)
+type_text("cat .local/state/hiyori/dock.log")
+keys("ret")
+time.sleep(2)
+shot("76b-dock-log")
+
 # 8-2. 노을(어둡게)로 바꾼 뒤 다시 시작: 로그인 화면 배경이 따라 바뀌는지 확인
 type_text("hiyori-theme sunset dark")
 keys("ret")

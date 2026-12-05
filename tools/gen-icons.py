@@ -86,6 +86,11 @@ def main():
         write(OUT / "apps" / "scalable" / "org.kde.haruna.svg", vlc.read_text(encoding="utf-8"))
         count += 1
 
+    # 내 컴퓨터 (독의 파일 탐색기 자리, org.hiyori.computer): 모니터 그림
+    write(OUT / "apps" / "scalable" / "hiyori-computer.svg", app_icon(
+        '<rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M9 20h6M12 16.5V20"/>'))
+    count += 1
+
     # 파일 탐색기 왼쪽 목록을 글자만 보이게 하는 빈 아이콘 (/usr/libexec/hiyori/places가 사용)
     blank = ('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">\n'
              '  <!-- 파일 탐색기 왼쪽 목록을 글자만 보이게 하는 빈 아이콘 (보이지 않는 사각형 하나) -->\n'

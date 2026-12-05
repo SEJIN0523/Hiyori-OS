@@ -59,6 +59,11 @@ if [ ! -e "$STATE_DIR/tray-tidy-v1" ]; then
         || setsid -f /usr/bin/bash /usr/libexec/hiyori/tray-tidy-once >/dev/null 2>&1 || true
 fi
 
+# 2-1) 독의 파일 탐색기 버튼을 "내 컴퓨터"로 (한 번만, 뒤에서)
+if [ ! -e "$STATE_DIR/dock-computer-v1" ]; then
+    systemd-run --user --collect --quiet --unit="hiyori-dock-computer-$$" /usr/bin/bash /usr/libexec/hiyori/dock-computer-once \
+        || setsid -f /usr/bin/bash /usr/libexec/hiyori/dock-computer-once >/dev/null 2>&1 || true
+fi
 # 3) 게임 화면 위 성능 표시(MangoHud): 로그인마다 뒤에서 확인 (Steam이 나중에 설치돼도 다음 로그인 때 준비됨)
 systemd-run --user --collect --quiet --unit="hiyori-game-overlay-$$" /usr/bin/bash /usr/libexec/hiyori/game-overlay \
     || setsid -f /usr/bin/bash /usr/libexec/hiyori/game-overlay >/dev/null 2>&1 || true

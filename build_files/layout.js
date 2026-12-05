@@ -25,7 +25,7 @@ var tasks = dock.addWidget("org.kde.plasma.icontasks")
 tasks.currentConfigGroup = ["General"]
 tasks.writeConfig("launchers", [
     "applications:com.google.Chrome.desktop",
-    "applications:org.kde.dolphin.desktop",
+    "applications:org.hiyori.computer.desktop",   // 파일 탐색기 자리: 시작 화면 "내 컴퓨터" (드라이브를 누르면 Dolphin)
     "applications:org.kde.haruna.desktop",
     "applications:org.kde.discover.desktop",
     "applications:systemsettings.desktop"

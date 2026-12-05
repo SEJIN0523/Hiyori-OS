@@ -346,3 +346,18 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - 자원 탭: CPU(평균 클럭) · 그래픽(VRAM) · 메모리(사용/전체) · 온도(CPU와 그래픽 두 선)의 큰 그래프. 최근 5분(2초 간격 150개), 눈금 25·50·75%.
 - `cc-stats`에 `gpuTemp`, `vramUsed`, `vramTotal`, `cpuGhz`를 더했습니다. cpufreq 파일이 없는 환경에서 `cat`이 입력을 기다리며 멈추지 않도록 빈 목록을 따로 확인합니다.
 - `tools/vm-shots.py`에 마우스 누르기(`click`)를 넣고 자원 탭 화면(74-control-res)을 찍습니다.
+
+### 내 컴퓨터 (2026-12-06)
+
+윈도우의 "내 PC"처럼 쓰는 시작 화면을 만들었습니다. Dolphin에는 드라이브와 용량을 한눈에 보는 화면이 없어 따로 창을 둡니다.
+
+- `org.hiyori.computer` 위젯을 `plasmawindowed`로 띄움(`org.hiyori.computer.desktop`, 아이콘 `hiyori-computer`). 관리 패널과 같은 모양 규칙.
+  - 폴더: 홈 · 바탕화면 · 문서 · 다운로드 · 사진 · 음악 · 비디오 (네 칸씩)
+  - 장치 및 드라이브: 이름 · 용량 막대(남은 공간 10% 미만이면 경고색) · 남은/전체 · 연결 방식과 파일 시스템.
+    연결 안 된 디스크는 누르면 연결해서 열고, USB는 "꺼내기"(모든 파티션 해제 후 전원 끄기)
+  - 네트워크 공유 폴더(remote:/)
+  - 3초마다 다시 읽어 USB를 꽂거나 뽑으면 바로 반영
+- 도우미 `/usr/libexec/hiyori/computer`(python): lsblk로 목록, EFI · /boot · 스왑 · 복구 파티션과 연결 안 된 2GB 미만 파티션은 뺌.
+  시스템 디스크(/ 또는 /sysroot)는 "시스템"으로 보이고 누르면 홈 폴더를 엶.
+- 독: 새 사용자는 layout.js에서, 기존 사용자는 `dock-computer-once`가 한 번 Dolphin 버튼을 내 컴퓨터로 바꿈(기록 `dock.log`).
+- 파일 탐색기 왼쪽 목록: 장치 묶음을 다시 보이게 함(places-v3). 예전 방식으로 정리된 사용자는 장치 묶음만 켬.
