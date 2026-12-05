@@ -360,4 +360,4 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - 도우미 `/usr/libexec/hiyori/computer`(python): lsblk로 목록, EFI · /boot · 스왑 · 복구 파티션과 연결 안 된 2GB 미만 파티션은 뺌.
   시스템 디스크(/ 또는 /sysroot)는 "시스템"으로 보이고 누르면 홈 폴더를 엶.
 - 독: 새 사용자는 layout.js에서, 기존 사용자는 `dock-computer-once`가 한 번 Dolphin 버튼을 내 컴퓨터로 바꿈(기록 `dock.log`).
-- 파일 탐색기 왼쪽 목록: 장치 묶음을 다시 보이게 함(places-v3). 예전 방식으로 정리된 사용자는 장치 묶음만 켬.
+- 파일 탐색기 왼쪽 목록: 장치 묶음을 잠깐 보이게 했다가(places-v3), EFI · /boot 같은 부팅용 파티션까지 보여 헷갈린다는 의견으로 다시 숨김(places-v4). 드라이브는 내 컴퓨터 창에서 봄.
