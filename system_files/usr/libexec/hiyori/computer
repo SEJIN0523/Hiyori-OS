@@ -5,6 +5,10 @@
   computer open <경로>    파일 탐색기로 열기
   computer mount <장치>   연결(마운트)한 뒤 파일 탐색기로 열기 (내장 디스크는 관리자 암호를 물을 수 있음)
   computer eject <장치>   그 디스크의 모든 파티션 연결을 끊고 전원을 꺼서 안전하게 뽑을 수 있게 함
+  computer fav-add        폴더 고르기 창을 띄워 고른 폴더를 즐겨찾기에 넣음
+  computer fav-remove <경로>  즐겨찾기에서 뺌 (폴더 자체는 그대로)
+
+즐겨찾기는 ~/.config/hiyori/favorites 에 한 줄에 하나씩 경로로 저장합니다.
 
 드라이브 목록은 lsblk에서 읽고, 시스템이 쓰는 작은 파티션(EFI, /boot, 스왑, 복구 파티션 등)은 뺍니다.
 """
@@ -16,6 +20,7 @@ import sys
 from pathlib import Path
 
 HOME = Path.home()
+FAV = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "hiyori" / "favorites"
 GIB = 1024 ** 3
 
 FSNAME = {"btrfs": "Btrfs", "ext4": "ext4", "ext3": "ext3", "xfs": "XFS", "ntfs": "NTFS", "ntfs3": "NTFS",
@@ -51,6 +56,25 @@ def folders():
         if p:
             items.append({"name": p.name, "path": str(p), "icon": icon})
     return items
+
+
+def read_favs():
+    try:
+        return [l for l in FAV.read_text(encoding="utf-8").splitlines() if l.strip()]
+    except FileNotFoundError:
+        return []
+
+
+def write_favs(paths):
+    FAV.parent.mkdir(parents=True, exist_ok=True)
+    tmp = FAV.with_suffix(".tmp")
+    tmp.write_text("".join(p + "\n" for p in paths), encoding="utf-8")
+    os.replace(tmp, FAV)
+
+
+def favorites():
+    # 지워졌거나 연결이 끊긴 폴더(USB 등)는 목록에 보이되 흐리게 (missing)
+    return [{"name": Path(p).name or p, "path": p, "icon": "folder", "missing": not Path(p).is_dir()} for p in read_favs()]
 
 
 def drives():
@@ -123,7 +147,21 @@ def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "list"
     arg = sys.argv[2] if len(sys.argv) > 2 else ""
     if cmd == "list":
-        print(json.dumps({"folders": folders(), "drives": drives()}, ensure_ascii=False))
+        print(json.dumps({"folders": folders(), "favorites": favorites(), "drives": drives()}, ensure_ascii=False))
+    elif cmd == "fav-add":
+        r = subprocess.run(["kdialog", "--title", "즐겨찾기에 넣을 폴더", "--getexistingdirectory", str(HOME)],
+                           capture_output=True, text=True, check=False)
+        path = r.stdout.strip()
+        if r.returncode == 0 and path and Path(path).is_dir():
+            favs = read_favs()
+            if path not in favs:
+                write_favs(favs + [path])
+            print("ok")
+        else:
+            print("cancel")
+    elif cmd == "fav-remove" and arg:
+        write_favs([p for p in read_favs() if p != arg])
+        print("ok")
     elif cmd == "open" and arg:
         open_path(arg)
     elif cmd == "mount" and arg.startswith("/dev/"):

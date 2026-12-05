@@ -275,6 +275,28 @@ fi
 #   KIO는 줄 높이를 아이콘 크기로만 정하므로 아이콘 칸을 1px로 줄이면 글자가 겹침(2026-11-30 캡처에서 확인)
 set_default dolphinrc General ShowStatusBar Disabled
 set_default dolphinrc PlacesPanel IconSize 16
+# 새 창을 열 때 지난번 탭들을 되살리지 않음 ("내 컴퓨터"에서 폴더를 열면 그 폴더 하나만 보이게, 2026-12-06)
+set_default dolphinrc General RememberOpenedTabs false
+
+# 창 모드 위젯(plasmawindowed)으로 띄우는 Hiyori 창이 독에서 "창 모드 Plasma"가 아니라 제 이름 · 아이콘으로 보이고
+# 독의 버튼과 한 묶음이 되도록, KWin 창 규칙으로 데스크톱 파일을 지정 (제목으로 구분, 영어 이름도 함께)
+for dir in "${KDE_DIRS[@]}"; do
+    f="$dir/kwinrulesrc"
+    kwriteconfig6 --file "$f" --group General --key count 2
+    kwriteconfig6 --file "$f" --group General --key rules "hiyori-computer,hiyori-control"
+    # 칸 구분은 ";" (제목 정규식에 "|"가 들어 있음)
+    for r in "hiyori-computer;org.hiyori.computer;^(내 컴퓨터|This PC)\$;Hiyori: 내 컴퓨터" \
+             "hiyori-control;org.hiyori.control;^(Hiyori 관리|Hiyori Control)\$;Hiyori: 관리 창"; do
+        IFS=';' read -r id desktop title desc <<<"$r"
+        kwriteconfig6 --file "$f" --group "$id" --key Description "$desc"
+        kwriteconfig6 --file "$f" --group "$id" --key wmclass plasmawindowed
+        kwriteconfig6 --file "$f" --group "$id" --key wmclassmatch 2      # 일부 일치
+        kwriteconfig6 --file "$f" --group "$id" --key title "$title"
+        kwriteconfig6 --file "$f" --group "$id" --key titlematch 3        # 정규식
+        kwriteconfig6 --file "$f" --group "$id" --key desktopfile "$desktop"
+        kwriteconfig6 --file "$f" --group "$id" --key desktopfilerule 2   # 강제
+    done
+done
 for dir in "${KDE_DIRS[@]}"; do
     kwriteconfig6 --file "$dir/dolphinrc" --group MainWindow --group "Toolbar mainToolBar" --key ToolButtonStyle IconOnly
 done

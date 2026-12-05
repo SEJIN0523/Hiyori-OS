@@ -17,6 +17,7 @@ PlasmoidItem {
 
     readonly property string helper: "/usr/libexec/hiyori/computer"
     property var folders: []
+    property var favorites: []
     property var drives: []
     property string notice: ""
     property int nonce: 0
@@ -37,6 +38,7 @@ PlasmoidItem {
                 try {
                     const j = JSON.parse(out)
                     root.folders = j.folders || []
+                    root.favorites = j.favorites || []
                     root.drives = j.drives || []
                 } catch (e) {
                     console.warn("hiyori-computer: list parse failed:", e)
@@ -44,6 +46,8 @@ PlasmoidItem {
             } else if (sourceName.indexOf(" eject ") !== -1) {
                 root.notice = out === "ok" ? "이제 안전하게 뽑을 수 있습니다"
                             : "사용 중인 파일이 있어 꺼내지 못했습니다 · 열린 파일을 닫고 다시 시도하세요"
+                root.refresh()
+            } else if (sourceName.indexOf(" fav-") !== -1) {
                 root.refresh()
             } else if (sourceName.indexOf(" mount ") !== -1) {
                 root.notice = out === "ok" ? "" : "연결하지 못했습니다"
@@ -130,6 +134,71 @@ PlasmoidItem {
             onClicked: pill.activated()
         }
     }
+    // 폴더 칸: 큰 폴더 그림 + 이름. removable이면 마우스를 올렸을 때 오른쪽 위에 × (즐겨찾기에서 빼기)
+    component FolderTile: Rectangle {
+        id: ft
+        property string name: ""
+        property string icon: "folder"
+        property bool removable: false
+        property bool dim: false
+        signal activated()
+        signal removeRequested()
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        implicitHeight: ftCol.implicitHeight + root.unit * 5
+        radius: root.unit * 3
+        color: root.tint(ftMouse.pressed ? 0.1 : ftMouse.containsMouse ? 0.07 : 0.045)
+        ColumnLayout {
+            id: ftCol
+            anchors.centerIn: parent
+            width: parent.width - root.unit * 2
+            spacing: root.unit
+            opacity: ft.dim ? 0.45 : 1
+            Kirigami.Icon {
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: Kirigami.Units.iconSizes.large
+                implicitHeight: implicitWidth
+                source: ft.icon
+            }
+            PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: ft.name
+                elide: Text.ElideMiddle
+            }
+        }
+        MouseArea {
+            id: ftMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: ft.activated()
+        }
+        // 빼기 버튼 (MouseArea 위에 있어 먼저 눌림)
+        Rectangle {
+            visible: ft.removable && (ftMouse.containsMouse || xMouse.containsMouse)
+            anchors { top: parent.top; right: parent.right; margins: root.unit * 1.5 }
+            width: Kirigami.Units.gridUnit * 1.1
+            height: width
+            radius: width * 0.3
+            color: root.tint(xMouse.containsMouse ? 0.18 : 0.1)
+            Kirigami.Icon {
+                anchors.centerIn: parent
+                width: parent.width * 0.6
+                height: width
+                source: "window-close-symbolic"
+            }
+            MouseArea {
+                id: xMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: ft.removeRequested()
+            }
+            PlasmaComponents3.ToolTip { text: "즐겨찾기에서 빼기 (폴더는 그대로)"; visible: xMouse.containsMouse }
+        }
+    }
+
     // 강조색 둥근 칸 안의 흰 그림
     component IconBox: Rectangle {
         property string icon: ""
@@ -187,40 +256,46 @@ PlasmoidItem {
                 rowSpacing: root.unit * 2
                 Repeater {
                     model: root.folders
-                    delegate: Rectangle {
-                        id: ft
+                    delegate: FolderTile {
                         required property var modelData
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        implicitHeight: ftCol.implicitHeight + root.unit * 5
-                        radius: root.unit * 3
-                        color: root.tint(ftMouse.pressed ? 0.1 : ftMouse.containsMouse ? 0.07 : 0.045)
-                        ColumnLayout {
-                            id: ftCol
-                            anchors.centerIn: parent
-                            width: parent.width - root.unit * 2
-                            spacing: root.unit
-                            Kirigami.Icon {
-                                Layout.alignment: Qt.AlignHCenter
-                                implicitWidth: Kirigami.Units.iconSizes.large
-                                implicitHeight: implicitWidth
-                                source: ft.modelData.icon
-                            }
-                            PlasmaComponents3.Label {
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                text: ft.modelData.name
-                                elide: Text.ElideRight
-                            }
-                        }
-                        MouseArea {
-                            id: ftMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.openPath(ft.modelData.path)
-                        }
+                        name: modelData.name
+                        icon: modelData.icon
+                        onActivated: root.openPath(modelData.path)
                     }
+                }
+            }
+
+            // 즐겨찾기: 내가 고른 폴더 바로 가기 + 마지막 칸은 "추가"
+            SectionLabel { text: "즐겨찾기" }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 4
+                columnSpacing: root.unit * 2
+                rowSpacing: root.unit * 2
+                Repeater {
+                    model: root.favorites
+                    delegate: FolderTile {
+                        required property var modelData
+                        name: modelData.name
+                        icon: modelData.icon
+                        dim: modelData.missing
+                        removable: true
+                        onActivated: {
+                            if (modelData.missing) root.notice = "폴더를 찾을 수 없습니다: " + modelData.path
+                            else root.openPath(modelData.path)
+                        }
+                        onRemoveRequested: root.run("fav-remove " + root.q(modelData.path))
+                    }
+                }
+                FolderTile {
+                    name: "추가"
+                    icon: "list-add"
+                    onActivated: root.run("fav-add")
+                }
+                // 칸 너비를 일정하게: 4칸이 안 차면 빈 자리로 채움
+                Repeater {
+                    model: Math.max(0, 3 - root.favorites.length % 4)
+                    delegate: Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
                 }
             }
 
