@@ -7,9 +7,21 @@
 # 결과: 정리한 트레이마다 "tidied <번호>" 한 줄
 set -euo pipefail
 
+# 배터리 아이콘은 노트북(내장 배터리가 있을 때)에서만 보이게 함.
+# 데스크톱에서도 KDE는 무선 마우스 · 키보드 · 블루투스 기기의 배터리 때문에 아이콘을 띄우므로, 그때는 ^ 안으로 넣음 (2026-12-06)
+shopt -s nullglob
+bats=(/sys/class/power_supply/BAT*)
+if (( ${#bats[@]} )); then
+    SHOWN='"org.kde.plasma.networkmanagement", "org.kde.plasma.volume", "org.kde.plasma.battery"'
+    EXTRA_HIDDEN=''
+else
+    SHOWN='"org.kde.plasma.networkmanagement", "org.kde.plasma.volume"'
+    EXTRA_HIDDEN='"org.kde.plasma.battery", '
+fi
+
 JS='
-var shown = ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume", "org.kde.plasma.battery"];
-var hidden = ["org.kde.plasma.clipboard", "org.kde.plasma.brightness", "org.kde.plasma.bluetooth",
+var shown = ['"$SHOWN"'];
+var hidden = ['"$EXTRA_HIDDEN"'"org.kde.plasma.clipboard", "org.kde.plasma.brightness", "org.kde.plasma.bluetooth",
     "org.kde.plasma.keyboardlayout", "org.kde.plasma.manage-inputmethod", "Fcitx", "fcitx", "org.fcitx.Fcitx5",
     "org.kde.kdeconnect", "org.kde.kscreen", "org.kde.plasma.devicenotifier", "org.kde.plasma.mediacontroller",
     "org.kde.plasma.vault", "org.kde.plasma.weather", "xwaylandvideobridge", "org.kde.plasma.printmanager",

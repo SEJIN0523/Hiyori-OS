@@ -5,7 +5,8 @@
 set -uo pipefail
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/hiyori"
-MARK="$STATE_DIR/tray-tidy-v1"
+# v2 (2026-12-06): 배터리가 없는 데스크톱에서는 배터리 아이콘을 ^ 안으로. 기존 사용자도 한 번 다시 정리함
+MARK="$STATE_DIR/tray-tidy-v2"
 LOG="$STATE_DIR/tray.log"
 [ -e "$MARK" ] && exit 0
 mkdir -p "$STATE_DIR"
