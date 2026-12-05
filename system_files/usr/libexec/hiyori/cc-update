@@ -1,13 +1,76 @@
 #!/usr/bin/bash
-# Hiyori 관리 패널의 업데이트 "확인" 버튼: 새 버전이 있으면 받아서 다음 부팅 때 적용되게 함
-# 결과를 한 단어로 출력: staged(받아 둠) · latest(이미 최신) · error(실패)
+# Hiyori 관리 패널의 업데이트 "지금 확인" 버튼
+#   cc-update start    뒤에서 rpm-ostree upgrade 시작 (사용자 작업 hiyori-update, 패널을 닫아도 계속됨)
+#   cc-update status   진행 상황 JSON 한 줄: {state, percent, text, elapsed}
+#                      state: idle · running · staged(받아 둠) · latest(이미 최신) · error
+# 진행률은 rpm-ostree가 찍는 줄에서 계산합니다:
+#   "ostree chunk layers needed: 14 (412.3 MB)", "custom layers needed: 1 (97.6 MB)"  → 받아야 할 조각 수와 크기
+#   "Fetching ostree chunk sha256:... (52.1 MB)...done", "Fetching layer ...done"     → 받은 조각
+#   "Staging deployment...done"                                                       → 설치 준비
 # 관리자 확인은 polkit 규칙(49-hiyori-update.rules)으로 생략됨
 set -uo pipefail
-out=$(rpm-ostree upgrade 2>&1); rc=$?
-if [ "$rc" -ne 0 ]; then
-    echo error
-elif grep -qi 'no upgrade available' <<<"$out"; then
-    echo latest
-else
-    echo staged
-fi
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/hiyori"
+LOG="$STATE_DIR/update.log"
+UNIT=hiyori-update
+mkdir -p "$STATE_DIR"
+
+running() { systemctl --user is-active --quiet "$UNIT"; }
+
+case "${1:-status}" in
+start)
+    running && exit 0
+    systemd-run --user --collect --quiet --unit="$UNIT" /usr/bin/bash -c \
+        'echo "START $(date +%s)" > "$1"; rpm-ostree upgrade >> "$1" 2>&1; echo "EXIT $?" >> "$1"' _ "$LOG"
+    ;;
+status)
+    [ -f "$LOG" ] || { echo '{"state":"idle","percent":0,"text":"","elapsed":0}'; exit 0; }
+    if running; then r=1; else r=0; fi
+    # rpm-ostree는 한 줄에 "...done"을 이어 붙이므로 줄 단위로 읽어도 됨 (\r로 덮어 쓰는 진행 표시는 줄로 나눔)
+    tr '\r' '\n' < "$LOG" | awk -v running="$r" -v now="$(date +%s)" '
+        function mb(s,   n, u) {          # "412.3 MB" → MB 숫자
+            if (match(s, /[0-9.]+ *[kKMG]?B/)) {
+                n = substr(s, RSTART, RLENGTH); u = n; gsub(/[0-9. ]/, "", u); n += 0
+                if (u == "kB" || u == "KB") n /= 1000; else if (u == "GB") n *= 1000; else if (u == "B") n /= 1000000
+                return n
+            }
+            return 0
+        }
+        /^START / { start = $2 }
+        /layers needed: [0-9]+/ {
+            match($0, /needed: [0-9]+/); need += substr($0, RSTART + 8, RLENGTH - 8) + 0
+            if (match($0, /\([^)]*\)/)) needmb += mb(substr($0, RSTART, RLENGTH))
+        }
+        /^Fetching / && /done/ {
+            got += 1
+            if (match($0, /\([^)]*B\)/)) gotmb += mb(substr($0, RSTART, RLENGTH))
+        }
+        /^Fetching / && !/done/ { fetching = 1 }
+        /Staging deployment/ { staging = 1 }
+        /No upgrade available|No change/ { latest = 1 }
+        /^EXIT / { code = $2 + 0; ended = 1 }
+        END {
+            el = start ? now - start : 0
+            if (ended || running == 0) {
+                if (ended && code != 0) state = "error"
+                else if (latest) state = "latest"
+                else if (ended) state = "staged"
+                else state = "error"
+                printf "{\"state\":\"%s\",\"percent\":100,\"text\":\"\",\"elapsed\":%d}\n", state, el
+                exit
+            }
+            if (staging) { pct = 97; text = "설치 준비 중" }
+            else if (need > 0) {
+                pct = needmb > 0 ? 5 + 90 * gotmb / needmb : 5 + 90 * got / need
+                if (pct > 95) pct = 95
+                text = sprintf("받는 중 %d/%d", got, need)
+                if (needmb > 0) text = text sprintf(" · %d/%d MB", gotmb, needmb)
+            }
+            else { pct = 2; text = "새 버전 확인 중" }
+            printf "{\"state\":\"running\",\"percent\":%d,\"text\":\"%s\",\"elapsed\":%d}\n", pct, text, el
+        }'
+    ;;
+*)
+    echo "사용: cc-update start|status" >&2
+    exit 2
+    ;;
+esac

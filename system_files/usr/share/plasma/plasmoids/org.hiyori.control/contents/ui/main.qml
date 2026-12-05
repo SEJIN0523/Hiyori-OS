@@ -41,6 +41,10 @@ PlasmoidItem {
     // 업데이트 "확인" 버튼: 받는 중 표시와 결과 한 줄
     property bool updating: false
     property string updateMsg: ""
+    // 진행 상황 (cc-update status): 0~100, 단계 글자, 지난 시간(초)
+    property int updatePct: 0
+    property string updateStep: ""
+    property int updateElapsed: 0
     hideOnWindowDeactivate: !pinned
     // 자원 그래프: 최근 기록 (2초 간격 × 150 = 5분). 패널이 열려 있는 동안만 쌓임
     // 관리 탭의 작은 그래프는 마지막 60개(2분), 자원 탭의 큰 그래프는 전부(5분)를 그림
@@ -70,13 +74,22 @@ PlasmoidItem {
                 } catch (e) {
                     console.warn("hiyori-control: stats parse failed:", e)
                 }
-            } else if (sourceName.indexOf("cc-update") !== -1) {
-                const r = (data["stdout"] || "").trim()
-                root.updating = false
-                root.updateMsg = r === "latest" ? "이미 최신 버전입니다"
-                               : r === "staged" ? ""
-                               : "확인하지 못했습니다 · 인터넷 연결을 확인하세요"
-                root.refresh()
+            } else if (sourceName.indexOf("cc-update status") !== -1) {
+                let u = null
+                try { u = JSON.parse(data["stdout"]) } catch (e) { return }
+                if (u.state === "running") {
+                    root.updating = true
+                    root.updatePct = u.percent
+                    root.updateStep = u.text
+                    root.updateElapsed = u.elapsed
+                } else if (root.updating) {
+                    // 이 패널에서 지켜보던 업데이트가 끝났을 때만 결과를 알림
+                    root.updating = false
+                    root.updateMsg = u.state === "latest" ? "이미 최신 버전입니다"
+                                   : u.state === "staged" ? ""
+                                   : "받지 못했습니다 · 인터넷 연결을 확인하세요"
+                    root.refresh()
+                }
             } else if (sourceName.indexOf("cc-status") !== -1) {
                 try {
                     root.st = JSON.parse(data["stdout"])
@@ -100,7 +113,10 @@ PlasmoidItem {
         if (updating) return
         updating = true
         updateMsg = ""
-        run(helpers + "cc-update")
+        updatePct = 0
+        updateStep = "새 버전 확인 중"
+        updateElapsed = 0
+        run(helpers + "cc-update start")
     }
     function collapse() { if (!pinned) expanded = false }
     function pushHist() {
@@ -180,8 +196,21 @@ PlasmoidItem {
         onTriggered: root.run(root.helpers + "cc-stats")
     }
 
+    // 업데이트를 받는 동안 1초마다 진행 상황 읽기
+    Timer {
+        interval: 1000; repeat: true
+        running: root.updating && root.expanded
+        onTriggered: root.run(root.helpers + "cc-update status")
+    }
+    function elapsedText(sec) {
+        const m = Math.floor(sec / 60), s = sec % 60
+        return m > 0 ? m + "분 " + s + "초" : s + "초"
+    }
+
     onExpandedChanged: {
         if (root.expanded) {
+            // 패널을 닫았다 열어도 받는 중이던 업데이트의 진행 상황을 이어서 보여 줌
+            root.run(root.helpers + "cc-update status")
             root.notice = ""
             root.refresh()
         }
@@ -928,15 +957,9 @@ PlasmoidItem {
                     icon: "view-refresh"
                     title: "업데이트"
                     subtitle: root.st.update === "ready" ? "Hiyori " + root.st.stagedVersion + " · 다시 시작하면 적용"
-                            : root.updating ? "새 버전을 확인하고 받는 중… (몇 분 걸릴 수 있음)"
+                            : root.updating ? root.updateStep + " · " + root.updatePct + "% · " + root.elapsedText(root.updateElapsed)
                             : root.updateMsg !== "" ? root.updateMsg
                             : "하루 한 번 자동으로 받아 둡니다"
-                    PlasmaComponents3.BusyIndicator {
-                        visible: root.updating
-                        running: visible
-                        implicitWidth: Kirigami.Units.iconSizes.small * 1.5
-                        implicitHeight: implicitWidth
-                    }
                     PillButton {
                         visible: root.st.update !== "ready" && !root.updating
                         text: "지금 확인"
@@ -948,6 +971,26 @@ PlasmoidItem {
                         text: "다시 시작"
                         // KDE 기본 "다시 시작할까요?" 확인 창
                         onActivated: root.run("dbus-send --session --type=method_call --dest=org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt.promptReboot")
+                    }
+                }
+                // 업데이트 진행 막대 (받는 동안만): 아이콘 칸 오른쪽에 맞춤
+                Item {
+                    visible: root.updating
+                    Layout.fillWidth: true
+                    implicitHeight: 6 + root.unit * 3
+                    Rectangle {
+                        anchors { left: parent.left; right: parent.right; top: parent.top
+                                  leftMargin: root.unit * 3 + root.iconBox + root.unit * 3; rightMargin: root.unit * 3 }
+                        height: 6
+                        radius: 3
+                        color: root.tint(0.09)
+                        Rectangle {
+                            width: Math.max(height, parent.width * root.updatePct / 100)
+                            height: parent.height
+                            radius: 3
+                            color: Kirigami.Theme.highlightColor
+                            Behavior on width { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
+                        }
                     }
                 }
                 RowSep { visible: rbRow.visible }
