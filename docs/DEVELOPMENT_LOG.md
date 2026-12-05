@@ -325,3 +325,10 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 8600G PC의 DERAPID PCE-AC1200은 Intel Wireless 7265(8086:095a)입니다. 커널 기본 드라이버(iwlwifi)로 동작하고,
 펌웨어(`iwlwifi-mvm-firmware`)는 기반 이미지에 보통 들어 있지만 빠지지 않도록 패키지 목록에 명시했습니다.
 블루투스는 카드의 USB 케이블을 메인보드 USB 헤더에 연결해야 동작합니다.
+
+### RGB 조명 준비 (2026-12-06)
+
+8600G PC(ASRock B650M PG Riptide, AMD Wraith Prism 쿨러)를 위해 OpenRGB를 넣었습니다. 페도라 패키지 `openrgb`는 ublue akmods 저장소의
+커널 모듈 묶음으로 풀려 빌드가 실패했으므로(akmod 빌드 실패), 앱은 Flathub `org.openrgb.OpenRGB`로 설치하고
+쿨러(2516:0051)와 ASRock Polychrome USB(26ce:01a2)의 장치 권한 규칙만 `60-hiyori-rgb.rules`로 둡니다.
+쿨러를 메인보드 12V RGB 헤더에 연결한 경우 메인보드 칩이 OpenRGB에 잡히는지 먼저 확인한 뒤 관리 패널 조명 기능을 만듭니다.

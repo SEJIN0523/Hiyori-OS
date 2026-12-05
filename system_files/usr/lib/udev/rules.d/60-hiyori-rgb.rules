@@ -1,0 +1,6 @@
+# Hiyori OS: RGB 조명 장치를 로그인한 사용자가 관리자 권한 없이 쓸 수 있게 함 (OpenRGB Flatpak용)
+# 페도라 저장소의 "openrgb"는 앱이 아니라 ublue 커널 모듈 묶음이라, 앱은 Flathub판을 쓰고 권한 규칙만 여기 둠
+# AMD Wraith Prism 쿨러 (Cooler Master, USB 케이블로 연결했을 때)
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="2516", ATTRS{idProduct}=="0051", TAG+="uaccess"
+# ASRock Polychrome USB (AM5 메인보드의 RGB · ARGB 헤더 제어 칩)
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="26ce", ATTRS{idProduct}=="01a2", TAG+="uaccess"

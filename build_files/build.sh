@@ -28,8 +28,6 @@ PACKAGES=(
     # 무선 랜 펌웨어: Intel 7265 등(iwlwifi). 기반 이미지에 보통 들어 있지만 확실히 해 둠
     #  (8600G PC의 DERAPID PCE-AC1200 = Intel Wireless 7265, 8086:095a)
     iwlwifi-mvm-firmware
-    # RGB 조명 제어 (쿨러 · 메인보드 RGB 헤더 등). 장치 권한 규칙(udev)도 함께 들어 있음
-    openrgb
     # 게임 화면 위 성능 표시 (Flatpak이 아닌 게임용. Steam은 Flatpak 확장을 따로 씀)
     mangohud
 )
@@ -352,7 +350,7 @@ for f in /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/
 python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" /usr/share/polkit-1/actions/org.hiyori.policy
 # 도구들이 쓰는 명령이 이미지에 있는지 확인
 for c in flatpak notify-send rpm-ostree jq sha256sum kdialog kreadconfig6 plasma-apply-lookandfeel plasma-apply-wallpaperimage \
-         plasmawindowed busctl pkexec dbus-send konsole plasma-systemmonitor systemsettings kdeconnect-cli mangohud openrgb kwriteconfig6 systemd-run setsid; do
+         plasmawindowed busctl pkexec dbus-send konsole plasma-systemmonitor systemsettings kdeconnect-cli mangohud kwriteconfig6 systemd-run setsid; do
     command -v "$c" >/dev/null || { echo "필요한 명령 없음: $c"; exit 1; }
 done
 systemctl enable hiyori-grub-hide-menu.service    # 부팅 메뉴 숨김 (Esc/Shift로 표시)

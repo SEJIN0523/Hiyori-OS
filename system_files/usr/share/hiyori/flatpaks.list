@@ -16,3 +16,6 @@ org.kde.ark
 
 # 게임
 com.valvesoftware.Steam
+
+# RGB 조명 (쿨러 · 메인보드 RGB 헤더). 장치 권한은 /usr/lib/udev/rules.d/60-hiyori-rgb.rules
+org.openrgb.OpenRGB
