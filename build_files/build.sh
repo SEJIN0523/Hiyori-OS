@@ -25,6 +25,9 @@ PACKAGES=(
     # 점검 도구(hiyori-check)와 업데이트 알림이 쓰는 도구
     libva-utils
     jq
+    # 무선 랜 펌웨어: Intel 7265 등(iwlwifi). 기반 이미지에 보통 들어 있지만 확실히 해 둠
+    #  (8600G PC의 DERAPID PCE-AC1200 = Intel Wireless 7265, 8086:095a)
+    iwlwifi-mvm-firmware
     # 게임 화면 위 성능 표시 (Flatpak이 아닌 게임용. Steam은 Flatpak 확장을 따로 씀)
     mangohud
 )
