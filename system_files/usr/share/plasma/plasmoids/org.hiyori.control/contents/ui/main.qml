@@ -38,6 +38,9 @@ PlasmoidItem {
     property string notice: ""
     // 고정(핀): 켜면 다른 곳을 눌러도 패널이 닫히지 않음 (게임 옆에 띄워 두고 보기용). 독 버튼을 다시 누르면 닫힘
     property bool pinned: false
+    // 업데이트 "확인" 버튼: 받는 중 표시와 결과 한 줄
+    property bool updating: false
+    property string updateMsg: ""
     hideOnWindowDeactivate: !pinned
     // 자원 그래프: 최근 기록 (2초 간격 × 60 = 2분). 패널이 열려 있는 동안만 쌓임
     readonly property int histLen: 60
@@ -63,6 +66,13 @@ PlasmoidItem {
                 } catch (e) {
                     console.warn("hiyori-control: stats parse failed:", e)
                 }
+            } else if (sourceName.indexOf("cc-update") !== -1) {
+                const r = (data["stdout"] || "").trim()
+                root.updating = false
+                root.updateMsg = r === "latest" ? "이미 최신 버전입니다"
+                               : r === "staged" ? ""
+                               : "확인하지 못했습니다 · 인터넷 연결을 확인하세요"
+                root.refresh()
             } else if (sourceName.indexOf("cc-status") !== -1) {
                 try {
                     root.st = JSON.parse(data["stdout"])
@@ -82,6 +92,12 @@ PlasmoidItem {
     }
     function refresh() { run(helpers + "cc-status") }
     // 앱을 여는 줄을 누르면 패널을 닫음. 단, 고정해 둔 동안은 그대로 둠
+    function checkUpdate() {
+        if (updating) return
+        updating = true
+        updateMsg = ""
+        run(helpers + "cc-update")
+    }
     function collapse() { if (!pinned) expanded = false }
     function pushHist() {
         const add = (arr, v) => {
@@ -725,8 +741,21 @@ PlasmoidItem {
                 ListRow {
                     icon: "view-refresh"
                     title: "업데이트"
-                    subtitle: root.st.update === "ready" ? "Hiyori " + root.st.stagedVersion + " · 다시 시작하면 적용" : ""
-                    value: root.st.update === "ready" ? "" : "최신 상태"
+                    subtitle: root.st.update === "ready" ? "Hiyori " + root.st.stagedVersion + " · 다시 시작하면 적용"
+                            : root.updating ? "새 버전을 확인하고 받는 중… (몇 분 걸릴 수 있음)"
+                            : root.updateMsg !== "" ? root.updateMsg
+                            : "하루 한 번 자동으로 받아 둡니다"
+                    PlasmaComponents3.BusyIndicator {
+                        visible: root.updating
+                        running: visible
+                        implicitWidth: Kirigami.Units.iconSizes.small * 1.5
+                        implicitHeight: implicitWidth
+                    }
+                    PillButton {
+                        visible: root.st.update !== "ready" && !root.updating
+                        text: "지금 확인"
+                        onActivated: root.checkUpdate()
+                    }
                     PillButton {
                         visible: root.st.update === "ready"
                         accent: true

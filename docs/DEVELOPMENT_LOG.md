@@ -332,3 +332,10 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 커널 모듈 묶음으로 풀려 빌드가 실패했으므로(akmod 빌드 실패), 앱은 Flathub `org.openrgb.OpenRGB`로 설치하고
 쿨러(2516:0051)와 ASRock Polychrome USB(26ce:01a2)의 장치 권한 규칙만 `60-hiyori-rgb.rules`로 둡니다.
 쿨러를 메인보드 12V RGB 헤더에 연결한 경우 메인보드 칩이 OpenRGB에 잡히는지 먼저 확인한 뒤 관리 패널 조명 기능을 만듭니다.
+
+### 업데이트 버튼과 자동 받기 (2026-12-06)
+
+- `rpm-ostreed-automatic.timer`를 켜고 `AutomaticUpdatePolicy=stage`로 두어 하루 한 번 새 버전을 받아 둡니다(적용은 다시 시작할 때).
+- 관리 패널 업데이트 줄에 **지금 확인** 버튼을 넣었습니다. `/usr/libexec/hiyori/cc-update`가 `rpm-ostree upgrade`를 돌리고
+  결과(staged · latest · error)를 돌려주면 패널이 "다시 시작" 버튼 또는 결과 한 줄을 보여 줍니다.
+- `49-hiyori-update.rules`: 화면 앞의 wheel 사용자는 업데이트 받기(`org.projectatomic.rpmostree1.upgrade`)에 암호를 묻지 않습니다.

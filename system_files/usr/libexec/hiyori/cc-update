@@ -1,0 +1,13 @@
+#!/usr/bin/bash
+# Hiyori 관리 패널의 업데이트 "확인" 버튼: 새 버전이 있으면 받아서 다음 부팅 때 적용되게 함
+# 결과를 한 단어로 출력: staged(받아 둠) · latest(이미 최신) · error(실패)
+# 관리자 확인은 polkit 규칙(49-hiyori-update.rules)으로 생략됨
+set -uo pipefail
+out=$(rpm-ostree upgrade 2>&1); rc=$?
+if [ "$rc" -ne 0 ]; then
+    echo error
+elif grep -qi 'no upgrade available' <<<"$out"; then
+    echo latest
+else
+    echo staged
+fi
