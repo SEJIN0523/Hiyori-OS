@@ -28,6 +28,8 @@ PACKAGES=(
     # 무선 랜 펌웨어: Intel 7265 등(iwlwifi). 기반 이미지에 보통 들어 있지만 확실히 해 둠
     #  (8600G PC의 DERAPID PCE-AC1200 = Intel Wireless 7265, 8086:095a)
     iwlwifi-mvm-firmware
+    # Hiyori 탐색기 (화면 QML + 동작 파이썬). 시스템 Qt를 그대로 쓰는 페도라 PySide6
+    python3-pyside6
     # 게임 화면 위 성능 표시 (Flatpak이 아닌 게임용. Steam은 Flatpak 확장을 따로 씀)
     mangohud
 )
@@ -282,11 +284,11 @@ set_default dolphinrc General RememberOpenedTabs false
 # 독의 버튼과 한 묶음이 되도록, KWin 창 규칙으로 데스크톱 파일을 지정 (제목으로 구분, 영어 이름도 함께)
 for dir in "${KDE_DIRS[@]}"; do
     f="$dir/kwinrulesrc"
-    kwriteconfig6 --file "$f" --group General --key count 2
-    kwriteconfig6 --file "$f" --group General --key rules "hiyori-computer,hiyori-control"
+    kwriteconfig6 --file "$f" --group General --key count 1
+    kwriteconfig6 --file "$f" --group General --key rules "hiyori-control"
     # 칸 구분은 ";" (제목 정규식에 "|"가 들어 있음)
-    for r in "hiyori-computer;org.hiyori.computer;^(내 컴퓨터|This PC)\$;Hiyori: 내 컴퓨터" \
-             "hiyori-control;org.hiyori.control;^(Hiyori 관리|Hiyori Control)\$;Hiyori: 관리 창"; do
+    # (내 컴퓨터 창은 Hiyori 탐색기로 합쳐져 규칙이 하나만 남음. 탐색기는 스스로 앱 이름을 알림)
+    for r in "hiyori-control;org.hiyori.control;^(Hiyori 관리|Hiyori Control)\$;Hiyori: 관리 창"; do
         IFS=';' read -r id desktop title desc <<<"$r"
         kwriteconfig6 --file "$f" --group "$id" --key Description "$desc"
         kwriteconfig6 --file "$f" --group "$id" --key wmclass plasmawindowed
@@ -383,13 +385,18 @@ grep -q 'usr/share/plymouth/themes/hiyori/mark.png' /tmp/initrd.txt
 grep -q 'plymouth/script.so' /tmp/initrd.txt || { echo "initramfs에 plymouth script 플러그인 없음"; exit 1; }
 
 ### 11. 실행 권한과 서비스 -----------------------------------------------
-chmod +x /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme \
+chmod +x /usr/bin/hiyori-files /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme \
     /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify \
     /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
     /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/login-wallpaper /usr/libexec/hiyori/places \
     /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once /usr/libexec/hiyori/computer
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/login-screens
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/computer
+# Hiyori 탐색기: 파이썬 문법과, QML 화면이 쓰는 Qt 모듈을 PySide6로 불러올 수 있는지
+python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/share/hiyori/files/main.py
+python3 -c "from PySide6 import QtCore, QtGui, QtQml, QtWidgets; print('PySide6', QtCore.qVersion())"
+test -f /usr/share/hiyori/files/qml/Main.qml
+test -x /usr/bin/hiyori-files
 for f in /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once; do bash -n "$f"; done
 # 관리자 권한 도우미의 정책 파일이 올바른 XML인지 확인
 python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" /usr/share/polkit-1/actions/org.hiyori.policy

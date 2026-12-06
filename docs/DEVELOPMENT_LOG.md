@@ -394,3 +394,21 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - 자동 업데이트 받기는 전원 연결 때만(`rpm-ostreed-automatic.service.d/10-hiyori-ac-only.conf`, ConditionACPower). "지금 확인" 버튼은 상관없음.
 - 파일 검색 색인(Baloo)은 파일 이름만 ("only basic indexing"): 문서 내용 색인이 처음 몇 시간 CPU · 배터리를 많이 씀.
 - 저장소에 잘못 들어간 `__pycache__`를 지우고 .gitignore에 추가(이미지의 /usr/libexec/hiyori에도 들어가던 것).
+
+### Hiyori 탐색기 (2026-12-06)
+
+내 컴퓨터 창이 탐색기라기보다 위젯 같다는 의견으로, 가벼운 전용 파일 탐색기를 만들었습니다. 시안 캔버스 "Hiyori 탐색기 시안"에서 A(사이드바 + 첫 화면 내 컴퓨터)와 B(탭 · 경로 단추 · 목록 보기)를 합친 형태를 골랐습니다.
+
+- 구조: `/usr/bin/hiyori-files` → `/usr/share/hiyori/files/main.py`(PySide6, 페도라 `python3-pyside6`는 시스템 Qt를 그대로 써서 Kirigami 등 KDE QML 모듈을 그대로 씀) + `qml/Main.qml`.
+  이미지에는 QML 실행기(qml)가 없어 파이썬 실행기를 둠. `setDesktopFileName("org.hiyori.files")`로 독에서 제 이름 · 아이콘으로 묶임.
+- 화면: 왼쪽 목록(내 컴퓨터 · 즐겨찾기 · 위치 · 휴지통), 탭(2개 이상일 때 줄이 보임), 뒤로 · 앞으로 · 위로, 경로 단추(누르거나 Ctrl+L이면 직접 입력),
+  새 폴더 · 정렬 · 격자/목록 · 이 폴더에서 찾기, 상태 줄(항목 수 · 선택 크기 · 남은 공간 · 작업 알림).
+  첫 화면 "내 컴퓨터"는 `/usr/libexec/hiyori/computer`의 함수(폴더 · 즐겨찾기 · 드라이브)를 그대로 불러 씀. 드라이브를 누르면 탐색기 안에서 열림.
+- 파일 작업: 복사 · 이동 · 휴지통은 `kioclient`(KDE와 같은 KIO 엔진: 진행 알림, 같은 이름 처리 창). 새 폴더 · 이름 바꾸기는 직접.
+  클립보드는 KDE 방식(`application/x-kde-cutselection`)이라 Dolphin과 서로 붙여넣기 됨. 휴지통은 ~/.local/share/Trash를 읽고 되살리기 · 비우기.
+- 단축키: Enter 열기, Backspace · Alt+←/→/↑, F2 이름, Delete 휴지통, Ctrl+C/X/V/A, Ctrl+Shift+N 새 폴더, Ctrl+T/W 탭, Ctrl+F 찾기, Ctrl+L 경로, Ctrl+H 숨김, F5.
+- 오른쪽 단추 메뉴: 열기 · 새 탭 · 잘라내기 · 복사 · 붙여넣기 · 이름 바꾸기 · 즐겨찾기에 넣기 · 휴지통 · 속성(KDE 속성 창), 빈 곳: 새 폴더 · 붙여넣기 · 터미널 · Dolphin에서 열기(고급) · 숨긴 파일.
+- 보기 방식 · 정렬 · 숨김 · 창 크기는 기억(~/.config/Hiyori/hiyori-files.conf). 기록: `~/.local/state/hiyori/files.log`(QML 경고 포함).
+- 독 버튼: 새 사용자는 layout.js, 기존 사용자는 `dock-computer-once`(v2)가 Dolphin 또는 내 컴퓨터 버튼을 Hiyori 탐색기로 바꿈.
+  "내 컴퓨터" 창(plasmawindowed 위젯 org.hiyori.computer)과 그 창 규칙은 지움. 다른 앱이 "폴더 열기"를 하면 아직은 Dolphin이 열림(써 보고 바꿈).
+- 아직 없는 것: 끌어서 놓기, 여러 개를 상자로 고르기, 하위 폴더까지 찾기, 압축 풀기, 네트워크 위치(Dolphin에서 열기로 대신).

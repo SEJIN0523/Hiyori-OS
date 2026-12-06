@@ -1,0 +1,1010 @@
+/*
+ * Hiyori 탐색기 — 화면
+ * 배치(2026-12-06 시안 A + B): 왼쪽 목록(내 컴퓨터 · 즐겨찾기 · 위치 · 휴지통),
+ * 위에 탭 줄과 도구 줄(뒤로 · 앞으로 · 위로 · 경로 단추 · 새 폴더 · 정렬 · 보기 · 검색), 아래 상태 줄.
+ * 첫 화면은 "내 컴퓨터"(폴더 · 즐겨찾기 · 드라이브). 폴더 안은 격자 또는 목록.
+ * 파일 읽기와 작업은 main.py의 fs 객체가 맡습니다.
+ * 모양 규칙은 Hiyori 관리 패널과 같음: 둥근 사각형, 옅은 바탕(tint), 강조색 하나.
+ */
+import QtCore
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+
+QQC2.ApplicationWindow {
+    id: win
+
+    required property var fs
+    property string startPath: ""
+
+    width: 1100
+    height: 700
+    minimumWidth: 640
+    minimumHeight: 420
+    visible: true
+    title: placeName(tab.path) + " — Hiyori 탐색기"
+    color: Kirigami.Theme.backgroundColor
+
+    // ---------- 설정 (다음에 열 때도 그대로) ----------
+    Settings {
+        id: prefs
+        category: "files"
+        property string viewMode: "grid"     // grid · list
+        property string sortKey: "name"      // name · date · size · kind
+        property bool ascending: true
+        property bool showHidden: false
+        property alias winWidth: win.width
+        property alias winHeight: win.height
+    }
+
+    // ---------- 상태 ----------
+    readonly property real unit: Kirigami.Units.smallSpacing
+    readonly property string home: fs.home()
+    // 탭마다 경로와 뒤로/앞으로 기록
+    property var tabs: [{ path: startPath !== "" ? startPath : "computer:", back: [], fwd: [] }]
+    property int cur: 0
+    readonly property var tab: tabs[Math.min(cur, tabs.length - 1)]
+    readonly property bool inFolder: tab.path !== "computer:" && tab.path !== "trash:"
+
+    property var entries: []          // 지금 폴더의 항목 (정렬됨)
+    property string listError: ""
+    property string freeText: ""
+    property string filter: ""
+    readonly property var shown: filter === "" ? entries
+        : entries.filter(e => e.name.toLowerCase().indexOf(filter.toLowerCase()) !== -1)
+
+    property var sel: ({})            // 선택: 경로 → true
+    property int selRev: 0
+    property int anchor: -1           // Shift 범위 선택의 시작
+    property var info: ({ folders: [], favorites: [], drives: [] })
+    property var trashItems: []
+    property string notice: ""
+    property bool editingPath: false
+
+    function tint(a) { const c = Kirigami.Theme.textColor; return Qt.rgba(c.r, c.g, c.b, a) }
+    function baseName(p) { const i = p.lastIndexOf("/"); return i >= 0 && p.length > 1 ? p.slice(i + 1) : p }
+    function placeName(p) {
+        if (p === "computer:") return "내 컴퓨터"
+        if (p === "trash:") return "휴지통"
+        if (p === home) return "홈"
+        if (p === "/") return "시스템"
+        return baseName(p)
+    }
+    function say(t) { notice = t; noticeTimer.restart() }
+
+    // ---------- 이동 ----------
+    function setTab(t) { const a = tabs.slice(); a[cur] = t; tabs = a }
+    function go(path) {
+        if (path === tab.path) { refresh(); return }
+        setTab({ path: path, back: tab.back.concat([tab.path]), fwd: [] })
+        enter()
+    }
+    function goBack() {
+        if (!tab.back.length) return
+        const b = tab.back.slice(), to = b.pop()
+        setTab({ path: to, back: b, fwd: [tab.path].concat(tab.fwd) })
+        enter()
+    }
+    function goForward() {
+        if (!tab.fwd.length) return
+        const f = tab.fwd.slice(), to = f.shift()
+        setTab({ path: to, back: tab.back.concat([tab.path]), fwd: f })
+        enter()
+    }
+    function goUp() {
+        if (!inFolder) return
+        const up = fs.parentOf(tab.path)
+        go(up !== "" ? up : "computer:")
+    }
+    // 새 위치로 들어갈 때: 선택 · 검색 비우고 다시 읽기
+    function enter() {
+        clearSel()
+        filter = ""
+        searchField.text = ""
+        editingPath = false
+        refresh()
+        content.forceActiveFocus()
+    }
+    function refresh() {
+        if (tab.path === "computer:") {
+            info = fs.computerInfo()
+            fs.watch("")
+        } else if (tab.path === "trash:") {
+            trashItems = fs.trashList()
+            fs.watch("")
+        } else {
+            const r = fs.listDir(tab.path, prefs.showHidden, prefs.sortKey, prefs.ascending)
+            entries = r.entries
+            listError = r.ok ? "" : r.error
+            freeText = r.free || ""
+            fs.watch(tab.path)
+            // 사라진 항목은 선택에서 뺌
+            const keep = {}
+            for (const e of entries) if (sel[e.path]) keep[e.path] = true
+            sel = keep; selRev++
+            if (info.favorites.length === 0 && info.folders.length === 0) info = fs.computerInfo()
+        }
+    }
+    function newTab(path) {
+        tabs = tabs.concat([{ path: path || "computer:", back: [], fwd: [] }])
+        cur = tabs.length - 1
+        enter()
+    }
+    function closeTab(i) {
+        if (tabs.length === 1) { win.close(); return }
+        const a = tabs.slice(); a.splice(i, 1); tabs = a
+        cur = Math.min(cur > i ? cur - 1 : cur, tabs.length - 1)
+        enter()
+    }
+
+    // ---------- 선택 ----------
+    function clearSel() { sel = ({}); selRev++; anchor = -1 }
+    function selected() { return shown.filter(e => sel[e.path] === true) }
+    function selectedPaths() { return selected().map(e => e.path) }
+    function selectOnly(i) { const s = {}; s[shown[i].path] = true; sel = s; selRev++; anchor = i }
+    function clickItem(i, mods) {
+        if (mods & Qt.ControlModifier) {
+            const s = Object.assign({}, sel), p = shown[i].path
+            if (s[p]) delete s[p]; else s[p] = true
+            sel = s; selRev++; anchor = i
+        } else if ((mods & Qt.ShiftModifier) && anchor >= 0) {
+            const s = {}, a = Math.min(anchor, i), b = Math.max(anchor, i)
+            for (let k = a; k <= b; k++) s[shown[k].path] = true
+            sel = s; selRev++
+        } else {
+            selectOnly(i)
+        }
+    }
+    function selectAll() { const s = {}; for (const e of shown) s[e.path] = true; sel = s; selRev++ }
+    function activate(e) {
+        if (e.dir) go(e.path)
+        else fs.openFile(e.path)
+    }
+
+    // ---------- 작업 ----------
+    function copySel(cut) {
+        const p = selectedPaths()
+        if (!p.length) return
+        fs.setClipboard(p, cut)
+        say(p.length + "개 " + (cut ? "잘라 둠" : "복사해 둠") + " · 붙여 넣을 곳에서 Ctrl+V")
+    }
+    function paste(dest) {
+        const c = fs.clipboard()
+        if (!c.paths.length) { say("붙여 넣을 파일이 없습니다"); return }
+        if (c.cut) { fs.move(c.paths, dest); fs.setClipboard([], false) }
+        else fs.copy(c.paths, dest)
+        say(c.paths.length + "개 " + (c.cut ? "옮기는 중…" : "복사하는 중…"))
+    }
+    function trashSel() {
+        const p = selectedPaths()
+        if (!p.length) return
+        fs.trash(p)
+        clearSel()
+    }
+    function askName(mode, path, current) {
+        nameDialog.mode = mode
+        nameDialog.target = path
+        nameField.text = current
+        nameDialog.error = ""
+        nameDialog.open()
+        nameField.forceActiveFocus()
+        // 이름 바꾸기: 확장자 앞까지만 골라 둠
+        const dot = current.lastIndexOf(".")
+        nameField.select(0, mode === "rename" && dot > 0 ? dot : current.length)
+    }
+
+    Connections {
+        target: fs
+        function onDirChanged(path) { if (path === win.tab.path) refreshLater.restart() }
+        function onJobFinished(op, ok, text) { win.say(text); win.refresh() }
+    }
+    Timer { id: refreshLater; interval: 250; onTriggered: win.refresh() }
+    Timer { id: noticeTimer; interval: 5000; onTriggered: win.notice = "" }
+    // 내 컴퓨터 화면: USB를 꽂거나 뽑으면 바로 보이게 3초마다
+    Timer { interval: 3000; repeat: true; running: win.tab.path === "computer:" && win.active; onTriggered: win.info = win.fs.computerInfo() }
+
+    Component.onCompleted: { info = fs.computerInfo(); refresh() }
+
+    // ---------- 단축키 ----------
+    readonly property bool typing: searchField.activeFocus || pathField.activeFocus || nameDialog.visible || confirmDialog.visible
+    Shortcut { sequences: ["Alt+Left", "Back"]; onActivated: win.goBack() }
+    Shortcut { sequences: ["Alt+Right", "Forward"]; onActivated: win.goForward() }
+    Shortcut { sequence: "Alt+Up"; onActivated: win.goUp() }
+    Shortcut { sequence: "Backspace"; enabled: !win.typing; onActivated: win.goBack() }
+    Shortcut { sequences: ["Return", "Enter"]; enabled: !win.typing && win.inFolder
+        onActivated: { const s = win.selected(); if (s.length === 1) win.activate(s[0]); else for (const e of s) if (!e.dir) win.fs.openFile(e.path) } }
+    Shortcut { sequence: StandardKey.Copy; enabled: !win.typing && win.inFolder; onActivated: win.copySel(false) }
+    Shortcut { sequence: StandardKey.Cut; enabled: !win.typing && win.inFolder; onActivated: win.copySel(true) }
+    Shortcut { sequence: StandardKey.Paste; enabled: !win.typing && win.inFolder; onActivated: win.paste(win.tab.path) }
+    Shortcut { sequence: StandardKey.SelectAll; enabled: !win.typing && win.inFolder; onActivated: win.selectAll() }
+    Shortcut { sequence: "Delete"; enabled: !win.typing && win.inFolder; onActivated: win.trashSel() }
+    Shortcut { sequence: "F2"; enabled: !win.typing && win.inFolder
+        onActivated: { const s = win.selected(); if (s.length === 1) win.askName("rename", s[0].path, s[0].name) } }
+    Shortcut { sequence: "Ctrl+Shift+N"; enabled: win.inFolder; onActivated: win.askName("mkdir", win.tab.path, "새 폴더") }
+    Shortcut { sequences: ["F5", StandardKey.Refresh]; onActivated: win.refresh() }
+    Shortcut { sequence: "Ctrl+H"; onActivated: { prefs.showHidden = !prefs.showHidden; win.refresh() } }
+    Shortcut { sequence: StandardKey.Find; enabled: win.inFolder; onActivated: searchField.forceActiveFocus() }
+    Shortcut { sequence: "Ctrl+L"; enabled: win.inFolder; onActivated: { win.editingPath = true; pathField.text = win.tab.path; pathField.forceActiveFocus(); pathField.selectAll() } }
+    Shortcut { sequence: StandardKey.AddTab; onActivated: win.newTab(win.inFolder ? win.tab.path : "computer:") }
+    Shortcut { sequence: StandardKey.Close; onActivated: win.closeTab(win.cur) }
+    Shortcut { sequence: "Escape"; enabled: !win.typing; onActivated: win.clearSel() }
+
+    // ---------- 작은 부품 ----------
+    component Icon16: Kirigami.Icon { implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth }
+    // 도구 줄 버튼 (그림만, 마우스를 올리면 설명)
+    component ToolBtn: QQC2.ToolButton {
+        property string tip: ""
+        display: QQC2.AbstractButton.IconOnly
+        text: tip
+        QQC2.ToolTip.text: tip
+        QQC2.ToolTip.visible: hovered && tip !== ""
+        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+    }
+    // 왼쪽 목록 한 줄
+    component SideItem: Rectangle {
+        id: si
+        property string label
+        property string icon
+        property bool current: false
+        signal activated()
+        signal context()
+        Layout.fillWidth: true
+        implicitHeight: Kirigami.Units.gridUnit * 1.8
+        radius: win.unit * 2
+        color: current ? win.tint(0.11) : siMouse.containsMouse ? win.tint(0.05) : "transparent"
+        RowLayout {
+            anchors { fill: parent; leftMargin: win.unit * 2.5; rightMargin: win.unit * 2 }
+            spacing: win.unit * 2.5
+            Icon16 { source: si.icon }
+            QQC2.Label { Layout.fillWidth: true; text: si.label; elide: Text.ElideRight; font.weight: si.current ? Font.Medium : Font.Normal }
+        }
+        MouseArea {
+            id: siMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            onClicked: m => m.button === Qt.RightButton ? si.context() : m.button === Qt.MiddleButton ? win.newTab(si.objectName) : si.activated()
+        }
+    }
+    // 보기의 빈 곳 (항목 뒤): 누르면 선택 해제, 오른쪽 단추면 폴더 메뉴
+    component BgArea: MouseArea {
+        z: -1
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: m => { win.clearSel(); content.forceActiveFocus(); if (m.button === Qt.RightButton) bgMenu.popup() }
+    }
+    component SectionLabel: QQC2.Label {
+        font.pointSize: Kirigami.Theme.smallFont.pointSize
+        font.weight: Font.Medium
+        opacity: 0.6
+        Layout.topMargin: win.unit * 3
+        Layout.leftMargin: win.unit * 2.5
+    }
+
+    // ---------- 화면 ----------
+    RowLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        // ===== 왼쪽 목록 =====
+        Rectangle {
+            Layout.fillHeight: true
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 12
+            color: win.tint(0.035)
+            ColumnLayout {
+                anchors { fill: parent; margins: win.unit * 2 }
+                spacing: 1
+                SideItem {
+                    label: "내 컴퓨터"; icon: "hiyori-computer"; objectName: "computer:"
+                    current: win.tab.path === "computer:"
+                    onActivated: win.go("computer:")
+                }
+                SectionLabel { text: "즐겨찾기"; visible: win.info.favorites.length > 0 }
+                Repeater {
+                    model: win.info.favorites
+                    delegate: SideItem {
+                        required property var modelData
+                        label: modelData.name; icon: "starred-symbolic"; objectName: modelData.path
+                        opacity: modelData.missing ? 0.5 : 1
+                        current: win.tab.path === modelData.path
+                        onActivated: if (!modelData.missing) win.go(modelData.path)
+                        onContext: { favMenu.path = modelData.path; favMenu.popup() }
+                    }
+                }
+                SectionLabel { text: "위치" }
+                Repeater {
+                    model: win.info.folders
+                    delegate: SideItem {
+                        required property var modelData
+                        label: modelData.name; icon: modelData.icon + "-symbolic"; objectName: modelData.path
+                        current: win.tab.path === modelData.path
+                        onActivated: win.go(modelData.path)
+                    }
+                }
+                Item { Layout.fillHeight: true }
+                SideItem {
+                    label: "휴지통"; icon: "user-trash-symbolic"; objectName: "trash:"
+                    current: win.tab.path === "trash:"
+                    onActivated: win.go("trash:")
+                }
+            }
+        }
+
+        // ===== 오른쪽 =====
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+
+            // --- 탭 줄 ---
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: win.unit * 2
+                Layout.leftMargin: win.unit * 3
+                Layout.rightMargin: win.unit * 3
+                spacing: win.unit
+                visible: win.tabs.length > 1
+                Repeater {
+                    model: win.tabs
+                    delegate: Rectangle {
+                        id: tabPill
+                        required property var modelData
+                        required property int index
+                        readonly property bool active: index === win.cur
+                        Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 11, tabRow.implicitWidth + win.unit * 6)
+                        implicitHeight: Kirigami.Units.gridUnit * 1.7
+                        radius: win.unit * 2
+                        color: active ? win.tint(0.1) : tabMouse.containsMouse ? win.tint(0.05) : "transparent"
+                        MouseArea {
+                            id: tabMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                            onClicked: m => { if (m.button === Qt.MiddleButton) win.closeTab(tabPill.index); else { win.cur = tabPill.index; win.enter() } }
+                        }
+                        RowLayout {
+                            id: tabRow
+                            anchors { fill: parent; leftMargin: win.unit * 3; rightMargin: win.unit }
+                            spacing: win.unit
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                text: win.placeName(tabPill.modelData.path)
+                                elide: Text.ElideRight
+                                font.weight: tabPill.active ? Font.Medium : Font.Normal
+                            }
+                            QQC2.ToolButton {
+                                icon.name: "tab-close"
+                                implicitWidth: Kirigami.Units.gridUnit * 1.2
+                                implicitHeight: implicitWidth
+                                display: QQC2.AbstractButton.IconOnly
+                                text: "탭 닫기"
+                                onClicked: win.closeTab(tabPill.index)
+                            }
+                        }
+                    }
+                }
+                ToolBtn { icon.name: "tab-new"; tip: "새 탭 (Ctrl+T)"; onClicked: win.newTab(win.inFolder ? win.tab.path : "computer:") }
+                Item { Layout.fillWidth: true }
+            }
+
+            // --- 도구 줄 ---
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.margins: win.unit * 2
+                Layout.leftMargin: win.unit * 3
+                spacing: win.unit
+                ToolBtn { icon.name: "go-previous"; tip: "뒤로 (Alt+←)"; enabled: win.tab.back.length > 0; onClicked: win.goBack() }
+                ToolBtn { icon.name: "go-next"; tip: "앞으로 (Alt+→)"; enabled: win.tab.fwd.length > 0; onClicked: win.goForward() }
+                ToolBtn { icon.name: "go-up"; tip: "위 폴더 (Alt+↑)"; enabled: win.inFolder; onClicked: win.goUp() }
+
+                // 경로: 단추들 (Ctrl+L 또는 빈 곳을 누르면 직접 입력)
+                Item {
+                    Layout.fillWidth: true
+                    implicitHeight: Kirigami.Units.gridUnit * 1.8
+                    QQC2.TextField {
+                        id: pathField
+                        anchors.fill: parent
+                        visible: win.editingPath
+                        onAccepted: {
+                            const t = text.trim().replace(/^~(?=\/|$)/, win.home)
+                            if (win.fs.isDir(t)) win.go(t); else win.say("폴더를 찾을 수 없습니다: " + t)
+                            win.editingPath = false
+                        }
+                        onActiveFocusChanged: if (!activeFocus) win.editingPath = false
+                        Keys.onEscapePressed: win.editingPath = false
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        visible: !win.editingPath && win.inFolder
+                        onClicked: { win.editingPath = true; pathField.text = win.tab.path; pathField.forceActiveFocus(); pathField.selectAll() }
+                    }
+                    Flickable {
+                        anchors.fill: parent
+                        visible: !win.editingPath
+                        contentWidth: crumbRow.implicitWidth
+                        clip: true
+                        interactive: contentWidth > width
+                        contentX: Math.max(0, contentWidth - width)
+                        RowLayout {
+                            id: crumbRow
+                            height: parent.height
+                            spacing: 2
+                            Repeater {
+                                model: {
+                                    const p = win.tab.path
+                                    if (p === "computer:" || p === "trash:") return [{ label: win.placeName(p), path: p }]
+                                    const out = [{ label: "내 컴퓨터", path: "computer:" }]
+                                    const underHome = p === win.home || p.startsWith(win.home + "/")
+                                    let base = underHome ? win.home : ""
+                                    out.push(underHome ? { label: "홈", path: win.home } : { label: "시스템", path: "/" })
+                                    const rest = underHome ? p.slice(win.home.length) : p
+                                    for (const part of rest.split("/").filter(x => x)) {
+                                        base = base + "/" + part
+                                        out.push({ label: part, path: base })
+                                    }
+                                    return out
+                                }
+                                delegate: RowLayout {
+                                    required property var modelData
+                                    required property int index
+                                    spacing: 2
+                                    QQC2.Label { visible: index > 0; text: "›"; opacity: 0.4 }
+                                    QQC2.ToolButton {
+                                        text: modelData.label
+                                        font.weight: modelData.path === win.tab.path ? Font.DemiBold : Font.Normal
+                                        onClicked: win.go(modelData.path)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                ToolBtn { icon.name: "folder-new"; tip: "새 폴더 (Ctrl+Shift+N)"; visible: win.inFolder; onClicked: win.askName("mkdir", win.tab.path, "새 폴더") }
+                ToolBtn {
+                    id: sortBtn
+                    icon.name: "view-sort"; tip: "정렬"; visible: win.inFolder
+                    onClicked: sortMenu.popup(sortBtn, 0, sortBtn.height)
+                }
+                ToolBtn {
+                    visible: win.inFolder
+                    icon.name: prefs.viewMode === "grid" ? "view-list-details" : "view-list-icons"
+                    tip: prefs.viewMode === "grid" ? "목록으로 보기" : "격자로 보기"
+                    onClicked: prefs.viewMode = prefs.viewMode === "grid" ? "list" : "grid"
+                }
+                Kirigami.SearchField {
+                    id: searchField
+                    visible: win.inFolder
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 11
+                    placeholderText: "이 폴더에서 찾기"
+                    onTextChanged: { win.filter = text; win.clearSel() }
+                    Keys.onEscapePressed: { text = ""; content.forceActiveFocus() }
+                }
+            }
+
+            // --- 내용 ---
+            FocusScope {
+                id: content
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                focus: true
+
+                // ===== 내 컴퓨터 =====
+                QQC2.ScrollView {
+                    anchors.fill: parent
+                    visible: win.tab.path === "computer:"
+                    contentWidth: availableWidth
+                    ColumnLayout {
+                        width: parent.width
+                        spacing: win.unit * 2
+                        Item { implicitHeight: 1 }
+                        SectionLabel { text: "폴더"; Layout.leftMargin: win.unit * 6 }
+                        GridLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: win.unit * 5
+                            Layout.rightMargin: win.unit * 5
+                            columns: Math.max(3, Math.floor(width / (Kirigami.Units.gridUnit * 7)))
+                            columnSpacing: win.unit * 2
+                            rowSpacing: win.unit * 2
+                            Repeater {
+                                model: win.info.folders
+                                delegate: FolderTile {
+                                    required property var modelData
+                                    name: modelData.name; icon: modelData.icon
+                                    onActivated: win.go(modelData.path)
+                                    onMiddle: win.newTab(modelData.path)
+                                }
+                            }
+                        }
+                        SectionLabel { text: "즐겨찾기"; Layout.leftMargin: win.unit * 6; visible: win.info.favorites.length > 0 }
+                        GridLayout {
+                            visible: win.info.favorites.length > 0
+                            Layout.fillWidth: true
+                            Layout.leftMargin: win.unit * 5
+                            Layout.rightMargin: win.unit * 5
+                            columns: Math.max(3, Math.floor(width / (Kirigami.Units.gridUnit * 7)))
+                            columnSpacing: win.unit * 2
+                            rowSpacing: win.unit * 2
+                            Repeater {
+                                model: win.info.favorites
+                                delegate: FolderTile {
+                                    required property var modelData
+                                    name: modelData.name; icon: "folder"
+                                    opacity: modelData.missing ? 0.45 : 1
+                                    onActivated: if (!modelData.missing) win.go(modelData.path)
+                                    onMiddle: win.newTab(modelData.path)
+                                    onContext: { favMenu.path = modelData.path; favMenu.popup() }
+                                }
+                            }
+                        }
+                        SectionLabel { text: "장치 및 드라이브"; Layout.leftMargin: win.unit * 6 }
+                        GridLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: win.unit * 5
+                            Layout.rightMargin: win.unit * 5
+                            Layout.bottomMargin: win.unit * 5
+                            columns: width > Kirigami.Units.gridUnit * 34 ? 2 : 1
+                            columnSpacing: win.unit * 2
+                            rowSpacing: win.unit * 2
+                            Repeater {
+                                model: win.info.drives
+                                delegate: DriveTile { required property var modelData; d: modelData }
+                            }
+                        }
+                    }
+                }
+
+                // ===== 휴지통 =====
+                ColumnLayout {
+                    anchors.fill: parent
+                    visible: win.tab.path === "trash:"
+                    spacing: 0
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.margins: win.unit * 3
+                        QQC2.Label { Layout.fillWidth: true; text: win.trashItems.length ? "항목 " + win.trashItems.length + "개 · 되살리면 원래 자리로 돌아갑니다" : "휴지통이 비어 있습니다"; opacity: 0.7 }
+                        QQC2.Button {
+                            text: "선택 되살리기"
+                            enabled: Object.keys(win.sel).length > 0
+                            onClicked: { const r = win.fs.restore(Object.keys(win.sel)); win.clearSel(); win.refresh(); win.say(r !== "" ? r : "되살렸습니다") }
+                        }
+                        QQC2.Button {
+                            text: "비우기"
+                            enabled: win.trashItems.length > 0
+                            onClicked: confirmDialog.open()
+                        }
+                    }
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        model: win.trashItems
+                        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                        delegate: Rectangle {
+                            required property var modelData
+                            readonly property bool picked: (win.selRev, win.sel[modelData.name] === true)
+                            width: ListView.view.width
+                            height: Kirigami.Units.gridUnit * 2
+                            color: picked ? Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.22) : "transparent"
+                            RowLayout {
+                                anchors { fill: parent; leftMargin: win.unit * 4; rightMargin: win.unit * 4 }
+                                spacing: win.unit * 3
+                                Kirigami.Icon { source: modelData.icon; fallback: modelData.fallback; implicitWidth: Kirigami.Units.iconSizes.smallMedium; implicitHeight: implicitWidth }
+                                QQC2.Label { Layout.fillWidth: true; text: modelData.name; elide: Text.ElideMiddle }
+                                QQC2.Label { Layout.preferredWidth: parent.width * 0.4; text: modelData.orig; elide: Text.ElideMiddle; opacity: 0.6 }
+                                QQC2.Label { Layout.preferredWidth: Kirigami.Units.gridUnit * 6; text: modelData.when; opacity: 0.6 }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: m => {
+                                    const s = (m.modifiers & Qt.ControlModifier) ? Object.assign({}, win.sel) : {}
+                                    if (s[modelData.name]) delete s[modelData.name]; else s[modelData.name] = true
+                                    win.sel = s; win.selRev++
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ===== 폴더 안 =====
+                Item {
+                    anchors.fill: parent
+                    visible: win.inFolder
+
+                    QQC2.Label {
+                        anchors.centerIn: parent
+                        visible: win.listError !== "" || (win.shown.length === 0)
+                        text: win.listError !== "" ? "열 수 없습니다: " + win.listError
+                            : win.filter !== "" ? "찾는 이름이 없습니다" : "빈 폴더입니다"
+                        opacity: 0.55
+                    }
+
+                    // 빈 곳: 누르면 선택 해제, 오른쪽 단추면 폴더 메뉴
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: m => { win.clearSel(); content.forceActiveFocus(); if (m.button === Qt.RightButton) bgMenu.popup() }
+                    }
+
+                    // 격자 보기
+                    GridView {
+                        id: grid
+                        anchors { fill: parent; leftMargin: win.unit * 3; rightMargin: win.unit * 2 }
+                        visible: prefs.viewMode === "grid"
+                        clip: true
+                        model: win.shown
+                        cellWidth: Math.floor(width / Math.max(1, Math.floor(width / (Kirigami.Units.gridUnit * 6.5))))
+                        cellHeight: Kirigami.Units.gridUnit * 7
+                        boundsBehavior: Flickable.StopAtBounds
+                        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                        BgArea { width: grid.width; height: Math.max(grid.height, grid.contentHeight) }
+                        delegate: Item {
+                            id: cell
+                            required property var modelData
+                            required property int index
+                            readonly property bool picked: (win.selRev, win.sel[modelData.path] === true)
+                            width: grid.cellWidth
+                            height: grid.cellHeight
+                            Rectangle {
+                                anchors { fill: parent; margins: win.unit }
+                                radius: win.unit * 3
+                                color: cell.picked ? Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.22)
+                                     : cellMouse.containsMouse ? win.tint(0.05) : "transparent"
+                                ColumnLayout {
+                                    anchors { fill: parent; margins: win.unit * 1.5 }
+                                    spacing: win.unit
+                                    Item {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: Kirigami.Units.iconSizes.huge
+                                        Kirigami.Icon {
+                                            anchors.centerIn: parent
+                                            width: Kirigami.Units.iconSizes.huge; height: width
+                                            source: cell.modelData.icon; fallback: cell.modelData.fallback
+                                            visible: !thumb.visible
+                                        }
+                                        // 사진은 미리보기 (작게 줄여 읽음)
+                                        Image {
+                                            id: thumb
+                                            anchors.centerIn: parent
+                                            width: Kirigami.Units.iconSizes.huge * 1.25; height: Kirigami.Units.iconSizes.huge
+                                            source: cell.modelData.image ? cell.modelData.url : ""
+                                            sourceSize.width: 256; sourceSize.height: 256
+                                            fillMode: Image.PreserveAspectFit
+                                            asynchronous: true
+                                            cache: true
+                                            visible: status === Image.Ready
+                                        }
+                                    }
+                                    QQC2.Label {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        text: cell.modelData.name
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignTop
+                                        wrapMode: Text.Wrap
+                                        maximumLineCount: 2
+                                        elide: Text.ElideMiddle
+                                        opacity: cell.modelData.hidden ? 0.6 : 1
+                                    }
+                                }
+                            }
+                            MouseArea {
+                                id: cellMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                onClicked: m => win.itemClicked(cell.index, m)
+                                onDoubleClicked: m => { if (m.button === Qt.LeftButton) win.activate(cell.modelData) }
+                            }
+                        }
+                    }
+
+                    // 목록 보기
+                    ColumnLayout {
+                        anchors.fill: parent
+                        visible: prefs.viewMode === "list"
+                        spacing: 0
+                        // 머리줄: 누르면 그 기준으로 정렬 (한 번 더 누르면 반대로)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: win.unit * 4
+                            Layout.rightMargin: win.unit * 4
+                            spacing: win.unit * 3
+                            Repeater {
+                                model: [["name", "이름", 0], ["size", "크기", 5], ["date", "수정한 날짜", 7], ["kind", "종류", 8]]
+                                delegate: QQC2.ToolButton {
+                                    required property var modelData
+                                    Layout.fillWidth: modelData[2] === 0
+                                    Layout.preferredWidth: modelData[2] * Kirigami.Units.gridUnit
+                                    text: modelData[1] + (prefs.sortKey === modelData[0] ? (prefs.ascending ? " ↑" : " ↓") : "")
+                                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                    onClicked: win.sortBy(modelData[0])
+                                }
+                            }
+                        }
+                        ListView {
+                            id: list
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            model: win.shown
+                            boundsBehavior: Flickable.StopAtBounds
+                            QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                            BgArea { width: list.width; height: Math.max(list.height, list.contentHeight) }
+                            delegate: Rectangle {
+                                id: row
+                                required property var modelData
+                                required property int index
+                                readonly property bool picked: (win.selRev, win.sel[modelData.path] === true)
+                                width: list.width
+                                height: Kirigami.Units.gridUnit * 1.9
+                                color: picked ? Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.22)
+                                     : rowMouse.containsMouse ? win.tint(0.05) : index % 2 ? win.tint(0.02) : "transparent"
+                                RowLayout {
+                                    anchors { fill: parent; leftMargin: win.unit * 5; rightMargin: win.unit * 5 }
+                                    spacing: win.unit * 3
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: win.unit * 2.5
+                                        Kirigami.Icon { source: row.modelData.icon; fallback: row.modelData.fallback; implicitWidth: Kirigami.Units.iconSizes.smallMedium; implicitHeight: implicitWidth }
+                                        QQC2.Label { Layout.fillWidth: true; text: row.modelData.name; elide: Text.ElideMiddle; opacity: row.modelData.hidden ? 0.6 : 1 }
+                                    }
+                                    QQC2.Label { Layout.preferredWidth: 5 * Kirigami.Units.gridUnit; text: row.modelData.sizeText; opacity: 0.7 }
+                                    QQC2.Label { Layout.preferredWidth: 7 * Kirigami.Units.gridUnit; text: row.modelData.mtimeText; opacity: 0.7 }
+                                    QQC2.Label { Layout.preferredWidth: 8 * Kirigami.Units.gridUnit; text: row.modelData.kind; opacity: 0.7; elide: Text.ElideRight }
+                                }
+                                MouseArea {
+                                    id: rowMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                    onClicked: m => win.itemClicked(row.index, m)
+                                    onDoubleClicked: m => { if (m.button === Qt.LeftButton) win.activate(row.modelData) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- 상태 줄 ---
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: win.unit * 4
+                Layout.rightMargin: win.unit * 4
+                Layout.topMargin: win.unit
+                Layout.bottomMargin: win.unit * 1.5
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    opacity: 0.7
+                    elide: Text.ElideRight
+                    text: {
+                        if (win.notice !== "") return win.notice
+                        if (!win.inFolder) return ""
+                        const s = (win.selRev, win.selected())
+                        if (s.length === 0) return "항목 " + win.shown.length + "개" + (prefs.showHidden ? " · 숨긴 파일 보임" : "")
+                        let total = 0
+                        for (const e of s) total += e.size
+                        return s.length + "개 선택" + (total > 0 ? " · " + win.sizeText(total) : "")
+                    }
+                }
+                QQC2.Label {
+                    visible: win.inFolder && win.freeText !== ""
+                    text: win.freeText
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    opacity: 0.6
+                }
+            }
+        }
+    }
+
+    function itemClicked(i, m) {
+        content.forceActiveFocus()
+        if (m.button === Qt.MiddleButton) {
+            if (shown[i].dir) newTab(shown[i].path)
+            return
+        }
+        if (m.button === Qt.RightButton) {
+            if (sel[shown[i].path] !== true) selectOnly(i)
+            itemMenu.popup()
+            return
+        }
+        clickItem(i, m.modifiers)
+    }
+    function sortBy(key) {
+        if (prefs.sortKey === key) prefs.ascending = !prefs.ascending
+        else { prefs.sortKey = key; prefs.ascending = key === "name" || key === "kind" }
+        refresh()
+    }
+    function sizeText(n) {
+        if (n < 1000) return n + "B"
+        const u = ["KB", "MB", "GB", "TB"]
+        let i = -1
+        do { n /= 1024; i++ } while (n >= 1000 && i < u.length - 1)
+        return (n >= 100 ? n.toFixed(0) : n.toFixed(1)) + u[i]
+    }
+
+    // ---------- 내 컴퓨터 칸 ----------
+    component FolderTile: Rectangle {
+        id: ft
+        property string name
+        property string icon
+        signal activated()
+        signal middle()
+        signal context()
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        implicitHeight: ftCol.implicitHeight + win.unit * 5
+        radius: win.unit * 3
+        color: win.tint(ftMouse.pressed ? 0.1 : ftMouse.containsMouse ? 0.07 : 0.045)
+        ColumnLayout {
+            id: ftCol
+            anchors.centerIn: parent
+            width: parent.width - win.unit * 2
+            spacing: win.unit
+            Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; implicitWidth: Kirigami.Units.iconSizes.large; implicitHeight: implicitWidth; source: ft.icon }
+            QQC2.Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: ft.name; elide: Text.ElideMiddle }
+        }
+        MouseArea {
+            id: ftMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: m => m.button === Qt.RightButton ? ft.context() : m.button === Qt.MiddleButton ? ft.middle() : ft.activated()
+        }
+    }
+    component DriveTile: Rectangle {
+        id: dt
+        property var d
+        readonly property real used: d.mounted && d.size > 0 ? Math.max(0, Math.min(1, 1 - d.avail / d.size)) : 0
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        implicitHeight: dtRow.implicitHeight + win.unit * 6
+        radius: win.unit * 3
+        color: win.tint(dtMouse.pressed ? 0.1 : dtMouse.containsMouse ? 0.07 : 0.045)
+        MouseArea {
+            id: dtMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                if (dt.d.mounted) { win.go(dt.d.path); return }
+                const p = win.fs.mount(dt.d.device)
+                if (p !== "") win.go(p); else win.say("연결하지 못했습니다")
+            }
+        }
+        RowLayout {
+            id: dtRow
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: win.unit * 4; rightMargin: win.unit * 4 }
+            spacing: win.unit * 3
+            Rectangle {
+                implicitWidth: Kirigami.Units.gridUnit * 2; implicitHeight: implicitWidth
+                radius: width * 0.3
+                color: Kirigami.Theme.highlightColor
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    width: parent.width * 0.58; height: width
+                    source: dt.d.kind === "usb" ? "drive-removable-media-usb" : dt.d.kind === "system" ? "drive-harddisk-root" : "drive-harddisk"
+                    isMask: true
+                    color: Kirigami.Theme.highlightedTextColor
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: win.unit
+                RowLayout {
+                    QQC2.Label { Layout.fillWidth: true; text: dt.d.title; font.weight: Font.Medium; elide: Text.ElideRight }
+                    QQC2.Label { text: [dt.d.bus, dt.d.fs].filter(t => t).join(" · "); opacity: 0.55; font.pointSize: Kirigami.Theme.smallFont.pointSize }
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    visible: dt.d.mounted
+                    implicitHeight: 6
+                    radius: 3
+                    color: win.tint(0.09)
+                    Rectangle {
+                        width: Math.max(height, parent.width * dt.used); height: parent.height; radius: 3
+                        color: dt.used > 0.9 ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.highlightColor
+                    }
+                }
+                QQC2.Label {
+                    text: dt.d.mounted ? win.sizeText(dt.d.avail) + " 사용 가능 / " + win.sizeText(dt.d.size) : win.sizeText(dt.d.size) + " · 연결 안 됨 (누르면 엽니다)"
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    opacity: 0.75
+                }
+            }
+            QQC2.Button {
+                visible: dt.d.kind === "usb"
+                text: "꺼내기"
+                onClicked: { win.say("꺼내는 중…"); win.fs.eject(dt.d.disk) }
+            }
+        }
+    }
+
+    // ---------- 메뉴 ----------
+    QQC2.Menu {
+        id: itemMenu
+        readonly property var items: (win.selRev, win.selected())
+        readonly property bool one: items.length === 1
+        QQC2.MenuItem { text: "열기"; icon.name: "document-open"; onTriggered: for (const e of itemMenu.items) win.activate(e) }
+        QQC2.MenuItem { text: "새 탭에서 열기"; icon.name: "tab-new"; visible: itemMenu.one && itemMenu.items[0].dir; height: visible ? implicitHeight : 0
+            onTriggered: win.newTab(itemMenu.items[0].path) }
+        QQC2.MenuSeparator {}
+        QQC2.MenuItem { text: "잘라내기"; icon.name: "edit-cut"; onTriggered: win.copySel(true) }
+        QQC2.MenuItem { text: "복사"; icon.name: "edit-copy"; onTriggered: win.copySel(false) }
+        QQC2.MenuItem { text: "여기에 붙여넣기"; icon.name: "edit-paste"; visible: itemMenu.one && itemMenu.items[0].dir; height: visible ? implicitHeight : 0
+            onTriggered: win.paste(itemMenu.items[0].path) }
+        QQC2.MenuItem { text: "이름 바꾸기"; icon.name: "edit-rename"; enabled: itemMenu.one
+            onTriggered: win.askName("rename", itemMenu.items[0].path, itemMenu.items[0].name) }
+        QQC2.MenuItem { text: "즐겨찾기에 넣기"; icon.name: "starred-symbolic"; visible: itemMenu.one && itemMenu.items[0].dir; height: visible ? implicitHeight : 0
+            onTriggered: { win.fs.addFavorite(itemMenu.items[0].path); win.info = win.fs.computerInfo(); win.say("즐겨찾기에 넣었습니다") } }
+        QQC2.MenuSeparator {}
+        QQC2.MenuItem { text: "휴지통으로"; icon.name: "user-trash"; onTriggered: win.trashSel() }
+        QQC2.MenuItem { text: "속성"; icon.name: "document-properties"; enabled: itemMenu.one; onTriggered: win.fs.properties(itemMenu.items[0].path) }
+    }
+    QQC2.Menu {
+        id: bgMenu
+        QQC2.MenuItem { text: "새 폴더"; icon.name: "folder-new"; onTriggered: win.askName("mkdir", win.tab.path, "새 폴더") }
+        QQC2.MenuItem { text: "붙여넣기"; icon.name: "edit-paste"; onTriggered: win.paste(win.tab.path) }
+        QQC2.MenuSeparator {}
+        QQC2.MenuItem { text: "즐겨찾기에 넣기"; icon.name: "starred-symbolic"
+            onTriggered: { win.fs.addFavorite(win.tab.path); win.info = win.fs.computerInfo(); win.say("즐겨찾기에 넣었습니다") } }
+        QQC2.MenuItem { text: "터미널 열기"; icon.name: "utilities-terminal"; onTriggered: win.fs.openTerminal(win.tab.path) }
+        QQC2.MenuItem { text: "Dolphin에서 열기 (고급)"; icon.name: "system-file-manager"; onTriggered: win.fs.openInDolphin(win.tab.path) }
+        QQC2.MenuSeparator {}
+        QQC2.MenuItem { text: "숨긴 파일 보기 (Ctrl+H)"; checkable: true; checked: prefs.showHidden
+            onTriggered: { prefs.showHidden = !prefs.showHidden; win.refresh() } }
+    }
+    QQC2.Menu {
+        id: sortMenu
+        QQC2.MenuItem { text: "이름"; checkable: true; checked: prefs.sortKey === "name"; onTriggered: { prefs.sortKey = "name"; win.refresh() } }
+        QQC2.MenuItem { text: "수정한 날짜"; checkable: true; checked: prefs.sortKey === "date"; onTriggered: { prefs.sortKey = "date"; win.refresh() } }
+        QQC2.MenuItem { text: "크기"; checkable: true; checked: prefs.sortKey === "size"; onTriggered: { prefs.sortKey = "size"; win.refresh() } }
+        QQC2.MenuItem { text: "종류"; checkable: true; checked: prefs.sortKey === "kind"; onTriggered: { prefs.sortKey = "kind"; win.refresh() } }
+        QQC2.MenuSeparator {}
+        QQC2.MenuItem { text: "거꾸로"; checkable: true; checked: !prefs.ascending; onTriggered: { prefs.ascending = !prefs.ascending; win.refresh() } }
+    }
+    QQC2.Menu {
+        id: favMenu
+        property string path
+        QQC2.MenuItem { text: "새 탭에서 열기"; icon.name: "tab-new"; onTriggered: win.newTab(favMenu.path) }
+        QQC2.MenuItem { text: "즐겨찾기에서 빼기 (폴더는 그대로)"; icon.name: "list-remove"
+            onTriggered: { win.fs.removeFavorite(favMenu.path); win.info = win.fs.computerInfo() } }
+    }
+
+    // ---------- 대화 상자 ----------
+    QQC2.Dialog {
+        id: nameDialog
+        property string mode: "mkdir"      // mkdir · rename
+        property string target: ""
+        property string error: ""
+        anchors.centerIn: parent
+        modal: true
+        title: mode === "mkdir" ? "새 폴더" : "이름 바꾸기"
+        standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+        width: Kirigami.Units.gridUnit * 20
+        ColumnLayout {
+            anchors.fill: parent
+            QQC2.TextField { id: nameField; Layout.fillWidth: true; onAccepted: nameDialog.accept() }
+            QQC2.Label { visible: nameDialog.error !== ""; text: nameDialog.error; color: Kirigami.Theme.negativeTextColor }
+        }
+        onAccepted: {
+            const err = mode === "mkdir" ? win.fs.makeDir(target, nameField.text) : win.fs.rename(target, nameField.text)
+            if (err !== "") { error = err; open(); nameField.forceActiveFocus(); return }
+            win.refresh()
+            content.forceActiveFocus()
+        }
+        onRejected: content.forceActiveFocus()
+    }
+    QQC2.Dialog {
+        id: confirmDialog
+        anchors.centerIn: parent
+        modal: true
+        title: "휴지통 비우기"
+        standardButtons: QQC2.Dialog.Yes | QQC2.Dialog.No
+        QQC2.Label { text: "휴지통의 " + win.trashItems.length + "개 항목을 영구히 지웁니다.\n되돌릴 수 없습니다." }
+        onAccepted: { win.fs.emptyTrash(); win.clearSel(); win.refresh(); win.say("휴지통을 비웠습니다") }
+    }
+}

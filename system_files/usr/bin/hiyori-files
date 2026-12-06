@@ -1,0 +1,3 @@
+#!/usr/bin/bash
+# Hiyori 탐색기 실행 (화면: /usr/share/hiyori/files/qml, 동작: main.py)
+exec /usr/bin/python3 /usr/share/hiyori/files/main.py "$@"

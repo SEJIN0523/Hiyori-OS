@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""'내 컴퓨터' 창(org.hiyori.computer)의 도우미.
+"""Hiyori 탐색기(org.hiyori.files)의 "내 컴퓨터" 화면 도우미 (명령으로도 씀).
 
   computer list          폴더와 드라이브 목록 (JSON 한 줄)
   computer open <경로>    파일 탐색기로 열기

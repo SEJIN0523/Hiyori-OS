@@ -1,0 +1,448 @@
+#!/usr/bin/env python3
+"""Hiyori 탐색기 (org.hiyori.files)
+
+가벼운 파일 탐색기. 화면은 QML(qml/Main.qml), 이 파일은 폴더 읽기 · 파일 작업 · 시스템 연결만 맡습니다.
+- 첫 화면 "내 컴퓨터": 폴더 · 즐겨찾기 · 드라이브 목록은 /usr/libexec/hiyori/computer 도우미의 함수를 그대로 씀
+- 복사 · 이동 · 휴지통은 KDE와 같은 엔진(KIO)의 kioclient에 맡김: 진행 알림, 같은 이름 처리 창, 취소가 KDE와 똑같이 동작
+- 새 폴더 · 이름 바꾸기만 여기서 직접 (같은 폴더 안이라 즉시 끝남)
+- 휴지통은 ~/.local/share/Trash (freedesktop 규칙)를 직접 읽고 되살림
+
+사용: hiyori-files [폴더 경로 또는 file:// 주소]
+기록: ~/.local/state/hiyori/files.log (QML 경고 포함)
+"""
+import datetime
+import importlib.machinery
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+import urllib.parse
+from pathlib import Path
+
+os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "org.kde.desktop")
+
+from PySide6.QtCore import (QFileSystemWatcher, QMimeData, QMimeDatabase, QObject, QProcess, QTimer, QUrl,
+                            Signal, Slot, qInstallMessageHandler)
+from PySide6.QtGui import QDesktopServices, QIcon
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtWidgets import QApplication
+
+HERE = Path(__file__).resolve().parent
+HOME = Path.home()
+STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "hiyori"
+TRASH = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "Trash"
+LOG = STATE / "files.log"
+
+
+def _log(msg):
+    try:
+        STATE.mkdir(parents=True, exist_ok=True)
+        with LOG.open("a", encoding="utf-8") as f:
+            f.write(f"{datetime.datetime.now():%F %T} {msg}\n")
+    except OSError:
+        pass
+
+
+def _load_computer():
+    """'내 컴퓨터' 도우미(/usr/libexec/hiyori/computer)를 모듈로 불러옴 (확장자가 없어 직접 로더 지정)"""
+    path = os.environ.get("HIYORI_COMPUTER_HELPER", "/usr/libexec/hiyori/computer")
+    loader = importlib.machinery.SourceFileLoader("hiyori_computer", path)
+    spec = importlib.util.spec_from_loader("hiyori_computer", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def human_size(n):
+    if n < 1000:
+        return f"{n}B"
+    for unit in ("KB", "MB", "GB", "TB"):
+        n /= 1024
+        if n < 1000 or unit == "TB":
+            return f"{n:.0f}{unit}" if n >= 100 else f"{n:.1f}{unit}"
+    return ""
+
+
+def when_text(ts):
+    d = datetime.datetime.fromtimestamp(ts)
+    today = datetime.date.today()
+    if d.date() == today:
+        return f"오늘 {d:%H:%M}"
+    if d.date() == today - datetime.timedelta(days=1):
+        return f"어제 {d:%H:%M}"
+    if d.year == today.year:
+        return f"{d.month}월 {d.day}일"
+    return f"{d.year}. {d.month}. {d.day}."
+
+
+# XDG 사용자 폴더는 전용 그림으로
+SPECIAL_ICONS = {}
+
+
+def _special_icons():
+    if SPECIAL_ICONS:
+        return SPECIAL_ICONS
+    SPECIAL_ICONS[str(HOME)] = "user-home"
+    for key, icon in (("DESKTOP", "user-desktop"), ("DOCUMENTS", "folder-documents"), ("DOWNLOAD", "folder-download"),
+                      ("PICTURES", "folder-pictures"), ("MUSIC", "folder-music"), ("VIDEOS", "folder-videos")):
+        try:
+            p = subprocess.run(["xdg-user-dir", key], capture_output=True, text=True, check=False).stdout.strip()
+        except FileNotFoundError:
+            p = ""
+        if p and p != str(HOME):
+            SPECIAL_ICONS[p] = icon
+    return SPECIAL_ICONS
+
+
+def to_local(path_or_url):
+    """file:// 주소나 경로를 로컬 경로 문자열로"""
+    s = str(path_or_url)
+    if s.startswith("file://"):
+        return urllib.parse.unquote(urllib.parse.urlparse(s).path)
+    return s
+
+
+class Fs(QObject):
+    """QML이 쓰는 파일 시스템 창구 (이름: fs)"""
+
+    dirChanged = Signal(str)                  # 보고 있는 폴더 내용이 바뀜
+    jobFinished = Signal(str, bool, str)      # 작업 이름, 성공 여부, 알림 글
+
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        self.mime = QMimeDatabase()
+        self.computer = _load_computer()
+        self.watcher = QFileSystemWatcher()
+        self.watcher.directoryChanged.connect(self.dirChanged)
+        self.jobs = []
+
+    # ---------- 읽기 ----------
+    @Slot(result=str)
+    def home(self):
+        return str(HOME)
+
+    @Slot(str, result=str)
+    def parentOf(self, path):
+        p = Path(path)
+        return str(p.parent) if p.parent != p else ""
+
+    @Slot(str, result=bool)
+    def isDir(self, path):
+        return Path(path).is_dir()
+
+    @Slot(str, bool, str, bool, result="QVariantMap")
+    def listDir(self, path, show_hidden, sort_key, ascending):
+        special = _special_icons()
+        entries = []
+        try:
+            with os.scandir(path) as it:
+                for e in it:
+                    if not show_hidden and e.name.startswith("."):
+                        continue
+                    try:
+                        st = e.stat(follow_symlinks=True)
+                        is_dir = e.is_dir(follow_symlinks=True)
+                    except OSError:
+                        continue    # 끊어진 링크 등
+                    full = os.path.join(path, e.name)
+                    if is_dir:
+                        icon, image, kind = special.get(full, "folder"), False, "폴더"
+                    else:
+                        m = self.mime.mimeTypeForFile(full)
+                        icon = m.iconName()
+                        image = m.name() in ("image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/svg+xml")
+                        kind = m.comment() or m.name()
+                    entries.append({
+                        "name": e.name, "path": full, "url": QUrl.fromLocalFile(full).toString(), "dir": is_dir,
+                        "size": 0 if is_dir else st.st_size,
+                        "sizeText": "" if is_dir else human_size(st.st_size),
+                        "mtime": st.st_mtime, "mtimeText": when_text(st.st_mtime),
+                        "icon": icon, "fallback": "folder" if is_dir else "text-x-generic",
+                        "image": image, "kind": kind, "hidden": e.name.startswith("."),
+                    })
+        except OSError as err:
+            return {"ok": False, "error": err.strerror or str(err), "entries": []}
+
+        keys = {
+            "name": lambda x: x["name"].casefold(),
+            "date": lambda x: x["mtime"],
+            "size": lambda x: x["size"],
+            "kind": lambda x: (x["kind"].casefold(), x["name"].casefold()),
+        }
+        entries.sort(key=keys.get(sort_key, keys["name"]), reverse=not ascending)
+        entries.sort(key=lambda x: not x["dir"])     # 폴더 먼저 (안정 정렬이라 위 순서 유지)
+        free = ""
+        try:
+            du = shutil.disk_usage(path)
+            free = human_size(du.free) + " 남음"
+        except OSError:
+            pass
+        return {"ok": True, "error": "", "entries": entries, "free": free}
+
+    @Slot(str)
+    def watch(self, path):
+        old = self.watcher.directories()
+        if old:
+            self.watcher.removePaths(old)
+        if path and Path(path).is_dir():
+            self.watcher.addPath(path)
+
+    @Slot(result="QVariantMap")
+    def computerInfo(self):
+        c = self.computer
+        try:
+            return {"folders": c.folders(), "favorites": c.favorites(), "drives": c.drives()}
+        except Exception as err:          # 목록 하나가 실패해도 창은 뜨게
+            _log(f"computer info failed: {err!r}")
+            return {"folders": [], "favorites": [], "drives": []}
+
+    # ---------- 즐겨찾기 ----------
+    @Slot(str)
+    def addFavorite(self, path):
+        favs = self.computer.read_favs()
+        if path and path not in favs:
+            self.computer.write_favs(favs + [path])
+
+    @Slot(str)
+    def removeFavorite(self, path):
+        self.computer.write_favs([p for p in self.computer.read_favs() if p != path])
+
+    # ---------- 열기 ----------
+    @Slot(str)
+    def openFile(self, path):
+        QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+
+    @Slot(str)
+    def openTerminal(self, path):
+        QProcess.startDetached("konsole", ["--workdir", path])
+
+    @Slot(str)
+    def openInDolphin(self, path):
+        QProcess.startDetached("dolphin", ["--new-window", path])
+
+    @Slot(str)
+    def properties(self, path):
+        # KDE 속성 창 (크기 · 권한 · 열 앱)
+        QProcess.startDetached("kioclient", ["openProperties", QUrl.fromLocalFile(path).toString()])
+
+    # ---------- 바꾸기 ----------
+    @Slot(str, str, result=str)
+    def makeDir(self, parent, name):
+        name = name.strip()
+        if not name or "/" in name:
+            return "이름에 / 는 쓸 수 없습니다"
+        target = Path(parent) / name
+        if target.exists():
+            return "같은 이름이 이미 있습니다"
+        try:
+            target.mkdir()
+        except OSError as err:
+            return err.strerror or str(err)
+        return ""
+
+    @Slot(str, str, result=str)
+    def rename(self, path, new_name):
+        new_name = new_name.strip()
+        if not new_name or "/" in new_name:
+            return "이름에 / 는 쓸 수 없습니다"
+        src = Path(path)
+        dst = src.with_name(new_name)
+        if dst == src:
+            return ""
+        if dst.exists():
+            return "같은 이름이 이미 있습니다"
+        try:
+            src.rename(dst)
+        except OSError as err:
+            return err.strerror or str(err)
+        return ""
+
+    def _kio(self, op, args, label):
+        """kioclient로 작업 (진행 알림 · 같은 이름 처리 창은 KIO가 띄움). 끝나면 jobFinished"""
+        p = QProcess(self)
+        self.jobs.append(p)
+
+        def done(code, _status):
+            ok = code == 0
+            err = bytes(p.readAllStandardError()).decode(errors="replace").strip()
+            if not ok:
+                _log(f"kioclient {op} failed ({code}): {err}")
+            self.jobFinished.emit(op, ok, label if ok else "실패했습니다" + (f": {err.splitlines()[-1]}" if err else ""))
+            self.jobs.remove(p)
+            p.deleteLater()
+
+        p.finished.connect(done)
+        p.start("kioclient", args)
+
+    @Slot("QStringList", str)
+    def copy(self, paths, dest):
+        if paths and dest:
+            self._kio("copy", ["copy"] + [QUrl.fromLocalFile(x).toString() for x in paths] + [QUrl.fromLocalFile(dest).toString()],
+                      f"{len(paths)}개 복사함")
+
+    @Slot("QStringList", str)
+    def move(self, paths, dest):
+        paths = [x for x in paths if str(Path(x).parent) != dest]    # 같은 폴더로 옮기기는 건너뜀
+        if paths and dest:
+            self._kio("move", ["move"] + [QUrl.fromLocalFile(x).toString() for x in paths] + [QUrl.fromLocalFile(dest).toString()],
+                      f"{len(paths)}개 옮김")
+
+    @Slot("QStringList")
+    def trash(self, paths):
+        if paths:
+            self._kio("trash", ["move"] + [QUrl.fromLocalFile(x).toString() for x in paths] + ["trash:/"],
+                      f"{len(paths)}개를 휴지통으로 옮김")
+
+    # ---------- 클립보드 (Dolphin과 주고받을 수 있게 KDE 방식 그대로) ----------
+    @Slot("QStringList", bool)
+    def setClipboard(self, paths, cut):
+        md = QMimeData()
+        md.setUrls([QUrl.fromLocalFile(x) for x in paths])
+        md.setData("application/x-kde-cutselection", b"1" if cut else b"0")
+        md.setText("\n".join(paths))
+        self.app.clipboard().setMimeData(md)
+
+    @Slot(result="QVariantMap")
+    def clipboard(self):
+        md = self.app.clipboard().mimeData()
+        if md is None or not md.hasUrls():
+            return {"paths": [], "cut": False}
+        paths = [u.toLocalFile() for u in md.urls() if u.isLocalFile()]
+        cut = bytes(md.data("application/x-kde-cutselection")).strip() == b"1"
+        return {"paths": paths, "cut": cut}
+
+    # ---------- 휴지통 ----------
+    @Slot(result="QVariantList")
+    def trashList(self):
+        out = []
+        files, info = TRASH / "files", TRASH / "info"
+        if not files.is_dir():
+            return out
+        for e in sorted(files.iterdir(), key=lambda p: p.lstat().st_mtime, reverse=True):
+            orig, when = "", ""
+            ti = info / (e.name + ".trashinfo")
+            try:
+                for line in ti.read_text(encoding="utf-8").splitlines():
+                    if line.startswith("Path="):
+                        orig = urllib.parse.unquote(line[5:])
+                    elif line.startswith("DeletionDate="):
+                        when = when_text(datetime.datetime.fromisoformat(line[13:]).timestamp())
+            except (OSError, ValueError):
+                pass
+            is_dir = e.is_dir()
+            icon = "folder" if is_dir else self.mime.mimeTypeForFile(str(e)).iconName()
+            out.append({"name": e.name, "path": str(e), "orig": orig, "when": when, "dir": is_dir,
+                        "icon": icon, "fallback": "folder" if is_dir else "text-x-generic"})
+        return out
+
+    @Slot("QStringList", result=str)
+    def restore(self, names):
+        """휴지통 항목을 원래 자리로. 그 자리에 같은 이름이 있으면 '(되살림)'을 붙임"""
+        failed = 0
+        for n in names:
+            src = TRASH / "files" / n
+            ti = TRASH / "info" / (n + ".trashinfo")
+            orig = None
+            try:
+                for line in ti.read_text(encoding="utf-8").splitlines():
+                    if line.startswith("Path="):
+                        orig = Path(urllib.parse.unquote(line[5:]))
+            except OSError:
+                pass
+            if orig is None:
+                failed += 1
+                continue
+            if not orig.is_absolute():       # 다른 드라이브의 휴지통 규칙 (여기서는 홈 휴지통만 다룸)
+                failed += 1
+                continue
+            dst = orig
+            if dst.exists():
+                dst = orig.with_name(f"{orig.stem} (되살림){orig.suffix}")
+            try:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src), str(dst))
+                ti.unlink(missing_ok=True)
+            except OSError as err:
+                _log(f"restore {n} failed: {err!r}")
+                failed += 1
+        return "" if not failed else f"{failed}개는 되살리지 못했습니다"
+
+    @Slot(result=str)
+    def emptyTrash(self):
+        for sub in ("files", "info"):
+            d = TRASH / sub
+            if not d.is_dir():
+                continue
+            for e in d.iterdir():
+                try:
+                    if e.is_dir() and not e.is_symlink():
+                        shutil.rmtree(e)
+                    else:
+                        e.unlink()
+                except OSError as err:
+                    _log(f"empty trash: {e} {err!r}")
+        try:
+            (TRASH / "directorysizes").unlink(missing_ok=True)
+        except OSError:
+            pass
+        return ""
+
+    # ---------- 드라이브 ----------
+    @Slot(str, result=str)
+    def mount(self, device):
+        """연결(마운트)하고 경로를 돌려줌. 실패하면 빈 글"""
+        r = subprocess.run(["udisksctl", "mount", "-b", device], capture_output=True, text=True, check=False)
+        out = r.stdout.strip()
+        if " at " in out:
+            return out.split(" at ", 1)[1].rstrip(".")
+        return ""
+
+    @Slot(str)
+    def eject(self, disk):
+        p = QProcess(self)
+        self.jobs.append(p)
+
+        def done(_code, _status):
+            ok = bytes(p.readAllStandardOutput()).decode().strip() == "ok"
+            self.jobFinished.emit("eject", ok, "이제 안전하게 뽑을 수 있습니다" if ok
+                                  else "사용 중인 파일이 있어 꺼내지 못했습니다")
+            self.jobs.remove(p)
+            p.deleteLater()
+
+        p.finished.connect(done)
+        p.start("/usr/libexec/hiyori/computer", ["eject", disk])
+
+
+def main():
+    def handler(_mode, _ctx, msg):
+        _log(msg)
+        print(msg, file=sys.stderr)
+
+    qInstallMessageHandler(handler)
+    app = QApplication(sys.argv)
+    app.setApplicationName("hiyori-files")
+    app.setApplicationDisplayName("Hiyori 탐색기")
+    app.setOrganizationName("Hiyori")
+    app.setDesktopFileName("org.hiyori.files")      # 독에서 이 앱의 이름 · 아이콘으로 묶이게
+    app.setWindowIcon(QIcon.fromTheme("system-file-manager"))
+
+    start = ""
+    if len(sys.argv) > 1:
+        start = to_local(sys.argv[1])
+        if not Path(start).is_dir():
+            start = str(Path(start).parent) if Path(start).exists() else ""
+
+    fs = Fs(app)
+    engine = QQmlApplicationEngine()
+    engine.setInitialProperties({"fs": fs, "startPath": start})
+    engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
+    if not engine.rootObjects():
+        _log("QML 화면을 불러오지 못함")
+        sys.exit(1)
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

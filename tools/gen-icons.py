@@ -86,7 +86,12 @@ def main():
         write(OUT / "apps" / "scalable" / "org.kde.haruna.svg", vlc.read_text(encoding="utf-8"))
         count += 1
 
-    # 내 컴퓨터 (독의 파일 탐색기 자리, org.hiyori.computer): 모니터 그림
+    # Hiyori 탐색기 (org.hiyori.files): 폴더 그림
+    write(OUT / "apps" / "scalable" / "hiyori-files.svg", app_icon(
+        '<path d="M3 7.5a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10.5h18"/>'))
+    count += 1
+
+    # 내 컴퓨터 (탐색기 왼쪽 목록의 "내 컴퓨터"): 모니터 그림
     write(OUT / "apps" / "scalable" / "hiyori-computer.svg", app_icon(
         '<rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M9 20h6M12 16.5V20"/>'))
     count += 1

@@ -59,8 +59,8 @@ if [ ! -e "$STATE_DIR/tray-tidy-v2" ]; then
         || setsid -f /usr/bin/bash /usr/libexec/hiyori/tray-tidy-once >/dev/null 2>&1 || true
 fi
 
-# 2-1) 독의 파일 탐색기 버튼을 "내 컴퓨터"로 (한 번만, 뒤에서)
-if [ ! -e "$STATE_DIR/dock-computer-v1" ]; then
+# 2-1) 독의 파일 탐색기 버튼을 Hiyori 탐색기로 (한 번만, 뒤에서)
+if [ ! -e "$STATE_DIR/dock-computer-v2" ]; then
     systemd-run --user --collect --quiet --unit="hiyori-dock-computer-$$" /usr/bin/bash /usr/libexec/hiyori/dock-computer-once \
         || setsid -f /usr/bin/bash /usr/libexec/hiyori/dock-computer-once >/dev/null 2>&1 || true
 fi

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Hiyori OS: 독의 파일 탐색기(Dolphin) 버튼을 "내 컴퓨터"(org.hiyori.computer)로 바꿈 (윈도우의 탐색기 버튼처럼 시작 화면이 내 PC)
+# Hiyori OS: 독의 파일 탐색기 버튼을 Hiyori 탐색기(org.hiyori.files, 첫 화면 "내 컴퓨터")로 바꿈
+# (Dolphin 버튼, 또는 잠깐 있던 "내 컴퓨터" 창 버튼(org.hiyori.computer) 자리를 그대로 씀)
 # 실행 중인 독에 Plasma 스크립트를 보내 작업 관리자 위젯의 launchers 목록만 고칩니다. 다른 버튼과 순서는 그대로.
 # 결과: 확인한 작업 관리자마다 "launchers <번호> <changed|kept>" 한 줄
 set -euo pipefail
 
 JS='
-var from = "applications:org.kde.dolphin.desktop";
-var to = "applications:org.hiyori.computer.desktop";
+var froms = ["applications:org.hiyori.computer.desktop", "applications:org.kde.dolphin.desktop"];
+var to = "applications:org.hiyori.files.desktop";
 var ps = panels();
 for (var i = 0; i < ps.length; i++) {
     var ws = ps[i].widgets("org.kde.plasma.icontasks").concat(ps[i].widgets("org.kde.plasma.taskmanager"));
@@ -18,9 +19,14 @@ for (var i = 0; i < ps.length; i++) {
         l = l || [];
         var changed = false;
         if (l.indexOf(to) === -1) {
-            var k = l.indexOf(from);
-            if (k !== -1) { l[k] = to; changed = true; }
+            for (var f = 0; f < froms.length && !changed; f++) {
+                var k = l.indexOf(froms[f]);
+                if (k !== -1) { l[k] = to; changed = true; }
+            }
         }
+        // 남은 "내 컴퓨터" 창 버튼은 없앰 (그 화면은 이제 탐색기 안에 있음)
+        var old = l.indexOf(froms[0]);
+        if (old !== -1) { l.splice(old, 1); changed = true; }
         if (changed) {
             w.writeConfig("launchers", l);
             try { w.reloadConfig(); } catch (e) { }

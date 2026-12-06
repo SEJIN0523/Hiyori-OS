@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Hiyori Files
+Name[ko]=Hiyori 탐색기
+GenericName=File Manager
+GenericName[ko]=파일 탐색기
+Comment=Browse your folders, drives and favorites
+Comment[ko]=내 컴퓨터 · 폴더 · 드라이브 · 즐겨찾기
+Exec=hiyori-files %u
+Icon=hiyori-files
+Terminal=false
+Categories=System;FileManager;Utility;
+Keywords=file;folder;explorer;computer;drive;파일;폴더;탐색기;내 컴퓨터;드라이브;
+StartupWMClass=org.hiyori.files
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Name[ko]=새 창
+Exec=hiyori-files

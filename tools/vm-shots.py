@@ -152,17 +152,23 @@ shot("74-control-res")
 keys("alt", "f4")
 time.sleep(3)
 
-# 8-1b. 내 컴퓨터 창 (폴더 · 드라이브 · 네트워크)과 독의 버튼이 바뀌었는지
-type_text("plasmawindowed org.hiyori.computer")
+# 8-1b. Hiyori 탐색기: 첫 화면(내 컴퓨터), 사진이 있는 폴더(격자 미리보기), 목록 보기, 기록
+type_text("hiyori-files")
 keys("ret")
 time.sleep(15)
-shot("76-computer")
+shot("76-files-home")
 keys("alt", "f4")
 time.sleep(3)
-type_text("cat .local/state/hiyori/dock.log")
+type_text("hiyori-files /usr/share/wallpapers/Next/contents/images")
+keys("ret")
+time.sleep(15)
+shot("76c-files-grid")
+keys("alt", "f4")
+time.sleep(3)
+type_text("cat .local/state/hiyori/files.log .local/state/hiyori/dock.log")
 keys("ret")
 time.sleep(2)
-shot("76b-dock-log")
+shot("76b-files-log")
 
 # 8-2. 노을(어둡게)로 바꾼 뒤 다시 시작: 로그인 화면 배경이 따라 바뀌는지 확인
 type_text("hiyori-theme sunset dark")

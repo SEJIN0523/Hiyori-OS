@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Hiyori OS: 사용자마다 한 번만 독의 파일 탐색기 버튼을 "내 컴퓨터"로 바꿈 (hiyori-setup이 로그인 때 따로 띄움)
+# Hiyori OS: 사용자마다 한 번만 독의 파일 탐색기 버튼을 Hiyori 탐색기로 바꿈 (hiyori-setup이 로그인 때 따로 띄움)
 # 독(plasmashell)이 뜰 때까지 최대 2분 기다립니다. 성공했을 때만 표시를 남기고, 못 했으면 다음 로그인 때 다시 시도.
 # 기록: ~/.local/state/hiyori/dock.log
 set -uo pipefail
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/hiyori"
-MARK="$STATE_DIR/dock-computer-v1"
+# v2 (2026-12-06): 내 컴퓨터 창 대신 Hiyori 탐색기로
+MARK="$STATE_DIR/dock-computer-v2"
 LOG="$STATE_DIR/dock.log"
 [ -e "$MARK" ] && exit 0
 mkdir -p "$STATE_DIR"
