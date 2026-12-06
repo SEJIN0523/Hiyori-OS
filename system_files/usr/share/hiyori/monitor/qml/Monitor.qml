@@ -12,10 +12,10 @@ import org.kde.kirigami as Kirigami
 Window {
     id: win
     property var monitor
-    readonly property var S: monitor ? monitor.settings : ({})
+    readonly property var cfg: monitor ? monitor.settings : ({})
     readonly property var st: monitor ? monitor.stats : ({})
-    readonly property var H: monitor ? monitor.hist : ({})
-    readonly property real k: S.scale || 1
+    readonly property var hs: monitor ? monitor.hist : ({})
+    readonly property real k: cfg.scale || 1
     readonly property real u: 4 * k
     readonly property color accent: Kirigami.Theme.highlightColor
     readonly property color fg: Kirigami.Theme.textColor
@@ -23,7 +23,7 @@ Window {
 
     // 보이는 항목: 고른 것 중 이 기기에 있는 것만
     readonly property var keys: {
-        const all = S.items || []
+        const all = cfg.items || []
         return all.filter(k => (k !== "gpu" || st.hasGpu) && (k !== "bat" || st.hasBattery)
                                && (k !== "temp" || (st.temp !== null && st.temp !== undefined)))
     }
@@ -37,22 +37,22 @@ Window {
         const pct = v => (v === null || v === undefined) ? NaN : v
         const norm = (arr, max) => (arr || []).map(v => isNaN(v) ? NaN : Math.min(1, v / max))
         switch (key) {
-        case "cpu": return { label: "CPU", frac: pct(st.cpu) / 100, text: st.cpu ?? "–", unit: "%", sub: "", data: norm(H.cpu, 100) }
-        case "mem": return { label: "메모리", frac: pct(st.mem) / 100, text: st.mem ?? "–", unit: "%", sub: st.memText || "", data: norm(H.mem, 100) }
+        case "cpu": return { label: "CPU", frac: pct(st.cpu) / 100, text: st.cpu ?? "–", unit: "%", sub: "", data: norm(hs.cpu, 100) }
+        case "mem": return { label: "메모리", frac: pct(st.mem) / 100, text: st.mem ?? "–", unit: "%", sub: st.memText || "", data: norm(hs.mem, 100) }
         case "gpu": return { label: "그래픽", frac: pct(st.gpu) / 100, text: st.gpu ?? "–", unit: "%",
-                             sub: st.gpuTemp ? st.gpuTemp + "°" : "", data: norm(H.gpu, 100) }
+                             sub: st.gpuTemp ? st.gpuTemp + "°" : "", data: norm(hs.gpu, 100) }
         case "temp": return { label: "온도", frac: pct(st.temp) / 100, text: st.temp ?? "–", unit: "°",
-                              sub: st.gpuTemp ? "그래픽 " + st.gpuTemp + "°" : "", data: norm(H.temp, 100) }
+                              sub: st.gpuTemp ? "그래픽 " + st.gpuTemp + "°" : "", data: norm(hs.temp, 100) }
         case "net": {
-            const m = maxOf(H.rx, 256 * 1024)
+            const m = maxOf(hs.rx, 256 * 1024)
             const short = t => (t || "").replace(" MB/s", "M").replace(" KB/s", "K").replace(" B/s", "B")
             return { label: "네트워크", frac: (st.rx || 0) / m, text: "↓" + short(st.rxText), unit: "",
-                     sub: "↑ " + (st.txText || "–"), data: norm(H.rx, m), data2: norm(H.tx, maxOf(H.tx, m)) }
+                     sub: "↑ " + (st.txText || "–"), data: norm(hs.rx, m), data2: norm(hs.tx, maxOf(hs.tx, m)) }
         }
         case "bat": {
             const s = st.batStatus === "Charging" ? "충전 중" : st.batStatus === "Discharging" ? (st.power ? st.power + "W 사용" : "")
                     : st.batStatus === "Not charging" ? "충전 멈춤" : st.batStatus === "Full" ? "완충" : ""
-            return { label: "배터리", frac: pct(st.bat) / 100, text: st.bat ?? "–", unit: "%", sub: s, data: norm(H.bat, 100) }
+            return { label: "배터리", frac: pct(st.bat) / 100, text: st.bat ?? "–", unit: "%", sub: s, data: norm(hs.bat, 100) }
         }
         }
         return { label: key, frac: 0, text: "", unit: "", sub: "", data: [] }
@@ -68,7 +68,7 @@ Window {
     // 크기가 바뀌면(보기 · 항목 · 크기) 모서리 자리로 다시 맞춤
     onWidthChanged: placeTimer.restart()
     onHeightChanged: placeTimer.restart()
-    Timer { id: placeTimer; interval: 250; onTriggered: if (win.S.corner !== "free") win.monitor.place() }
+    Timer { id: placeTimer; interval: 250; onTriggered: if (win.cfg.corner !== "free") win.monitor.place() }
 
     Rectangle {
         id: card
@@ -80,7 +80,7 @@ Window {
         color: Qt.rgba(Kirigami.Theme.backgroundColor.r, Kirigami.Theme.backgroundColor.g, Kirigami.Theme.backgroundColor.b, 0.86)
         border.width: 1
         border.color: win.tint(0.1)
-        opacity: win.S.opacity || 0.92
+        opacity: win.cfg.opacity || 0.92
 
         // 끌어서 옮기기 · 두 번 눌러 보기 바꾸기 · 오른쪽 단추로 설정
         MouseArea {
@@ -91,7 +91,7 @@ Window {
             onPressed: mouse => { start = Qt.point(mouse.x, mouse.y) }
             onPositionChanged: mouse => {
                 if ((mouse.buttons & Qt.LeftButton) && Math.abs(mouse.x - start.x) + Math.abs(mouse.y - start.y) > 4) {
-                    if (win.S.corner !== "free") win.monitor.set("corner", "free")   // 직접 옮기면 모서리 고정을 풂
+                    if (win.cfg.corner !== "free") win.monitor.set("corner", "free")   // 직접 옮기면 모서리 고정을 풂
                     win.startSystemMove()
                 }
             }
@@ -99,7 +99,7 @@ Window {
             onDoubleClicked: mouse => {
                 if (mouse.button !== Qt.LeftButton) return
                 const order = ["rings", "graphs", "line"]
-                win.monitor.set("view", order[(order.indexOf(win.S.view) + 1) % order.length])
+                win.monitor.set("view", order[(order.indexOf(win.cfg.view) + 1) % order.length])
             }
         }
         HoverHandler { id: hover }
@@ -107,7 +107,7 @@ Window {
         Loader {
             id: body
             anchors.centerIn: parent
-            sourceComponent: win.S.view === "graphs" ? graphsView : win.S.view === "line" ? lineView : ringsView
+            sourceComponent: win.cfg.view === "graphs" ? graphsView : win.cfg.view === "line" ? lineView : ringsView
         }
 
         // 마우스를 올리면 오른쪽 위에 ⚙ · ✕

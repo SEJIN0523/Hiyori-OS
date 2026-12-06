@@ -10,12 +10,12 @@ import org.kde.kirigami as Kirigami
 Window {
     id: sw
     property var monitor
-    readonly property var S: monitor ? monitor.settings : ({})
+    readonly property var cfg: monitor ? monitor.settings : ({})
     function open() { show(); raise(); requestActivate() }
-    function has(key) { return (S.items || []).indexOf(key) !== -1 }
+    function has(key) { return (cfg.items || []).indexOf(key) !== -1 }
     function toggleItem(key, on) {
         const order = ["cpu", "mem", "gpu", "temp", "net", "bat"]
-        const cur = S.items || []
+        const cur = cfg.items || []
         const next = order.filter(k => k === key ? on : cur.indexOf(k) !== -1)
         if (next.length > 0) monitor.set("items", next)
     }
@@ -58,7 +58,7 @@ Window {
         Choice {
             Layout.fillWidth: true
             options: [["rings", "원형"], ["graphs", "그래프"], ["line", "한 줄"]]
-            current: sw.S.view
+            current: sw.cfg.view
             onPicked: v => sw.monitor.set("view", v)
         }
         QQC2.Label { text: "위젯을 두 번 누르면 보기가 차례로 바뀝니다"; font.pointSize: Kirigami.Theme.smallFont.pointSize; opacity: 0.6 }
@@ -86,7 +86,7 @@ Window {
                 id: op
                 Layout.fillWidth: true
                 from: 0.35; to: 1.0; stepSize: 0.05
-                value: sw.S.opacity || 0.92
+                value: sw.cfg.opacity || 0.92
                 onMoved: sw.monitor.set("opacity", Math.round(value * 100) / 100)
             }
             QQC2.Label { text: Math.round(op.value * 100) + "%"; Layout.preferredWidth: Kirigami.Units.gridUnit * 2.2 }
@@ -96,7 +96,7 @@ Window {
         Choice {
             Layout.fillWidth: true
             options: [[0.85, "작게"], [1.0, "보통"], [1.25, "크게"]]
-            current: sw.S.scale
+            current: sw.cfg.scale
             onPicked: v => sw.monitor.set("scale", v)
         }
 
@@ -104,11 +104,11 @@ Window {
         Choice {
             Layout.fillWidth: true
             options: [["tl", "왼쪽 위"], ["tr", "오른쪽 위"], ["bl", "왼쪽 아래"], ["br", "오른쪽 아래"]]
-            current: sw.S.corner
+            current: sw.cfg.corner
             onPicked: v => sw.monitor.set("corner", v)
         }
         QQC2.Label {
-            text: sw.S.corner === "free" ? "직접 옮긴 자리에 있습니다 · 모서리를 누르면 다시 붙습니다" : "위젯을 끌어 옮기면 원하는 자리에 둘 수 있습니다"
+            text: sw.cfg.corner === "free" ? "직접 옮긴 자리에 있습니다 · 모서리를 누르면 다시 붙습니다" : "위젯을 끌어 옮기면 원하는 자리에 둘 수 있습니다"
             font.pointSize: Kirigami.Theme.smallFont.pointSize; opacity: 0.6
             Layout.fillWidth: true; wrapMode: Text.Wrap
         }
@@ -117,19 +117,19 @@ Window {
         Choice {
             Layout.fillWidth: true
             options: [[1, "1초"], [2, "2초"], [5, "5초"]]
-            current: sw.S.interval
+            current: sw.cfg.interval
             onPicked: v => sw.monitor.set("interval", v)
         }
 
         QQC2.Switch {
             Layout.topMargin: Kirigami.Units.smallSpacing
             text: "항상 위에 (다른 창에 가려지지 않게)"
-            checked: !!sw.S.above
+            checked: !!sw.cfg.above
             onToggled: sw.monitor.set("above", checked)
         }
         QQC2.Switch {
             text: "로그인하면 자동으로 띄우기"
-            checked: !!sw.S.autostart
+            checked: !!sw.cfg.autostart
             onToggled: sw.monitor.set("autostart", checked)
         }
 
