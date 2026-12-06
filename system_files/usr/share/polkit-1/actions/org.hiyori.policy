@@ -20,6 +20,20 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/hiyori/battery-set</annotate>
   </action>
 
+  <action id="org.hiyori.disk.prepare">
+    <description>Prepare an unused internal disk as a data drive</description>
+    <description xml:lang="ko">안 쓰는 내장 디스크를 자료 드라이브로 준비 (내용 지움)</description>
+    <message>Authentication is required to erase and prepare this disk</message>
+    <message xml:lang="ko">디스크를 지우고 자료 드라이브로 준비하려면 인증이 필요합니다</message>
+    <icon_name>hiyori</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/hiyori/disk-prepare</annotate>
+  </action>
+
   <action id="org.hiyori.login-wallpaper.set">
     <description>Change the login screen wallpaper</description>
     <description xml:lang="ko">로그인 화면 배경 변경</description>

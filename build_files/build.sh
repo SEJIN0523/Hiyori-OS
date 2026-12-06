@@ -402,7 +402,7 @@ chmod +x /usr/bin/hiyori-files /usr/bin/hiyori-battery /usr/bin/hiyori-setup /us
     /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify \
     /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
     /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/login-wallpaper /usr/libexec/hiyori/places \
-    /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-battery /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once /usr/libexec/hiyori/computer /usr/libexec/hiyori/trash-clean
+    /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-battery /usr/libexec/hiyori/disk-prepare /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once /usr/libexec/hiyori/computer /usr/libexec/hiyori/trash-clean
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/login-screens
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/computer
 # Hiyori 탐색기: 파이썬 문법과, QML 화면이 쓰는 Qt 모듈을 PySide6로 불러올 수 있는지
@@ -418,13 +418,13 @@ install -Dm644 /usr/share/hiyori/dbus/org.freedesktop.FileManager1.service /usr/
 grep -l "Name=org.freedesktop.FileManager1" /usr/share/dbus-1/services/*.service
 test -f /usr/share/hiyori/files/qml/Main.qml
 test -x /usr/bin/hiyori-files
-python3 -m py_compile /usr/libexec/hiyori/cc-battery && rm -rf /usr/libexec/hiyori/__pycache__
+python3 -m py_compile /usr/libexec/hiyori/cc-battery /usr/libexec/hiyori/disk-prepare && rm -rf /usr/libexec/hiyori/__pycache__
 for f in /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once; do bash -n "$f"; done
 # 관리자 권한 도우미의 정책 파일이 올바른 XML인지 확인
 python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" /usr/share/polkit-1/actions/org.hiyori.policy
 # 도구들이 쓰는 명령이 이미지에 있는지 확인
 for c in flatpak notify-send rpm-ostree jq sha256sum kdialog kreadconfig6 plasma-apply-lookandfeel plasma-apply-wallpaperimage \
-         plasmawindowed busctl pkexec dbus-send konsole plasma-systemmonitor systemsettings kdeconnect-cli mangohud lsblk udisksctl dolphin kwriteconfig6 systemd-run setsid; do
+         plasmawindowed busctl pkexec dbus-send konsole plasma-systemmonitor systemsettings kdeconnect-cli mangohud lsblk udisksctl sfdisk wipefs mkfs.btrfs blkid dolphin kwriteconfig6 systemd-run setsid; do
     command -v "$c" >/dev/null || { echo "필요한 명령 없음: $c"; exit 1; }
 done
 systemctl enable hiyori-grub-hide-menu.service    # 부팅 메뉴 숨김 (Esc/Shift로 표시)

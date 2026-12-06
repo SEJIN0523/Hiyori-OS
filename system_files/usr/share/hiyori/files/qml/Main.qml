@@ -1539,6 +1539,27 @@ QQC2.ApplicationWindow {
     // 다른 앱으로 열기
     OpenWith { id: openWith; app: win }
 
+    // 새 디스크 준비 확인: 지운다는 것을 분명히 알리고, 관리자 암호 창이 한 번 더 확인
+    function askPrepare(d) { prepareDialog.drive = d; prepareDialog.open() }
+    QQC2.Dialog {
+        id: prepareDialog
+        property var drive: ({})
+        anchors.centerIn: parent
+        modal: true
+        title: "디스크 사용 준비"
+        width: Math.min(win.width - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 24)
+        standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+        QQC2.Label {
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: (prepareDialog.drive.title || "") + " (" + win.sizeText(prepareDialog.drive.size || 0) + ")를 '자료' 드라이브로 준비합니다.\n\n"
+                + "• 이 디스크의 내용은 모두 지워지고 되돌릴 수 없습니다.\n"
+                + "• 켤 때마다 자동으로 연결되고, 내 계정에서 바로 쓸 수 있습니다.\n\n"
+                + "확인을 누르면 관리자 암호를 묻습니다."
+        }
+        onAccepted: { win.say("준비하는 중…"); win.fs.prepareDisk(prepareDialog.drive.device) }
+    }
+
     QQC2.Dialog {
         id: confirmDialog
         anchors.centerIn: parent

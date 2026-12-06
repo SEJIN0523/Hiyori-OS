@@ -8,6 +8,8 @@ Rectangle {
     property var app
     id: dt
     property var d
+    // 연결에 실패한 내장 디스크 (다른 컴퓨터 · 예전 설치의 조각 등) → '사용 준비' 버튼을 보여 줌
+    property bool mountFailed: false
     readonly property real used: d.mounted && d.size > 0 ? Math.max(0, Math.min(1, 1 - d.avail / d.size)) : 0
     Layout.fillWidth: true
     Layout.preferredWidth: 1
@@ -21,8 +23,13 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         onClicked: {
             if (dt.d.mounted) { app.go(dt.d.path); return }
+            if (dt.d.blank) { app.askPrepare(dt.d); return }
             const p = app.fs.mount(dt.d.device)
-            if (p !== "") app.go(p); else app.say("연결하지 못했습니다")
+            if (p !== "") { app.go(p); return }
+            if (dt.d.preparable) {
+                dt.mountFailed = true
+                app.say("열 수 없는 디스크입니다 · 새로 쓰려면 '사용 준비'를 누르세요")
+            } else app.say("연결하지 못했습니다")
         }
     }
     RowLayout {
@@ -60,10 +67,19 @@ Rectangle {
                 }
             }
             QQC2.Label {
-                text: dt.d.mounted ? app.sizeText(dt.d.avail) + " 사용 가능 / " + app.sizeText(dt.d.size) : app.sizeText(dt.d.size) + " · 연결 안 됨 (누르면 엽니다)"
+                text: dt.d.mounted ? app.sizeText(dt.d.avail) + " 사용 가능 / " + app.sizeText(dt.d.size)
+                    : dt.d.blank ? app.sizeText(dt.d.size) + " · 비어 있음 (준비하면 자료 드라이브로 씁니다)"
+                    : dt.mountFailed ? app.sizeText(dt.d.size) + " · 열 수 없음 (예전 설치의 조각 등)"
+                    : app.sizeText(dt.d.size) + " · 연결 안 됨 (누르면 엽니다)"
                 font.pointSize: Kirigami.Theme.smallFont.pointSize
                 opacity: 0.75
             }
+        }
+        QQC2.Button {
+            visible: !dt.d.mounted && dt.d.preparable && (dt.d.blank || dt.mountFailed)
+            text: "사용 준비"
+            highlighted: true
+            onClicked: app.askPrepare(dt.d)
         }
         QQC2.Button {
             visible: dt.d.kind === "usb"

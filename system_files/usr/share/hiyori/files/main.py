@@ -986,6 +986,28 @@ class Fs(QObject):
         return ""
 
     @Slot(str)
+    def prepareDisk(self, device):
+        """안 쓰는 내장 디스크를 '자료' 드라이브로 (관리자 암호 창 → disk-prepare)"""
+        p = QProcess(self)
+        self.jobs.append(p)
+
+        def done(_code, _status):
+            out = bytes(p.readAllStandardOutput()).decode(errors="replace").strip().splitlines()
+            last = out[-1] if out else ""
+            if last.startswith("ok "):
+                self.jobFinished.emit("prepare", True, "자료 드라이브를 준비했습니다 · 켤 때마다 자동으로 연결됩니다")
+            elif last.startswith("error "):
+                self.jobFinished.emit("prepare", False, "준비하지 못했습니다: " + last[6:])
+            else:
+                self.jobFinished.emit("prepare", False, "취소했습니다")
+            _log(f"prepare {device}: {out[-3:]} {bytes(p.readAllStandardError()).decode(errors='replace')[-300:]}")
+            self.jobs.remove(p)
+            p.deleteLater()
+
+        p.finished.connect(done)
+        p.start("pkexec", ["/usr/libexec/hiyori/disk-prepare", device])
+
+    @Slot(str)
     def eject(self, disk):
         p = QProcess(self)
         self.jobs.append(p)

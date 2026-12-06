@@ -105,6 +105,13 @@ def drives():
         mps = [m for m in (node.get("mountpoints") or []) if m]
         size = int(node.get("size") or 0)
         keep = bool(fstype) and fstype not in SKIP_FS
+        # 아무것도 없는 내장 디스크 · 파티션 (새 디스크): '사용 준비' 버튼과 함께 보임
+        tran0 = (disk or {}).get("tran") or ""
+        internal = not (tran0 == "usb" or (disk or {}).get("rm") or (disk or {}).get("hotplug"))
+        blank = (not fstype and internal and size >= 2 * GIB and not node.get("children")
+                 and node.get("type") in ("disk", "part")
+                 and not SKIP_PARTTYPE.search(node.get("parttypename") or ""))
+        keep = keep or blank
         if keep and SKIP_PARTTYPE.search(node.get("parttypename") or ""):
             keep = False
         if keep and any(m.startswith(("/boot", "/efi", "[SWAP]")) for m in mps):
@@ -121,6 +128,8 @@ def drives():
             model = ((disk or {}).get("model") or "").strip()
             if system:
                 title = "시스템"
+            elif blank:
+                title = "새 디스크"
             elif label:
                 title = label
             elif usb and model:
@@ -145,6 +154,8 @@ def drives():
                 "fs": FSNAME.get(fstype, fstype or "") + (f" · 디스크 {members[node['uuid']]}개 묶음"
                                                          if members.get(node.get("uuid") or "", 0) > 1 else ""),
                 "bus": TRAN.get(tran, ""),
+                "blank": blank,                       # 비어 있음 → '사용 준비'
+                "preparable": internal and not system and not mps,
             })
         for child in node.get("children") or []:
             walk(child, disk)
