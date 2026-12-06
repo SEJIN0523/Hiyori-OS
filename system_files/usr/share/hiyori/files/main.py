@@ -176,7 +176,8 @@ class Fs(QObject):
         free = ""
         try:
             du = shutil.disk_usage(path)
-            free = human_size(du.free) + " 남음"
+            if du.free > 0:          # 읽기 전용 시스템 영역(/usr 등)은 0으로 나오므로 안 보임
+                free = human_size(du.free) + " 남음"
         except OSError:
             pass
         return {"ok": True, "error": "", "entries": entries, "free": free}

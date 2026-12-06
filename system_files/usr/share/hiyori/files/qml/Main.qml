@@ -214,20 +214,20 @@ QQC2.ApplicationWindow {
     Shortcut { sequence: "Backspace"; enabled: !win.typing; onActivated: win.goBack() }
     Shortcut { sequences: ["Return", "Enter"]; enabled: !win.typing && win.inFolder
         onActivated: { const s = win.selected(); if (s.length === 1) win.activate(s[0]); else for (const e of s) if (!e.dir) win.fs.openFile(e.path) } }
-    Shortcut { sequence: StandardKey.Copy; enabled: !win.typing && win.inFolder; onActivated: win.copySel(false) }
-    Shortcut { sequence: StandardKey.Cut; enabled: !win.typing && win.inFolder; onActivated: win.copySel(true) }
-    Shortcut { sequence: StandardKey.Paste; enabled: !win.typing && win.inFolder; onActivated: win.paste(win.tab.path) }
-    Shortcut { sequence: StandardKey.SelectAll; enabled: !win.typing && win.inFolder; onActivated: win.selectAll() }
+    Shortcut { sequences: [StandardKey.Copy]; enabled: !win.typing && win.inFolder; onActivated: win.copySel(false) }
+    Shortcut { sequences: [StandardKey.Cut]; enabled: !win.typing && win.inFolder; onActivated: win.copySel(true) }
+    Shortcut { sequences: [StandardKey.Paste]; enabled: !win.typing && win.inFolder; onActivated: win.paste(win.tab.path) }
+    Shortcut { sequences: [StandardKey.SelectAll]; enabled: !win.typing && win.inFolder; onActivated: win.selectAll() }
     Shortcut { sequence: "Delete"; enabled: !win.typing && win.inFolder; onActivated: win.trashSel() }
     Shortcut { sequence: "F2"; enabled: !win.typing && win.inFolder
         onActivated: { const s = win.selected(); if (s.length === 1) win.askName("rename", s[0].path, s[0].name) } }
     Shortcut { sequence: "Ctrl+Shift+N"; enabled: win.inFolder; onActivated: win.askName("mkdir", win.tab.path, "새 폴더") }
     Shortcut { sequences: ["F5", StandardKey.Refresh]; onActivated: win.refresh() }
     Shortcut { sequence: "Ctrl+H"; onActivated: { prefs.showHidden = !prefs.showHidden; win.refresh() } }
-    Shortcut { sequence: StandardKey.Find; enabled: win.inFolder; onActivated: searchField.forceActiveFocus() }
+    Shortcut { sequences: [StandardKey.Find]; enabled: win.inFolder; onActivated: searchField.forceActiveFocus() }
     Shortcut { sequence: "Ctrl+L"; enabled: win.inFolder; onActivated: { win.editingPath = true; pathField.text = win.tab.path; pathField.forceActiveFocus(); pathField.selectAll() } }
-    Shortcut { sequence: StandardKey.AddTab; onActivated: win.newTab(win.inFolder ? win.tab.path : "computer:") }
-    Shortcut { sequence: StandardKey.Close; onActivated: win.closeTab(win.cur) }
+    Shortcut { sequences: [StandardKey.AddTab]; onActivated: win.newTab(win.inFolder ? win.tab.path : "computer:") }
+    Shortcut { sequences: [StandardKey.Close]; onActivated: win.closeTab(win.cur) }
     Shortcut { sequence: "Escape"; enabled: !win.typing; onActivated: win.clearSel() }
 
     // ---------- 작은 부품 ----------
