@@ -15,6 +15,8 @@ fi
 # 전원 프로필 (KDE 전원 위젯과 같은 시스템 기능)
 prof=$(busctl get-property net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile 2>/dev/null | sed -E 's/^s "(.*)"$/\1/')
 case "$prof" in power-saver) power=save ;; performance) power=perf ;; *) power=balanced ;; esac
+# "가볍게": 균형이 hiyori-light 프로필로 연결돼 있을 때
+[ "$power" = balanced ] && grep -q '^balanced=hiyori-light' /etc/tuned/ppd.conf 2>/dev/null && power=light
 
 # 배터리 보호 / 잔량 (데스크톱에서는 unsupported)
 battery=$(/usr/bin/bash /usr/bin/hiyori-battery raw 2>/dev/null || echo unsupported)

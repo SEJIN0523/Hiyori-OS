@@ -1266,7 +1266,7 @@ PlasmoidItem {
                     Layout.margins: root.unit * 3
                     spacing: root.unit * 2
                     Segmented {
-                        options: [["save", "절전"], ["balanced", "균형"], ["perf", "성능"]]
+                        options: [["save", "절전"], ["light", "가볍게"], ["balanced", "균형"], ["perf", "성능"]]
                         current: root.st.power
                         onPicked: key => root.setPower(key)
                     }
@@ -1276,7 +1276,8 @@ PlasmoidItem {
                         wrapMode: Text.Wrap
                         font.pointSize: Kirigami.Theme.smallFont.pointSize
                         opacity: 0.6
-                        text: root.st.power === "save" ? "전력을 아끼고 조용하게"
+                        text: root.st.power === "save" ? "최대 절약 · CPU와 그래픽을 낮게 묶어 둠 (영상 · 문서용)"
+                            : root.st.power === "light" ? "성능을 살짝 낮추고 배터리 · 발열을 아낌 · 평소 작업은 거의 그대로"
                             : root.st.power === "perf" ? "빠른 반응 우선 · 게임할 때"
                             : "평소 사용에 맞춘 기본값"
                     }

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Hiyori OS: "가볍게" 모드 켜기/끄기 (pkexec로 root 실행) — 정책: org.hiyori.power.light
+#   on : KDE 전원 프로필 "균형"을 hiyori-light 프로필로 연결 (전원 연결 · 배터리 모두)
+#   off: 원래대로 (전원 연결 balanced, 배터리 balanced-battery)
+# tuned-ppd 설정(/etc/tuned/ppd.conf)의 [profiles] · [battery] 안의 balanced= 줄만 바꾸고 tuned-ppd를 다시 시작합니다.
+set -euo pipefail
+CONF=/etc/tuned/ppd.conf
+[ -f "$CONF" ] || { echo "error ppd.conf 없음"; exit 1; }
+case "${1:-}" in
+    on)  ac=hiyori-light; batt=hiyori-light ;;
+    off) ac=balanced
+         batt=balanced-battery
+         [ -d /usr/lib/tuned/profiles/balanced-battery ] || [ -d /usr/lib/tuned/balanced-battery ] || batt=balanced ;;
+    *) echo "usage: power-light on|off" >&2; exit 2 ;;
+esac
+tmp=$(mktemp)
+awk -v ac="$ac" -v batt="$batt" '
+    /^\[/ { sec = $0; if (sec == "[battery]") seen_b = 1 }
+    sec == "[profiles]" && /^balanced=/ { print "balanced=" ac; next }
+    sec == "[battery]"  && /^balanced=/ { print "balanced=" batt; done_b = 1; next }
+    { print }
+    END { if (!done_b) { if (!seen_b) print "[battery]"; print "balanced=" batt } }
+' "$CONF" > "$tmp"
+cat "$tmp" > "$CONF"
+rm -f "$tmp"
+systemctl restart tuned-ppd.service
+echo ok

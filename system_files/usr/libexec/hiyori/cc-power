@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
-# Hiyori OS: 전원 모드 변경 (save / balanced / perf)
+# Hiyori OS: 전원 모드 변경 (save / light / balanced / perf)
+# light(가볍게)는 KDE의 "균형"을 hiyori-light 프로필로 바꿔 연결한 것 (power-light, 관리자 확인 없이 바로)
 # KDE 전원 위젯과 같은 시스템 기능(power-profiles D-Bus, tuned-ppd)을 사용 — 활성 세션은 권한 불필요
 set -euo pipefail
+light_on() { grep -q '^balanced=hiyori-light' /etc/tuned/ppd.conf 2>/dev/null; }
 case "${1:-}" in
     save)     p=power-saver ;;
-    balanced) p=balanced ;;
+    light)    p=balanced; light_on || pkexec /usr/libexec/hiyori/power-light on >/dev/null ;;
+    balanced) p=balanced; ! light_on || pkexec /usr/libexec/hiyori/power-light off >/dev/null ;;
     perf)     p=performance ;;
-    *) echo "usage: cc-power save|balanced|perf" >&2; exit 2 ;;
+    *) echo "usage: cc-power save|light|balanced|perf" >&2; exit 2 ;;
 esac
+# tuned-ppd를 다시 시작한 직후에는 D-Bus 이름이 잠깐 없을 수 있어 몇 번 시도
+for _ in 1 2 3 4 5; do
+    busctl set-property net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile s "$p" 2>/dev/null && exit 0
+    sleep 1
+done
 busctl set-property net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile s "$p"

@@ -507,3 +507,6 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - 가상 PC 확인: 관리 패널 자원 · 시스템 탭, 자원 위젯 원형 · 그래프 · 한 줄 모두 정상. 패널의 자원 위젯 줄 아이콘이 흰 네모로 보여 단색 아이콘으로 바꿈.
 - 자원 위젯 '보일 항목'이 안 빠지던 것: QML 배열이 QJSValue로 넘어와 저장에 실패 → 목록 전용 setItems(QVariantList) 슬롯, set()도 QJSValue를 풀어서 저장. 보기를 바꾸면 체크가 되살아나던 것도 같은 원인.
 - 자원 위젯 설정에 '적용' 단추: 바꾼 값은 초안에 모았다가 적용(창 유지) · 완료(적용 후 닫기) 때 반영, 그냥 닫으면 버림. 보기 · 크기 등 고르기 단추가 다시 누르면 꺼지던 것도 고침.
+- **전원 "가볍게" 모드** (갤럭시의 '가볍게'처럼): 관리 패널 전원이 절전 · 가볍게 · 균형 · 성능 4칸.
+  가볍게 = KDE의 "균형"을 tuned 프로필 hiyori-light(balanced-battery 위에 CPU 부스트 끔 + EPP balance_power)로 연결.
+  `power-light on|off`(pkexec, 확인 창 없음)가 /etc/tuned/ppd.conf의 balanced= 줄을 바꾸고 tuned-ppd를 다시 시작. cc-status는 power=light로 알림.

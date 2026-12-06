@@ -342,6 +342,11 @@ if [ -n "$POWERSAVE_CONF" ] && [ -f "$PPD_CONF" ] && grep -q '^power-saver=power
     install -Dm644 /ctx/tuned/hiyori-powersave/tuned.conf "$TUNED_DIR/hiyori-powersave/tuned.conf"
     sed -i 's/^power-saver=powersave$/power-saver=hiyori-powersave/' "$PPD_CONF"
     echo "강력 절전 모드 연결: $TUNED_DIR/hiyori-powersave"
+    # "가볍게" 모드 프로필 (관리 패널에서 고르면 "균형"이 이 프로필로 연결됨: /usr/libexec/hiyori/power-light)
+    install -Dm644 /ctx/tuned/hiyori-light/tuned.conf "$TUNED_DIR/hiyori-light/tuned.conf"
+    # 배터리용 균형 프로필이 있으면 그 위에 얹음 (화면 · USB 절전 등 배터리 설정을 그대로 물려받도록)
+    [ -d "$TUNED_DIR/balanced-battery" ] && sed -i 's/^include=balanced$/include=balanced-battery/' "$TUNED_DIR/hiyori-light/tuned.conf"
+    grep '^include=' "$TUNED_DIR/hiyori-light/tuned.conf"
 else
     echo "전원 프로필 구성이 예상과 달라 강력 절전 모드는 건너뜀"
 fi
@@ -401,7 +406,7 @@ grep -q 'plymouth/script.so' /tmp/initrd.txt || { echo "initramfs에 plymouth sc
 chmod +x /usr/bin/hiyori-files /usr/bin/hiyori-monitor /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme \
     /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify \
     /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
-    /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/login-wallpaper /usr/libexec/hiyori/places \
+    /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/power-light /usr/libexec/hiyori/login-wallpaper /usr/libexec/hiyori/places \
     /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-battery /usr/libexec/hiyori/disk-prepare /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once /usr/libexec/hiyori/computer /usr/libexec/hiyori/trash-clean
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/login-screens
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/computer

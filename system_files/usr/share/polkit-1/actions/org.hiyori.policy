@@ -20,6 +20,20 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/hiyori/battery-set</annotate>
   </action>
 
+  <action id="org.hiyori.power.light">
+    <description>Switch the light power mode</description>
+    <description xml:lang="ko">가볍게 전원 모드 켜기/끄기</description>
+    <message>Authentication is required to change the power mode</message>
+    <message xml:lang="ko">전원 모드를 바꾸려면 인증이 필요합니다</message>
+    <icon_name>hiyori</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/hiyori/power-light</annotate>
+  </action>
+
   <action id="org.hiyori.disk.prepare">
     <description>Prepare an unused internal disk as a data drive</description>
     <description xml:lang="ko">안 쓰는 내장 디스크를 자료 드라이브로 준비 (내용 지움)</description>
