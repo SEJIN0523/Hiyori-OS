@@ -8,6 +8,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import QtQuick.Window
 import QtQuick.Controls as QQC2
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents3
@@ -936,7 +937,11 @@ PlasmoidItem {
             QQC2.ScrollView {
                 id: tabScroll
                 Layout.fillWidth: true
-                Layout.preferredHeight: Kirigami.Units.gridUnit * 27
+                // 화면 높이에 맞춤: 노트북처럼 낮은 화면에서는 작게 떠서 독을 가리거나 화면 가운데로 밀려나지 않음
+                // (화면의 약 58%에서 머리 · 탭 막대 자리를 뺀 만큼, 최소 14줄 · 최대 27줄)
+                Layout.preferredHeight: Math.max(Kirigami.Units.gridUnit * 14,
+                                                 Math.min(Kirigami.Units.gridUnit * 27,
+                                                          Screen.height * 0.58 - Kirigami.Units.gridUnit * 7))
                 Layout.minimumHeight: Kirigami.Units.gridUnit * 10
                 Layout.fillHeight: true
                 contentWidth: availableWidth
