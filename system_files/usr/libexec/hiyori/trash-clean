@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Hiyori OS: 휴지통에서 오래된 항목 비우기 (Hiyori 탐색기 휴지통 화면에서 켠 경우만, 로그인 때 hiyori-setup이 부름)
+~/.config/hiyori/trash-autoclean 에 적힌 일수(기본 30)보다 먼저 버린 항목을 영구히 지웁니다."""
+import datetime
+import os
+import shutil
+import urllib.parse
+from pathlib import Path
+
+home = Path.home()
+flag = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "hiyori" / "trash-autoclean"
+trash = Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share") / "Trash"
+if not flag.exists() or not (trash / "info").is_dir():
+    raise SystemExit(0)
+try:
+    days = max(1, int(flag.read_text().strip() or "30"))
+except ValueError:
+    days = 30
+limit = datetime.datetime.now() - datetime.timedelta(days=days)
+removed = 0
+for ti in (trash / "info").glob("*.trashinfo"):
+    when = None
+    try:
+        for line in ti.read_text(encoding="utf-8").splitlines():
+            if line.startswith("DeletionDate="):
+                when = datetime.datetime.fromisoformat(line[13:])
+    except (OSError, ValueError):
+        continue
+    if when is None or when > limit:
+        continue
+    item = trash / "files" / ti.name[: -len(".trashinfo")]
+    try:
+        if item.is_dir() and not item.is_symlink():
+            shutil.rmtree(item)
+        elif item.exists() or item.is_symlink():
+            item.unlink()
+        ti.unlink()
+        removed += 1
+    except OSError:
+        pass
+if removed:
+    (trash / "directorysizes").unlink(missing_ok=True)

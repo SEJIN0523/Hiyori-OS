@@ -67,6 +67,10 @@ fi
 # 2-2) "폴더에서 보기"는 이미지에서 Hiyori 탐색기로 연결됨 (/usr/share/dbus-1/services). 예전에 둔 사용자 쪽 파일은 정리
 rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.freedesktop.FileManager1.service"
 
+# 2-3) 휴지통 자동 비우기 (탐색기 휴지통 화면에서 켰을 때만, 뒤에서)
+[ -e "${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/trash-autoclean" ] \
+    && { setsid -f /usr/bin/python3 /usr/libexec/hiyori/trash-clean >/dev/null 2>&1 || true; }
+
 # 3) 게임 화면 위 성능 표시(MangoHud): 로그인마다 뒤에서 확인 (Steam이 나중에 설치돼도 다음 로그인 때 준비됨)
 systemd-run --user --collect --quiet --unit="hiyori-game-overlay-$$" /usr/bin/bash /usr/libexec/hiyori/game-overlay \
     || setsid -f /usr/bin/bash /usr/libexec/hiyori/game-overlay >/dev/null 2>&1 || true

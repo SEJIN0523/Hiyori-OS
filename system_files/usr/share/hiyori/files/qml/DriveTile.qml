@@ -1,0 +1,74 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+
+// Hiyori 탐색기: 내 컴퓨터 화면의 드라이브 칸 (용량 막대 · 연결 · 꺼내기)
+Rectangle {
+    property var app
+    id: dt
+    property var d
+    readonly property real used: d.mounted && d.size > 0 ? Math.max(0, Math.min(1, 1 - d.avail / d.size)) : 0
+    Layout.fillWidth: true
+    Layout.preferredWidth: 1
+    implicitHeight: dtRow.implicitHeight + app.unit * 6
+    radius: app.unit * 3
+    color: app.tint(dtMouse.pressed ? 0.1 : dtMouse.containsMouse ? 0.07 : 0.045)
+    MouseArea {
+        id: dtMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: {
+            if (dt.d.mounted) { app.go(dt.d.path); return }
+            const p = app.fs.mount(dt.d.device)
+            if (p !== "") app.go(p); else app.say("연결하지 못했습니다")
+        }
+    }
+    RowLayout {
+        id: dtRow
+        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: app.unit * 4; rightMargin: app.unit * 4 }
+        spacing: app.unit * 3
+        Rectangle {
+            implicitWidth: Kirigami.Units.gridUnit * 2; implicitHeight: implicitWidth
+            radius: width * 0.3
+            color: Kirigami.Theme.highlightColor
+            Kirigami.Icon {
+                anchors.centerIn: parent
+                width: parent.width * 0.58; height: width
+                source: dt.d.kind === "usb" ? "drive-removable-media-usb" : dt.d.kind === "system" ? "drive-harddisk-root" : "drive-harddisk"
+                isMask: true
+                color: Kirigami.Theme.highlightedTextColor
+            }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: app.unit
+            RowLayout {
+                QQC2.Label { Layout.fillWidth: true; text: dt.d.title; font.weight: Font.Medium; elide: Text.ElideRight }
+                QQC2.Label { text: [dt.d.bus, dt.d.fs].filter(t => t).join(" · "); opacity: 0.55; font.pointSize: Kirigami.Theme.smallFont.pointSize }
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                visible: dt.d.mounted
+                implicitHeight: 6
+                radius: 3
+                color: app.tint(0.09)
+                Rectangle {
+                    width: Math.max(height, parent.width * dt.used); height: parent.height; radius: 3
+                    color: dt.used > 0.9 ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.highlightColor
+                }
+            }
+            QQC2.Label {
+                text: dt.d.mounted ? app.sizeText(dt.d.avail) + " 사용 가능 / " + app.sizeText(dt.d.size) : app.sizeText(dt.d.size) + " · 연결 안 됨 (누르면 엽니다)"
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                opacity: 0.75
+            }
+        }
+        QQC2.Button {
+            visible: dt.d.kind === "usb"
+            text: "꺼내기"
+            onClicked: { app.say("꺼내는 중…"); app.fs.eject(dt.d.disk) }
+        }
+    }
+}

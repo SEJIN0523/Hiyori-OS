@@ -85,6 +85,77 @@ def when_text(ts):
     return f"{d.year}. {d.month}. {d.day}."
 
 
+def friendly(err):
+    """OS 오류를 알기 쉬운 한 줄로"""
+    import errno
+    code = getattr(err, "errno", None)
+    return {
+        errno.EACCES: "권한이 없습니다 (시스템 폴더이거나 다른 사용자의 것일 수 있어요)",
+        errno.EPERM: "이 항목은 바꿀 수 없습니다 (권한 없음)",
+        errno.EROFS: "읽기 전용 영역이라 바꿀 수 없습니다 (시스템 영역)",
+        errno.ENOSPC: "저장 공간이 부족합니다",
+        errno.ENOENT: "항목을 찾을 수 없습니다 (이미 옮겨졌거나 지워졌어요)",
+        errno.EEXIST: "같은 이름이 이미 있습니다",
+        errno.ENOTEMPTY: "폴더가 비어 있지 않습니다",
+        errno.ENAMETOOLONG: "이름이 너무 깁니다",
+        errno.EXDEV: "다른 드라이브로는 이름만 바꿀 수 없습니다",
+    }.get(code, getattr(err, "strerror", None) or str(err))
+
+
+# 파일 종류 묶음 (종류 칩 · 색 배지)
+CATEGORY_EXT = {
+    "doc": {"pdf", "hwp", "hwpx", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "epub"},
+    "code": {"py", "js", "ts", "qml", "c", "h", "cpp", "rs", "go", "java", "sh", "json", "yml", "yaml", "toml", "html", "css", "xml"},
+}
+
+
+def category(name, mime_name, is_dir):
+    if is_dir:
+        return "folder"
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if archive.kind_of(name):
+        return "archive"
+    top = mime_name.split("/", 1)[0]
+    if top in ("image", "video", "audio"):
+        return top
+    for cat, exts in CATEGORY_EXT.items():
+        if ext in exts:
+            return cat
+    if top == "text":
+        return "doc"
+    return "other"
+
+
+def date_group(ts):
+    d = datetime.date.fromtimestamp(ts)
+    today = datetime.date.today()
+    if d == today:
+        return "오늘"
+    if d == today - datetime.timedelta(days=1):
+        return "어제"
+    if (today - d).days < 7:
+        return "이번 주"
+    if d.year == today.year and d.month == today.month:
+        return "이번 달"
+    if d.year == today.year:
+        return f"{d.month}월"
+    return f"{d.year}년"
+
+
+THUMB_DIRS = [HOME / ".cache/thumbnails/large", HOME / ".cache/thumbnails/normal", HOME / ".cache/thumbnails/x-large"]
+
+
+def cached_thumb(full):
+    """Dolphin 등이 만들어 둔 미리보기 그림(freedesktop 규칙)이 있으면 그 주소"""
+    import hashlib
+    h = hashlib.md5(QUrl.fromLocalFile(full).toString(QUrl.ComponentFormattingOption.FullyEncoded).encode()).hexdigest() + ".png"
+    for d in THUMB_DIRS:
+        f = d / h
+        if f.exists():
+            return QUrl.fromLocalFile(str(f)).toString()
+    return ""
+
+
 # XDG 사용자 폴더는 전용 그림으로
 SPECIAL_ICONS = {}
 
@@ -116,6 +187,7 @@ class Fs(QObject):
     """QML이 쓰는 파일 시스템 창구 (이름: fs)"""
 
     dirChanged = Signal(str)                  # 보고 있는 폴더 내용이 바뀜
+    sizeDone = Signal(int, str, str)          # 크기 계산 번호, 크기 글, 항목 수 글
     jobFinished = Signal(str, bool, str)      # 작업 이름, 성공 여부, 알림 글
     archiveProgress = Signal(str, int)        # "푸는 중" · "압축하는 중", 0~100
     archiveDone = Signal(bool, str, str)      # 성공 여부, 알림 글, 만든 경로
@@ -128,6 +200,8 @@ class Fs(QObject):
         self.manager = manager
         self.mime = QMimeDatabase()
         self.computer = _load_computer()
+        self.colors = self._load_colors()
+        self.sizeToken = 0
         self.watcher = QFileSystemWatcher()
         self.watcher.directoryChanged.connect(self.dirChanged)
         self.jobs = []
@@ -161,13 +235,17 @@ class Fs(QObject):
                     except OSError:
                         continue    # 끊어진 링크 등
                     full = os.path.join(path, e.name)
+                    thumb = ""
                     if is_dir:
-                        icon, image, kind = special.get(full, "folder"), False, "폴더"
+                        icon, image, kind, cat = special.get(full, "folder"), False, "폴더", "folder"
                     else:
                         m = self.mime.mimeTypeForFile(full, QMimeDatabase.MatchMode.MatchExtension)
                         icon = m.iconName()
                         image = m.name() in ("image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/svg+xml")
                         kind = m.comment() or m.name()
+                        cat = category(e.name, m.name(), False)
+                        if not image and cat in ("video", "doc", "other"):
+                            thumb = cached_thumb(full)
                     entries.append({
                         "name": e.name, "path": full, "url": QUrl.fromLocalFile(full).toString(), "dir": is_dir,
                         "archive": (not is_dir) and archive.kind_of(e.name) != "",
@@ -176,9 +254,11 @@ class Fs(QObject):
                         "mtime": st.st_mtime, "mtimeText": when_text(st.st_mtime),
                         "icon": icon, "fallback": "folder" if is_dir else "text-x-generic",
                         "image": image, "kind": kind, "hidden": e.name.startswith("."),
+                        "cat": cat, "ext": (e.name.rsplit(".", 1)[-1][:4].upper() if "." in e.name[1:] and not is_dir else ""),
+                        "group": date_group(st.st_mtime), "thumb": thumb, "color": self.colors.get(full, ""),
                     })
         except OSError as err:
-            return {"ok": False, "error": err.strerror or str(err), "entries": []}
+            return {"ok": False, "error": friendly(err), "entries": []}
 
         keys = {
             "name": lambda x: x["name"].casefold(),
@@ -226,6 +306,9 @@ class Fs(QObject):
                         "mtime": st.st_mtime, "mtimeText": when_text(st.st_mtime),
                         "icon": icon, "fallback": "folder" if is_dir else "text-x-generic",
                         "image": False, "kind": "이 폴더" if rel == "." else rel, "hidden": name.startswith("."),
+                        "cat": category(name, "" if is_dir else self.mime.mimeTypeForFile(full, QMimeDatabase.MatchMode.MatchExtension).name(), is_dir),
+                        "ext": name.rsplit(".", 1)[-1][:4].upper() if "." in name[1:] and not is_dir else "",
+                        "group": date_group(st.st_mtime), "thumb": "", "color": "",
                     })
                     if len(found) >= 1000:
                         break
@@ -303,6 +386,179 @@ class Fs(QObject):
             if others:
                 self._kio("copy", ["copy"] + others + [QUrl.fromLocalFile(dest).toString()], f"{len(others)}개 받음")
         return op
+
+    # ---------- 폴더 색 ----------
+    COLORS_FILE = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "hiyori" / "folder-colors.json"
+
+    def _load_colors(self):
+        import json
+        try:
+            return json.loads(self.COLORS_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    @Slot("QStringList", str)
+    def setColor(self, paths, color):
+        import json
+        for p in paths:
+            if color:
+                self.colors[p] = color
+            else:
+                self.colors.pop(p, None)
+        self.COLORS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        self.COLORS_FILE.write_text(json.dumps(self.colors, ensure_ascii=False), encoding="utf-8")
+
+    # ---------- 정보 칸 ----------
+    @Slot(str, result="QVariantMap")
+    def details(self, path):
+        """정보 칸: 종류 · 크기 · 날짜 · 사진 해상도"""
+        from PySide6.QtGui import QImageReader
+        p = Path(path)
+        try:
+            st = p.stat()
+        except OSError as err:
+            return {"error": friendly(err)}
+        is_dir = p.is_dir()
+        m = None if is_dir else self.mime.mimeTypeForFile(path)
+        out = {
+            "name": p.name or path, "path": path, "dir": is_dir,
+            "kind": "폴더" if is_dir else (m.comment() or m.name()),
+            "icon": _special_icons().get(path, "folder") if is_dir else m.iconName(),
+            "size": "" if is_dir else human_size(st.st_size),
+            "modified": datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y. %m. %d. %H:%M"),
+            "url": QUrl.fromLocalFile(path).toString(), "image": False, "dims": "", "thumb": "",
+        }
+        if m is not None and m.name().startswith("image/"):
+            r = QImageReader(path)
+            sz = r.size()
+            out["image"] = True
+            if sz.isValid():
+                out["dims"] = f"{sz.width()} × {sz.height()}"
+        elif not is_dir:
+            out["thumb"] = cached_thumb(path)
+        return out
+
+    @Slot(str, result=int)
+    def folderSize(self, path):
+        """폴더 크기를 뒤에서 계산 (다른 항목을 고르면 번호가 바뀌어 결과를 버림). 번호를 돌려줌"""
+        self.sizeToken += 1
+        token = self.sizeToken
+
+        def run():
+            total, files, dirs = 0, 0, 0
+            for d, ds, fs in os.walk(path):
+                if token != self.sizeToken:
+                    return
+                dirs += len(ds)
+                for f in fs:
+                    try:
+                        total += os.lstat(os.path.join(d, f)).st_size
+                        files += 1
+                    except OSError:
+                        pass
+            self.sizeDone.emit(token, human_size(total), f"파일 {files}개 · 폴더 {dirs}개")
+
+        threading.Thread(target=run, daemon=True).start()
+        return token
+
+    # ---------- 클립보드 글 · 휴대폰 ----------
+    @Slot(str)
+    def copyText(self, text):
+        self.app.clipboard().setText(text)
+
+    @Slot(result=str)
+    def phoneId(self):
+        """KDE Connect로 연결된 휴대폰 하나의 ID (없으면 빈 글)"""
+        try:
+            out = subprocess.run(["kdeconnect-cli", "-a", "--id-only"], capture_output=True, text=True, timeout=3, check=False).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        ids = [x.strip() for x in out.splitlines() if x.strip()]
+        return ids[0] if ids else ""
+
+    @Slot(str, "QStringList")
+    def sendToPhone(self, device, paths):
+        for p in paths:
+            QProcess.startDetached("kdeconnect-cli", ["-d", device, "--share", p])
+        self.jobFinished.emit("phone", True, f"{len(paths)}개를 휴대폰으로 보냈습니다")
+
+    # ---------- 최근 항목 (freedesktop recently-used.xbel) ----------
+    @Slot(int, result="QVariantList")
+    def recent(self, limit):
+        import xml.etree.ElementTree as ET
+        f = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "recently-used.xbel"
+        try:
+            root = ET.parse(f).getroot()
+        except (OSError, ET.ParseError):
+            return []
+        items = []
+        for b in root.findall("bookmark"):
+            href = b.get("href", "")
+            if not href.startswith("file://"):
+                continue
+            path = to_local(href)
+            if not os.path.isfile(path) or "/." in path:
+                continue
+            items.append((b.get("visited") or b.get("modified") or "", path))
+        items.sort(reverse=True)
+        out, seen = [], set()
+        for _, path in items:
+            if path in seen:
+                continue
+            seen.add(path)
+            m = self.mime.mimeTypeForFile(path, QMimeDatabase.MatchMode.MatchExtension)
+            out.append({"name": os.path.basename(path), "path": path, "icon": m.iconName(),
+                        "image": m.name().startswith("image/"), "url": QUrl.fromLocalFile(path).toString()})
+            if len(out) >= limit:
+                break
+        return out
+
+    # ---------- 여러 개 이름 바꾸기 ----------
+    @Slot("QStringList", str, str, str, result="QVariantList")
+    def bulkRename(self, paths, mode, a, b):
+        """mode=number: 'a (1).확장자'처럼 번호 (b는 시작 번호) · mode=replace: 이름의 a를 b로.
+        바꾼 [원래, 새 경로] 목록을 돌려줌 (되돌리기용)"""
+        done = []
+        try:
+            start = int(b) if mode == "number" and b.strip() else 1
+        except ValueError:
+            start = 1
+        for i, p in enumerate(paths):
+            src = Path(p)
+            if mode == "number":
+                base = a.strip() or "파일"
+                suffix = "" if src.is_dir() else src.suffix
+                new = f"{base} ({start + i}){suffix}"
+            else:
+                if not a:
+                    continue
+                new = src.name.replace(a, b)
+            if not new or "/" in new or new == src.name:
+                continue
+            dst = src.with_name(new)
+            if dst.exists():
+                continue
+            try:
+                src.rename(dst)
+                done.append([str(src), str(dst)])
+            except OSError as err:
+                _log(f"bulk rename {src}: {err!r}")
+        return done
+
+    # ---------- 휴지통 자동 비우기 ----------
+    AUTOCLEAN = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "hiyori" / "trash-autoclean"
+
+    @Slot(result=bool)
+    def trashAutoClean(self):
+        return self.AUTOCLEAN.exists()
+
+    @Slot(bool)
+    def setTrashAutoClean(self, on):
+        if on:
+            self.AUTOCLEAN.parent.mkdir(parents=True, exist_ok=True)
+            self.AUTOCLEAN.write_text("30\n", encoding="utf-8")
+        else:
+            self.AUTOCLEAN.unlink(missing_ok=True)
 
     # ---------- 창 ----------
     @Slot(str, "QStringList")
@@ -528,7 +784,7 @@ class Fs(QObject):
         try:
             target.mkdir()
         except OSError as err:
-            return err.strerror or str(err)
+            return friendly(err)
         return ""
 
     @Slot(str, str, result=str)
@@ -545,7 +801,7 @@ class Fs(QObject):
         try:
             src.rename(dst)
         except OSError as err:
-            return err.strerror or str(err)
+            return friendly(err)
         return ""
 
     def _kio(self, op, args, label):

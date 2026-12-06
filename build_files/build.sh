@@ -389,12 +389,13 @@ chmod +x /usr/bin/hiyori-files /usr/bin/hiyori-battery /usr/bin/hiyori-setup /us
     /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify \
     /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
     /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/login-wallpaper /usr/libexec/hiyori/places \
-    /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once /usr/libexec/hiyori/computer
+    /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once /usr/libexec/hiyori/computer /usr/libexec/hiyori/trash-clean
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/login-screens
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/computer
 # Hiyori 탐색기: 파이썬 문법과, QML 화면이 쓰는 Qt 모듈을 PySide6로 불러올 수 있는지
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/share/hiyori/files/main.py
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/share/hiyori/files/archive.py
+python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/trash-clean
 command -v 7z >/dev/null || echo "7z 없음: 7z · rar 압축 풀기가 안 됨"
 python3 -c "from PySide6 import QtCore, QtGui, QtQml, QtWidgets; print('PySide6', QtCore.qVersion())"
 # "폴더에서 보기"(org.freedesktop.FileManager1)는 Hiyori 탐색기가 받음: Dolphin의 같은 이름 서비스 파일을 빼고 우리 것을 둠
