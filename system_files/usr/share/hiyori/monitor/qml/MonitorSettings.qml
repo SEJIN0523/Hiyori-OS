@@ -17,7 +17,7 @@ Window {
         const order = ["cpu", "mem", "gpu", "temp", "net", "bat"]
         const cur = cfg.items || []
         const next = order.filter(k => k === key ? on : cur.indexOf(k) !== -1)
-        if (next.length > 0) monitor.set("items", next)
+        if (next.length > 0) monitor.setItems(next)
     }
 
     title: "자원 위젯 설정"

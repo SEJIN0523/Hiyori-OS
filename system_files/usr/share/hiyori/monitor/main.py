@@ -240,7 +240,12 @@ class Monitor(QObject):
     def set(self, key, value):
         if key not in DEFAULTS:
             return
+        # QML의 배열은 QJSValue로 넘어올 수 있음 → 보통 값으로 풀어서 저장
+        if hasattr(value, "toVariant"):
+            value = value.toVariant()
         if key == "items":
+            if isinstance(value, str):
+                value = json.loads(value)
             value = [str(v) for v in value]
         self._settings[key] = value
         try:
@@ -255,6 +260,11 @@ class Monitor(QObject):
         if key in ("above", "corner"):
             QTimer.singleShot(150, self.place)
         self.settingsChanged.emit()
+
+    @Slot("QVariantList")
+    def setItems(self, items):
+        """보일 항목 (QML 배열을 목록으로 바로 받음)"""
+        self.set("items", [str(v) for v in items])
 
     @staticmethod
     def _autostart(on):
