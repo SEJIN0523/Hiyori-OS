@@ -142,22 +142,22 @@ time.sleep(6)
 shot("71-tray-debug")
 
 # 8-1. Hiyori 관리 패널을 창으로 띄워 확인
-type_text("plasmawindowed org.hiyori.control")
+# (Alt+F4로 닫지 않음: 클릭이 빗나가 바탕화면에 초점이 가면 Alt+F4가 "끄기" 창을 띄우고,
+#  다음에 치는 글이 그 창에 들어가 로그아웃되어 가상 PC가 꺼짐. timeout으로 저절로 닫히게 하고 초점은 터미널로 돌아옴)
+type_text("timeout 100 plasmawindowed org.hiyori.control")
 keys("ret")
 time.sleep(20)
 shot("72-control")
 time.sleep(60)
 shot("73-control-graph")   # 고리 아래 작은 그래프가 쌓였는지
-# 자원 탭: 탭 막대의 "자원" 자리(빗나가도 고리 칸을 누르면 자원 탭으로 감)를 눌러 큰 그래프 확인
-# 탭 막대(관리 · 자원 · 시스템, 데스크톱이라 배터리 탭 없음): 자원, 시스템 차례로
-click(960, 183)
+# 탭 막대(관리 · 자원 · 시스템, 데스크톱이라 배터리 탭 없음). 창 높이가 화면에 맞춰져 탭 막대는 y≈392
+click(959, 392)
 time.sleep(6)
 shot("74-control-res")
-click(1120, 183)
+click(1118, 392)
 time.sleep(3)
 shot("74b-control-sys")
-keys("alt", "f4")
-time.sleep(3)
+time.sleep(15)              # 패널 창이 timeout으로 닫힐 때까지
 
 # 8-1a. 자원 위젯: 원형 · 그래프 · 한 줄 (설정 파일을 바꿔 가며 15초씩 띄움) + 기록
 type_text("timeout 15 hiyori-monitor")
