@@ -50,10 +50,13 @@ Rectangle {
         }
         ColumnLayout {
             Layout.fillWidth: true
+            // 글이 길어도 오른쪽 단추(사용 준비 · 꺼내기)를 밀어내지 않게: 남는 폭만 쓰고 글은 줄임표로
+            Layout.preferredWidth: 1
+            Layout.minimumWidth: 0
             spacing: app.unit
             RowLayout {
-                QQC2.Label { Layout.fillWidth: true; text: dt.d.title; font.weight: Font.Medium; elide: Text.ElideRight }
-                QQC2.Label { text: [dt.d.bus, dt.d.fs].filter(t => t).join(" · "); opacity: 0.55; font.pointSize: Kirigami.Theme.smallFont.pointSize }
+                QQC2.Label { Layout.fillWidth: true; Layout.minimumWidth: 0; text: dt.d.title; font.weight: Font.Medium; elide: Text.ElideRight }
+                QQC2.Label { Layout.maximumWidth: implicitWidth; Layout.minimumWidth: 0; text: [dt.d.bus, dt.d.fs].filter(t => t).join(" · "); opacity: 0.55; font.pointSize: Kirigami.Theme.smallFont.pointSize; elide: Text.ElideRight }
             }
             Rectangle {
                 Layout.fillWidth: true
@@ -68,9 +71,12 @@ Rectangle {
             }
             QQC2.Label {
                 text: dt.d.mounted ? app.sizeText(dt.d.avail) + " 사용 가능 / " + app.sizeText(dt.d.size)
-                    : dt.d.blank ? app.sizeText(dt.d.size) + " · 비어 있음 (준비하면 자료 드라이브로 씁니다)"
-                    : dt.mountFailed ? app.sizeText(dt.d.size) + " · 열 수 없음 (예전 설치의 조각 등)"
+                    : dt.d.blank ? app.sizeText(dt.d.size) + " · 비어 있음"
+                    : dt.mountFailed ? app.sizeText(dt.d.size) + " · 열 수 없음"
                     : app.sizeText(dt.d.size) + " · 연결 안 됨 (누르면 엽니다)"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                elide: Text.ElideRight
                 font.pointSize: Kirigami.Theme.smallFont.pointSize
                 opacity: 0.75
             }
@@ -80,6 +86,9 @@ Rectangle {
             text: "사용 준비"
             highlighted: true
             onClicked: app.askPrepare(dt.d)
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.text: "지우고 '자료' 드라이브로 준비합니다 · 켤 때마다 자동 연결"
+            QQC2.ToolTip.delay: 500
         }
         QQC2.Button {
             visible: dt.d.kind === "usb"
