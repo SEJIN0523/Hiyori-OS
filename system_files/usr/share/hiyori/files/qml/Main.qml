@@ -928,7 +928,7 @@ QQC2.ApplicationWindow {
         id: itemMenu
         readonly property var items: (win.selRev, win.selected())
         readonly property bool one: items.length === 1
-        QQC2.MenuItem { text: "열기"; icon.name: "document-open"; onTriggered: for (const e of itemMenu.items) win.activate(e) }
+        QQC2.MenuItem { text: "열기"; icon.name: "document-open"; onTriggered: { for (const e of itemMenu.items) win.activate(e) } }
         QQC2.MenuItem { text: "새 탭에서 열기"; icon.name: "tab-new"; visible: itemMenu.one && itemMenu.items[0].dir; height: visible ? implicitHeight : 0
             onTriggered: win.newTab(itemMenu.items[0].path) }
         QQC2.MenuSeparator {}
