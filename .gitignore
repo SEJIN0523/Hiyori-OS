@@ -11,3 +11,7 @@ output/
 *.tar.*
 *.zip
 *.7z
+
+# 파이썬 캐시 (py_compile 검사 때 생김)
+__pycache__/
+*.pyc

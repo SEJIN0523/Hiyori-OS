@@ -331,6 +331,28 @@ else
     echo "전원 프로필 구성이 예상과 달라 강력 절전 모드는 건너뜀"
 fi
 
+### 9-1. 노트북 전원 기본값 (KDE 전원 관리, 데스크톱은 AC 항목만 해당) ---------------
+# - 배터리가 거의 없을 때(LowBattery)는 전원 프로필을 자동으로 "절전"(위의 hiyori-powersave)으로
+#   (보통 배터리 상태에서는 tuned-ppd가 "균형"을 balanced-battery로 바꿔 주므로 따로 건드리지 않음)
+# - 화면 끄기: 배터리 5분 · 배터리 부족 2분 · 전원 연결 10분 (OLED 화면 잔상 예방도 겸함)
+# - 자동 절전(대기 모드): 배터리 15분 · 배터리 부족 5분. 전원 연결 상태는 KDE 기본값 그대로
+for dir in "${KDE_DIRS[@]}"; do
+    f="$dir/powerdevilrc"
+    kwriteconfig6 --file "$f" --group LowBattery --group Performance --key PowerProfile power-saver
+    kwriteconfig6 --file "$f" --group Battery --group Display --key TurnOffDisplayIdleTimeoutSec 300
+    kwriteconfig6 --file "$f" --group LowBattery --group Display --key TurnOffDisplayIdleTimeoutSec 120
+    kwriteconfig6 --file "$f" --group AC --group Display --key TurnOffDisplayIdleTimeoutSec 600
+    kwriteconfig6 --file "$f" --group Battery --group SuspendAndShutdown --key AutoSuspendIdleTimeoutSec 900
+    kwriteconfig6 --file "$f" --group LowBattery --group SuspendAndShutdown --key AutoSuspendIdleTimeoutSec 300
+done
+# 배터리 상태에서 "균형"이 balanced-battery로 바뀌는 연결이 있는지 기록만 (없어도 빌드는 계속)
+grep -A3 '^\[battery\]' /etc/tuned/ppd.conf || echo "ppd.conf에 [battery] 항목 없음: 배터리일 때도 균형 프로필 그대로"
+
+# 파일 검색 색인(Baloo)은 파일 이름만: 문서 내용까지 읽는 색인은 처음 몇 시간 CPU · 배터리를 많이 씀
+for dir in "${KDE_DIRS[@]}"; do
+    kwriteconfig6 --file "$dir/baloofilerc" --group General --key "only basic indexing" true
+done
+
 ### 10. 부팅 화면 (Plymouth) — 초기 부팅 파일(initramfs)도 다시 생성 (Dalbit 검증)
 PLY_SRC=/ctx/plymouth
 PLY_DIR=/usr/share/plymouth/themes/hiyori

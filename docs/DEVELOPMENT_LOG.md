@@ -383,3 +383,14 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - **독에 "창 모드 Plasma"로 보이던 문제**: plasmawindowed 창은 모두 같은 앱(org.kde.plasmawindowed)으로 잡힙니다.
   `/etc/xdg/kwinrulesrc`에 창 규칙 두 개(제목으로 구분)를 두어 데스크톱 파일을 `org.hiyori.computer` · `org.hiyori.control`로 강제합니다.
   이제 독에서 제 이름과 아이콘으로 보이고, 내 컴퓨터는 독의 버튼과 한 묶음이 됩니다.
+
+### 노트북 설정 점검과 최적화 (2026-12-06)
+
+대상: 레노버 슬림 3 (라이젠 8640HS, OLED). 이미 있던 것: IdeaPad 배터리 보호(첫 부팅 때 켬), 강력 절전 프로필(hiyori-powersave: 부스트 끔 · 그래픽 저전력),
+관리 패널 전원 모드 · 배터리 보호 줄, zram, 배터리가 있을 때만 트레이 배터리 아이콘.
+더한 것:
+- KDE 전원 관리 기본값(`/etc/xdg/powerdevilrc`): 배터리 부족 시 자동 "절전" 프로필, 화면 끄기(배터리 5분 · 부족 2분 · 전원 10분, OLED 잔상 예방 겸),
+  자동 대기(배터리 15분 · 부족 5분). 사용자가 설정에서 바꾸면 그 값이 우선.
+- 자동 업데이트 받기는 전원 연결 때만(`rpm-ostreed-automatic.service.d/10-hiyori-ac-only.conf`, ConditionACPower). "지금 확인" 버튼은 상관없음.
+- 파일 검색 색인(Baloo)은 파일 이름만 ("only basic indexing"): 문서 내용 색인이 처음 몇 시간 CPU · 배터리를 많이 씀.
+- 저장소에 잘못 들어간 `__pycache__`를 지우고 .gitignore에 추가(이미지의 /usr/libexec/hiyori에도 들어가던 것).
