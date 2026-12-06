@@ -18,6 +18,7 @@ QQC2.ApplicationWindow {
     required property var fs
     property string startPath: ""
     property var startSelect: []      // 처음 열 때 골라 둘 항목 (다른 앱의 "폴더에서 보기")
+    property bool startProps: false   // 다른 앱의 "속성 보기": 골라 둔 항목의 속성 창을 바로 띄움
 
     width: 1100
     height: 700
@@ -394,6 +395,7 @@ QQC2.ApplicationWindow {
             for (const x of startSelect) s[x] = true
             sel = s; selRev++
             scrollTo(startSelect[0])
+            if (startProps) propsDialog.show(selected())
         }
     }
     // 항목이 보이도록 보기를 넘김
@@ -405,7 +407,7 @@ QQC2.ApplicationWindow {
     }
 
     // ---------- 단축키 ----------
-    readonly property bool typing: searchField.activeFocus || pathField.activeFocus || nameDialog.visible || confirmDialog.visible || pwDialog.visible || peek.visible || openWith.visible || bulkDialog.visible
+    readonly property bool typing: searchField.activeFocus || pathField.activeFocus || nameDialog.visible || confirmDialog.visible || pwDialog.visible || peek.visible || openWith.visible || bulkDialog.visible || propsDialog.visible
     property alias contentArea: content
     Shortcut { sequences: ["Alt+Left", "Back"]; onActivated: win.goBack() }
     Shortcut { sequences: ["Alt+Right", "Forward"]; onActivated: win.goForward() }
@@ -436,6 +438,8 @@ QQC2.ApplicationWindow {
     Shortcut { sequences: ["Ctrl+-", StandardKey.ZoomOut]; onActivated: win.zoom(-0.25) }
     Shortcut { sequence: "Ctrl+0"; onActivated: prefs.iconScale = 1.0 }
     Shortcut { sequence: "Ctrl+Shift+C"; enabled: !win.typing; onActivated: win.copyPaths() }
+    Shortcut { sequences: ["Alt+Return", "Alt+Enter"]; enabled: !win.typing && win.inFolder
+        onActivated: { const s = win.selected(); if (s.length) propsDialog.show(s); else win.folderProps() } }
     Shortcut { sequences: ["Ctrl+I", "F11"]; onActivated: prefs.infoPane = !prefs.infoPane }
     readonly property bool typingPw: pwDialog.visible
 
@@ -1362,6 +1366,8 @@ QQC2.ApplicationWindow {
         clickItem(i, m.modifiers)
     }
     function peekAt(e) { peek.show(shown.indexOf(e)) }
+    function folderProps() { propsDialog.show([{ path: tab.path, name: baseName(tab.path), dir: true, size: 0 }]) }
+    function openWithDefault(p) { openWith.show(p, true) }
     function paint(color) {
         fs.setColor(selectedPaths(), color)
         refresh()
@@ -1443,7 +1449,7 @@ QQC2.ApplicationWindow {
             onTriggered: { win.fs.addFavorite(itemMenu.items[0].path); win.info = win.fs.computerInfo(); win.say("즐겨찾기에 넣었습니다") } }
         QQC2.MenuSeparator {}
         QQC2.MenuItem { text: "휴지통으로"; icon.name: "user-trash"; onTriggered: win.trashSel() }
-        QQC2.MenuItem { text: "속성"; icon.name: "document-properties"; enabled: itemMenu.one; onTriggered: win.fs.properties(itemMenu.items[0].path) }
+        QQC2.MenuItem { text: "속성 (Alt+Enter)"; icon.name: "document-properties"; onTriggered: propsDialog.show(itemMenu.items) }
     }
     QQC2.Menu {
         id: bgMenu
@@ -1454,6 +1460,7 @@ QQC2.ApplicationWindow {
         QQC2.MenuSeparator {}
         QQC2.MenuItem { text: "즐겨찾기에 넣기"; icon.name: "starred-symbolic"
             onTriggered: { win.fs.addFavorite(win.tab.path); win.info = win.fs.computerInfo(); win.say("즐겨찾기에 넣었습니다") } }
+        QQC2.MenuItem { text: "이 폴더 속성"; icon.name: "document-properties"; onTriggered: win.folderProps() }
         QQC2.MenuItem { text: "이 폴더 경로 복사"; icon.name: "edit-copy-path"; onTriggered: { win.fs.copyText(win.tab.path); win.say("경로를 복사했습니다") } }
         QQC2.MenuItem { text: "터미널 열기"; icon.name: "utilities-terminal"; onTriggered: win.fs.openTerminal(win.tab.path) }
         QQC2.MenuItem { text: "Dolphin에서 열기 (고급)"; icon.name: "system-file-manager"; onTriggered: win.fs.openInDolphin(win.tab.path) }
@@ -1535,6 +1542,8 @@ QQC2.ApplicationWindow {
         onAccepted: { win.extractOne(archive, pwField.text); pwField.text = ""; content.forceActiveFocus() }
         onRejected: { pwField.text = ""; content.forceActiveFocus() }
     }
+    // 속성 창 (KDE 창 대신 탐색기 모양으로)
+    Properties { id: propsDialog; app: win }
     // 여러 개 이름 한꺼번에 바꾸기
     BulkRename { id: bulkDialog; app: win }
     // 스페이스 미리보기 (맥의 훑어보기처럼): 사진 · 글 · 그 밖은 큰 그림과 정보. ← → 로 넘기기

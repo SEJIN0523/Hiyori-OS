@@ -768,9 +768,81 @@ class Fs(QObject):
         QProcess.startDetached("dolphin", ["--new-window", path])
 
     @Slot(str)
-    def properties(self, path):
-        # KDE 속성 창 (크기 · 권한 · 열 앱)
+    def advancedProperties(self, path):
+        # KDE의 자세한 속성 창 (소유자 · 그룹 · 세부 권한 등, 드물게 필요할 때만)
         QProcess.startDetached("kioclient", ["openProperties", QUrl.fromLocalFile(path).toString()])
+
+    # ---------- 속성 창 (Properties.qml) ----------
+    @Slot(str, result="QVariantMap")
+    def props(self, path):
+        import stat as st_mod
+        p = Path(path)
+        try:
+            lst = os.lstat(path)
+            st = os.stat(path)
+        except OSError as err:
+            return {"error": friendly(err)}
+        is_dir = p.is_dir()
+        m = None if is_dir else self.mime.mimeTypeForFile(path)
+        fmt = lambda t: datetime.datetime.fromtimestamp(t).strftime("%Y. %m. %d. %H:%M") if t else ""
+        born = 0
+        try:
+            born = int(subprocess.run(["stat", "-c", "%W", path], capture_output=True, text=True, timeout=3,
+                                      check=False).stdout.strip() or 0)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            pass
+        mine = st.st_uid == os.getuid()
+        default_name, default_icon = "", ""
+        if not is_dir:
+            apps = self.appsFor(path)
+            d = next((a for a in apps if a["default"]), apps[0] if apps else None)
+            if d:
+                default_name, default_icon = d["name"], d["icon"]
+        out = {
+            "name": p.name or path, "path": path, "dir": is_dir, "parent": str(p.parent),
+            "kind": "폴더" if is_dir else (m.comment() or m.name()),
+            "icon": _special_icons().get(path, "folder") if is_dir else m.iconName(),
+            "image": (m is not None and m.name().startswith("image/")), "url": QUrl.fromLocalFile(path).toString(),
+            "size": "" if is_dir else f"{human_size(st.st_size)} ({st.st_size:,} 바이트)",
+            "created": fmt(born), "modified": fmt(st.st_mtime), "accessed": fmt(st.st_atime),
+            "readOnly": not (st.st_mode & st_mod.S_IWUSR),
+            "executable": bool(st.st_mode & st_mod.S_IXUSR) and not is_dir,
+            "mine": mine, "writableParent": os.access(str(p.parent), os.W_OK),
+            "link": os.readlink(path) if st_mod.S_ISLNK(lst.st_mode) else "",
+            "app": default_name, "appIcon": default_icon,
+            "script": (not is_dir) and m is not None and (m.inherits("application/x-executable") or m.inherits("application/x-shellscript")
+                                                           or m.name() in ("application/x-appimage", "application/vnd.appimage")),
+        }
+        return out
+
+    @Slot(str, bool, result=str)
+    def setReadOnly(self, path, on):
+        """읽기 전용: 모든 쓰기 권한을 빼고, 풀면 내 쓰기 권한만 되돌림"""
+        import stat as st_mod
+        try:
+            mode = os.stat(path).st_mode
+            mode = mode & ~(st_mod.S_IWUSR | st_mod.S_IWGRP | st_mod.S_IWOTH) if on else mode | st_mod.S_IWUSR
+            os.chmod(path, st_mod.S_IMODE(mode))
+            return ""
+        except OSError as err:
+            return friendly(err)
+
+    @Slot(str, bool, result=str)
+    def setExecutable(self, path, on):
+        """실행 허용: 읽을 수 있는 쪽(나 · 그룹 · 모두)에 실행 권한을 함께"""
+        import stat as st_mod
+        try:
+            mode = st_mod.S_IMODE(os.stat(path).st_mode)
+            if on:
+                if mode & st_mod.S_IRUSR: mode |= st_mod.S_IXUSR
+                if mode & st_mod.S_IRGRP: mode |= st_mod.S_IXGRP
+                if mode & st_mod.S_IROTH: mode |= st_mod.S_IXOTH
+            else:
+                mode &= ~(st_mod.S_IXUSR | st_mod.S_IXGRP | st_mod.S_IXOTH)
+            os.chmod(path, mode)
+            return ""
+        except OSError as err:
+            return friendly(err)
 
     # ---------- 바꾸기 ----------
     @Slot(str, str, result=str)
@@ -984,8 +1056,10 @@ class FileManager1(QObject):
 
     @Slot("QStringList", str)
     def ShowItemProperties(self, uris, _startup_id):
+        # 히요리 속성 창으로: 그 파일을 골라 둔 창을 열고 속성 창을 띄움
         for u in uris:
-            QProcess.startDetached("kioclient", ["openProperties", u])
+            p = to_local(u)
+            self.manager.open(str(Path(p).parent), [p], props=True)
 
 
 @ClassInfo({"D-Bus Interface": "org.hiyori.Files"})
@@ -1022,9 +1096,10 @@ class WindowManager(QObject):
         self.linger.setInterval(self.LINGER_MS)
         self.linger.timeout.connect(app.quit)
 
-    def open(self, path, select):
+    def open(self, path, select, props=False):
         self.linger.stop()
-        win = self.component.createWithInitialProperties({"fs": self.fs, "startPath": path or "", "startSelect": select or []})
+        win = self.component.createWithInitialProperties({"fs": self.fs, "startPath": path or "", "startSelect": select or [],
+                                                          "startProps": bool(props)})
         if win is None:
             for e in self.component.errors():
                 _log(e.toString())

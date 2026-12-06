@@ -23,11 +23,11 @@ QQC2.Dialog {
     title: "다른 앱으로 열기"
     standardButtons: QQC2.Dialog.Open | QQC2.Dialog.Cancel
 
-    function show(p) {
+    function show(p, makeDefault) {
         path = p
         apps = app.fs.appsFor(p)
         pick = 0
-        always.checked = false
+        always.checked = makeDefault === true     // 속성 창의 "바꾸기…"에서 열면 기본 앱 바꾸기가 켜진 채
         open()
     }
     onAccepted: if (apps.length) app.fs.openWithApp(apps[pick].id, path, always.checked)

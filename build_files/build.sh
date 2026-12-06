@@ -280,25 +280,38 @@ set_default dolphinrc PlacesPanel IconSize 16
 # 새 창을 열 때 지난번 탭들을 되살리지 않음 ("내 컴퓨터"에서 폴더를 열면 그 폴더 하나만 보이게, 2026-12-06)
 set_default dolphinrc General RememberOpenedTabs false
 
-# 창 모드 위젯(plasmawindowed)으로 띄우는 Hiyori 창이 독에서 "창 모드 Plasma"가 아니라 제 이름 · 아이콘으로 보이고
-# 독의 버튼과 한 묶음이 되도록, KWin 창 규칙으로 데스크톱 파일을 지정 (제목으로 구분, 영어 이름도 함께)
+# Hiyori가 띄우는 보조 창들이 독에서 엉뚱한 이름 · 아이콘("창 모드 Plasma", "kioclient", "kdialog")이 아니라
+# 그 창을 부른 Hiyori 앱의 이름 · 아이콘으로 보이고 그 앱과 한 묶음이 되도록, KWin 창 규칙으로 데스크톱 파일을 지정
+#  - 관리 창(plasmawindowed), 파일 작업 중 KDE가 띄우는 창(같은 이름 처리 · 오류 · 고급 속성: kioclient)
+#  - kdialog로 묻는 창: 테마 고르기 · 휴대폰으로 보낼 파일 · 압축 암호 (제목으로 구분)
+RULES=(
+    "hiyori-control;plasmawindowed;org.hiyori.control;^(Hiyori 관리|Hiyori Control)\$;Hiyori: 관리 창"
+    "hiyori-kioclient;kioclient;org.hiyori.files;;Hiyori: 파일 작업 창 (KDE)"
+    "hiyori-kdialog-theme;kdialog;org.hiyori.theme;^Hiyori 테마\$;Hiyori: 테마 고르기"
+    "hiyori-kdialog-phone;kdialog;org.hiyori.control;^휴대폰으로 보낼 파일;Hiyori: 휴대폰으로 보내기"
+    "hiyori-kdialog-extract;kdialog;org.hiyori.files;^암호가 걸린 압축 파일;Hiyori: 압축 암호"
+)
 for dir in "${KDE_DIRS[@]}"; do
     f="$dir/kwinrulesrc"
-    kwriteconfig6 --file "$f" --group General --key count 1
-    kwriteconfig6 --file "$f" --group General --key rules "hiyori-control"
+    ids=()
     # 칸 구분은 ";" (제목 정규식에 "|"가 들어 있음)
-    # (내 컴퓨터 창은 Hiyori 탐색기로 합쳐져 규칙이 하나만 남음. 탐색기는 스스로 앱 이름을 알림)
-    for r in "hiyori-control;org.hiyori.control;^(Hiyori 관리|Hiyori Control)\$;Hiyori: 관리 창"; do
-        IFS=';' read -r id desktop title desc <<<"$r"
+    for r in "${RULES[@]}"; do
+        IFS=';' read -r id wmclass desktop title desc <<<"$r"
+        ids+=("$id")
         kwriteconfig6 --file "$f" --group "$id" --key Description "$desc"
-        kwriteconfig6 --file "$f" --group "$id" --key wmclass plasmawindowed
+        kwriteconfig6 --file "$f" --group "$id" --key wmclass "$wmclass"
         kwriteconfig6 --file "$f" --group "$id" --key wmclassmatch 2      # 일부 일치
-        kwriteconfig6 --file "$f" --group "$id" --key title "$title"
-        kwriteconfig6 --file "$f" --group "$id" --key titlematch 3        # 정규식
+        if [ -n "$title" ]; then
+            kwriteconfig6 --file "$f" --group "$id" --key title "$title"
+            kwriteconfig6 --file "$f" --group "$id" --key titlematch 3    # 정규식
+        fi
         kwriteconfig6 --file "$f" --group "$id" --key desktopfile "$desktop"
         kwriteconfig6 --file "$f" --group "$id" --key desktopfilerule 2   # 강제
     done
+    kwriteconfig6 --file "$f" --group General --key count "${#ids[@]}"
+    kwriteconfig6 --file "$f" --group General --key rules "$(IFS=,; echo "${ids[*]}")"
 done
+cat /etc/xdg/kwinrulesrc
 for dir in "${KDE_DIRS[@]}"; do
     kwriteconfig6 --file "$dir/dolphinrc" --group MainWindow --group "Toolbar mainToolBar" --key ToolButtonStyle IconOnly
 done

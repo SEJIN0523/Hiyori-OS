@@ -1,0 +1,9 @@
+[Desktop Entry]
+# Hiyori OS: 탐색기가 파일 작업(복사 · 이동 · 휴지통)을 맡기는 KDE 도우미(kioclient)의 알림 · 창이
+# "kioclient"와 기본 그림이 아니라 Hiyori 탐색기 이름 · 아이콘으로 보이게 하는 이름표 (메뉴에는 안 보임)
+Type=Application
+Name=Hiyori Files
+Name[ko]=Hiyori 탐색기
+Exec=hiyori-files
+Icon=hiyori-files
+NoDisplay=true
