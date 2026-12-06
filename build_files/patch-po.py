@@ -9,7 +9,7 @@ for line in open(table, encoding="utf-8"):
     if line.strip() and not line.startswith("#"):
         ctx, mid, new = line.rstrip("\n").split("\t")
         want[(None if ctx == "-" else ctx, mid)] = new
-out, ctx, mid, hits = [], None, None, 0
+out, ctx, mid, hits, done = [], None, None, 0, set()
 for line in open(src, encoding="utf-8"):
     if line.startswith("msgctxt "):
         ctx = line[8:].strip()[1:-1]
@@ -18,8 +18,12 @@ for line in open(src, encoding="utf-8"):
     elif line.startswith("msgstr ") and (ctx, mid) in want:
         line = 'msgstr "' + want[(ctx, mid)] + '"\n'
         hits += 1
+        done.add((ctx, mid))
     if line.strip() == "":
         ctx = mid = None
     out.append(line)
 open(dst, "w", encoding="utf-8").writelines(out)
 print(f"{src}: {hits}/{len(want)} 바꿈")
+for key in want:
+    if key not in done:
+        print(f"  번역 파일에 없음(그대로 둠): {key}")
