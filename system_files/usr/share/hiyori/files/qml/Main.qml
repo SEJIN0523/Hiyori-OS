@@ -924,7 +924,7 @@ QQC2.ApplicationWindow {
                             rowSpacing: win.unit * 2
                             Repeater {
                                 model: win.info.drives
-                                delegate: DriveTile { app: win; required property var modelData; d: modelData; Layout.alignment: Qt.AlignTop }
+                                delegate: DriveTile { app: win; required property var modelData; d: modelData; Layout.fillHeight: true }   // 한 줄의 카드 높이를 맞춤 (단추가 있는 카드에 맞춰짐)
                             }
                             Repeater {
                                 model: (parent.columns - win.info.drives.length % parent.columns) % parent.columns
