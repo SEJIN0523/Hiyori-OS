@@ -58,10 +58,21 @@ jobs:
             -device qemu-xhci -device usb-tablet \
             -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
             -qmp unix:/tmp/qmp.sock,server=on,wait=off \
+            -no-shutdown -D /tmp/qemu.log \
             -daemonize
+          # 중간에 가상 PC가 멈춰도 그때까지 찍은 화면은 올리고, 원인을 남김
+          set +e
           sudo python3 tools/vm-shots.py /tmp/qmp.sock shots hiyori
+          rc=$?
           sudo chown -R "$(id -u):$(id -g)" shots
           ls -lh shots
+          if [ $rc != 0 ]; then
+            echo "== qemu 살아 있나"; pgrep -a qemu || echo "qemu 없음"
+            echo "== qemu.log"; sudo tail -40 /tmp/qemu.log
+            echo "== 메모리 · 디스크"; free -m; df -h / .
+            echo "== 커널 기록"; sudo dmesg | tail -40
+          fi
+          exit $rc
 
       - uses: actions/upload-artifact@v4
         if: always()
