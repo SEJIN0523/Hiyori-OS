@@ -1276,8 +1276,8 @@ PlasmoidItem {
                         wrapMode: Text.Wrap
                         font.pointSize: Kirigami.Theme.smallFont.pointSize
                         opacity: 0.6
-                        text: root.st.power === "save" ? "최대 절약 · CPU와 그래픽을 낮게 묶어 둠 (영상 · 문서용)"
-                            : root.st.power === "light" ? "성능을 살짝 낮추고 배터리 · 발열을 아낌 · 평소 작업은 거의 그대로"
+                        text: root.st.power === "save" ? "최대 절약 · CPU와 그래픽을 낮게 묶고 화면 60Hz · 효과 줄임 (영상 · 문서용)"
+                            : root.st.power === "light" ? "부스트 끔 · 화면 60Hz · 흐림 효과 끔 · 평소 작업은 거의 그대로, 배터리 · 발열은 줄어듦"
                             : root.st.power === "perf" ? "빠른 반응 우선 · 게임할 때"
                             : "평소 사용에 맞춘 기본값"
                     }

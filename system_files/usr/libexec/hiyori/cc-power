@@ -12,8 +12,11 @@ case "${1:-}" in
     *) echo "usage: cc-power save|light|balanced|perf" >&2; exit 2 ;;
 esac
 # tuned-ppd를 다시 시작한 직후에는 D-Bus 이름이 잠깐 없을 수 있어 몇 번 시도
+ok=0
 for _ in 1 2 3 4 5; do
-    busctl set-property net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile s "$p" 2>/dev/null && exit 0
+    busctl set-property net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile s "$p" 2>/dev/null && { ok=1; break; }
     sleep 1
 done
-busctl set-property net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile s "$p"
+[ $ok = 1 ] || busctl set-property net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile s "$p"
+# 화면 쪽 절약(60Hz · 효과)은 hiyori-power-ui 서비스가 따라 바꾸지만, 바로 반영되도록 한 번 더
+/usr/bin/python3 /usr/libexec/hiyori/power-ui apply >/dev/null 2>&1 &

@@ -1,0 +1,185 @@
+#!/usr/bin/python3
+"""Hiyori OS: 전원 모드에 맞춰 화면 쪽 절약 설정을 켜고 끔 (사용자 세션에서 실행)
+
+절전 · 가볍게일 때:  노트북 내장 화면(eDP)을 60Hz로, 창 흐림(blur) · 대비(contrast) 효과 끔, 애니메이션 절반 길이
+균형 · 성능일 때:   내장 화면 주사율 · 효과 · 애니메이션을 절약 전에 쓰던 값으로 되돌림
+(외부 모니터는 건드리지 않음. 사용자가 쓰던 값은 ~/.local/state/hiyori/power-ui.json에 잠깐 보관)
+
+사용: power-ui apply   지금 전원 모드에 맞춰 한 번 적용
+      power-ui watch   전원 모드가 바뀔 때마다 적용 (hiyori-power-ui.service, KDE 배터리 아이콘에서 바꿔도 따라감)
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "hiyori"
+SAVED = STATE / "power-ui.json"
+PPD_CONF = "/etc/tuned/ppd.conf"
+
+
+def log(msg):
+    try:
+        STATE.mkdir(parents=True, exist_ok=True)
+        with (STATE / "power-ui.log").open("a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%F %T')} {msg}\n")
+    except OSError:
+        pass
+
+
+def out(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def saving():
+    """절전, 또는 '균형'이 hiyori-light로 연결된 가볍게"""
+    prof = out("busctl", "get-property", "net.hadess.PowerProfiles", "/net/hadess/PowerProfiles",
+               "net.hadess.PowerProfiles", "ActiveProfile")
+    m = re.match(r's "(.*)"', prof)
+    prof = m.group(1) if m else ""
+    if prof == "power-saver":
+        return True
+    if prof == "balanced":
+        try:
+            return any(l.strip() == "balanced=hiyori-light" for l in open(PPD_CONF, encoding="utf-8"))
+        except OSError:
+            return False
+    return False
+
+
+# ---------- 화면 주사율 (내장 화면만) ----------
+REFRESH = STATE / "power-ui-refresh.json"     # 낮추기 전의 화면 모드 (되돌릴 때 씀)
+
+
+def set_refresh(low):
+    """낮출 때는 원래 모드를 적어 두고 60Hz로, 되돌릴 때는 적어 둔 모드로 (사용자가 직접 고른 주사율은 건드리지 않음)"""
+    if not low and not REFRESH.exists():
+        return
+    raw = out("kscreen-doctor", "-j")
+    try:
+        outputs = json.loads(raw).get("outputs", [])
+    except ValueError:
+        return
+    saved = {}
+    if REFRESH.exists():
+        try:
+            saved = json.loads(REFRESH.read_text(encoding="utf-8"))
+        except ValueError:
+            saved = {}
+    for o in outputs:
+        name = o.get("name", "")
+        if not name.startswith(("eDP", "LVDS", "DSI")) or not o.get("enabled"):
+            continue
+        modes = o.get("modes", [])
+        cur = next((m for m in modes if str(m.get("id")) == str(o.get("currentModeId"))), None)
+        if not cur:
+            continue
+        if low:
+            same = [m for m in modes if m.get("size", {}) == cur.get("size", {})]
+            near60 = [m for m in same if m.get("refreshRate", 0) >= 59]
+            target = min(near60 or same, key=lambda m: abs(m.get("refreshRate", 0) - 60))
+            saved.setdefault(name, str(cur.get("id")))
+        else:
+            want = saved.get(name)
+            target = next((m for m in modes if str(m.get("id")) == want), None)
+            if not target:
+                continue
+        if str(target.get("id")) != str(cur.get("id")):
+            r = subprocess.run(["kscreen-doctor", f"output.{name}.mode.{target['id']}"], capture_output=True, text=True)
+            log(f"{name}: {cur.get('refreshRate', 0):.0f}Hz -> {target.get('refreshRate', 0):.0f}Hz rc={r.returncode}")
+    if low:
+        STATE.mkdir(parents=True, exist_ok=True)
+        REFRESH.write_text(json.dumps(saved), encoding="utf-8")
+    else:
+        REFRESH.unlink(missing_ok=True)
+
+
+# ---------- 효과 · 애니메이션 ----------
+KEYS = [("kwinrc", "Plugins", "blurEnabled"), ("kwinrc", "Plugins", "contrastEnabled"),
+        ("kdeglobals", "KDE", "AnimationDurationFactor")]
+LOW = {"blurEnabled": "false", "contrastEnabled": "false", "AnimationDurationFactor": "0.5"}
+
+
+def read_key(f, g, k):
+    return out("kreadconfig6", "--file", f, "--group", g, "--key", k)
+
+
+def write_key(f, g, k, v):
+    if v == "":
+        subprocess.run(["kwriteconfig6", "--notify", "--file", f, "--group", g, "--key", k, "--delete"], check=False)
+    else:
+        subprocess.run(["kwriteconfig6", "--notify", "--file", f, "--group", g, "--key", k, v], check=False)
+
+
+def kwin_reconfigure():
+    subprocess.run(["dbus-send", "--session", "--type=method_call", "--dest=org.kde.KWin", "/KWin",
+                    "org.kde.KWin.reconfigure"], check=False)
+
+
+def set_effects(low):
+    if low:
+        if not SAVED.exists():          # 처음 들어갈 때만 사용자의 값을 보관 (빈 글 = 기본값)
+            STATE.mkdir(parents=True, exist_ok=True)
+            SAVED.write_text(json.dumps({k: read_key(f, g, k) for f, g, k in KEYS}), encoding="utf-8")
+        for f, g, k in KEYS:
+            write_key(f, g, k, LOW[k])
+        kwin_reconfigure()
+        log("effects low")
+    elif SAVED.exists():
+        try:
+            old = json.loads(SAVED.read_text(encoding="utf-8"))
+        except ValueError:
+            old = {}
+        for f, g, k in KEYS:
+            write_key(f, g, k, old.get(k, ""))
+        SAVED.unlink(missing_ok=True)
+        kwin_reconfigure()
+        log("effects restored")
+
+
+def apply(force=False, last=[None]):
+    low = saving()
+    if not force and low == last[0]:
+        return
+    last[0] = low
+    set_refresh(low)
+    set_effects(low)
+
+
+def watch():
+    changed = threading.Event()
+
+    def monitor():
+        while True:
+            try:
+                p = subprocess.Popen(["gdbus", "monitor", "--system", "--dest", "net.hadess.PowerProfiles"],
+                                     stdout=subprocess.PIPE, text=True)
+                for line in p.stdout:
+                    if "ActiveProfile" in line or "owner" in line:
+                        changed.set()
+            except OSError:
+                pass
+            time.sleep(5)
+
+    threading.Thread(target=monitor, daemon=True).start()
+    apply(force=True)
+    while True:
+        changed.wait(timeout=30)        # 신호를 놓쳐도 30초마다 확인
+        changed.clear()
+        time.sleep(1.5)                 # tuned-ppd가 다시 시작되는 동안 잠깐 기다림
+        apply()
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "apply"
+    if cmd == "watch":
+        watch()
+    else:
+        apply(force=True)

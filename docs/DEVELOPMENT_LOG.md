@@ -510,3 +510,7 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - **전원 "가볍게" 모드** (갤럭시의 '가볍게'처럼): 관리 패널 전원이 절전 · 가볍게 · 균형 · 성능 4칸.
   가볍게 = KDE의 "균형"을 tuned 프로필 hiyori-light(balanced-battery 위에 CPU 부스트 끔 + EPP balance_power)로 연결.
   `power-light on|off`(pkexec, 확인 창 없음)가 /etc/tuned/ppd.conf의 balanced= 줄을 바꾸고 tuned-ppd를 다시 시작. cc-status는 power=light로 알림.
+- **절전 · 가볍게에 화면 절약 추가 (`power-ui`, 사용자 서비스 hiyori-power-ui)**: 전원 모드가 절전이거나 가볍게면
+  노트북 내장 화면(eDP)을 60Hz로, KWin 흐림 · 대비 효과 끔, 애니메이션 절반. 균형 · 성능으로 돌아가면 낮추기 전 값으로 되돌림
+  (사용자가 직접 고른 주사율 · 효과는 건드리지 않도록 원래 값을 적어 두고 그대로 복원, 외부 모니터는 그대로).
+  KDE 배터리 아이콘이나 배터리 부족 자동 절전으로 바뀌어도 D-Bus로 따라감. 시험: 주사율 낮추기/되돌리기 가짜 화면 정보로 확인.

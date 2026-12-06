@@ -1,0 +1,12 @@
+[Unit]
+Description=Hiyori OS - screen savings (60Hz, fewer effects) in power-saver and light modes
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/libexec/hiyori/power-ui watch
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

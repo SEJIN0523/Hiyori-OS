@@ -406,7 +406,7 @@ grep -q 'plymouth/script.so' /tmp/initrd.txt || { echo "initramfs에 plymouth sc
 chmod +x /usr/bin/hiyori-files /usr/bin/hiyori-monitor /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme \
     /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify \
     /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
-    /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/power-light /usr/libexec/hiyori/login-wallpaper /usr/libexec/hiyori/places \
+    /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/power-light /usr/libexec/hiyori/power-ui /usr/libexec/hiyori/login-wallpaper /usr/libexec/hiyori/places \
     /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-battery /usr/libexec/hiyori/disk-prepare /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once /usr/libexec/hiyori/computer /usr/libexec/hiyori/trash-clean
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/login-screens
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/computer
@@ -425,13 +425,13 @@ test -f /usr/share/hiyori/files/qml/Main.qml
 test -f /usr/share/hiyori/monitor/qml/Monitor.qml && test -f /usr/share/hiyori/monitor/qml/MonitorSettings.qml
 python3 -m py_compile /usr/share/hiyori/monitor/main.py && rm -rf /usr/share/hiyori/monitor/__pycache__
 test -x /usr/bin/hiyori-files
-python3 -m py_compile /usr/libexec/hiyori/cc-battery /usr/libexec/hiyori/disk-prepare && rm -rf /usr/libexec/hiyori/__pycache__
+python3 -m py_compile /usr/libexec/hiyori/cc-battery /usr/libexec/hiyori/disk-prepare /usr/libexec/hiyori/power-ui && rm -rf /usr/libexec/hiyori/__pycache__
 for f in /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once; do bash -n "$f"; done
 # 관리자 권한 도우미의 정책 파일이 올바른 XML인지 확인
 python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" /usr/share/polkit-1/actions/org.hiyori.policy
 # 도구들이 쓰는 명령이 이미지에 있는지 확인
 for c in flatpak notify-send rpm-ostree jq sha256sum kdialog kreadconfig6 plasma-apply-lookandfeel plasma-apply-wallpaperimage \
-         plasmawindowed busctl pkexec dbus-send konsole plasma-systemmonitor systemsettings kdeconnect-cli mangohud lsblk udisksctl sfdisk wipefs mkfs.btrfs blkid dolphin kwriteconfig6 systemd-run setsid; do
+         plasmawindowed busctl pkexec dbus-send konsole plasma-systemmonitor systemsettings kdeconnect-cli mangohud lsblk kscreen-doctor gdbus udisksctl sfdisk wipefs mkfs.btrfs blkid dolphin kwriteconfig6 systemd-run setsid; do
     command -v "$c" >/dev/null || { echo "필요한 명령 없음: $c"; exit 1; }
 done
 systemctl enable hiyori-grub-hide-menu.service    # 부팅 메뉴 숨김 (Esc/Shift로 표시)
@@ -446,6 +446,7 @@ systemctl enable hiyori-battery-init.service     # 노트북이면 배터리 보
 systemctl enable hiyori-battery-limit.timer       # 정한 충전 한도를 다시 켤 때 · 1분마다 다시 적용
 # 사용자 세션: 업데이트가 준비되면 "다시 시작하면 적용됩니다" 알림 (모든 사용자)
 systemctl --global enable hiyori-update-notify.timer
+systemctl --global enable hiyori-power-ui.service   # 절전 · 가볍게: 내장 화면 60Hz + 효과 줄이기
 # 기본 앱(Chrome 등)은 첫 로그인 때 /etc/xdg/autostart/hiyori-setup.desktop이 설치합니다.
 
 ### 12. 정리 -------------------------------------------------------------
