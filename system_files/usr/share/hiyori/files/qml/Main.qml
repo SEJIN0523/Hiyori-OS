@@ -918,12 +918,17 @@ QQC2.ApplicationWindow {
                             Layout.leftMargin: win.unit * 5
                             Layout.rightMargin: win.unit * 5
                             Layout.bottomMargin: win.unit * 5
-                            columns: width > Kirigami.Units.gridUnit * 34 ? 2 : 1
+                            // 카드 폭 약 12줄 기준으로 칸 수를 정함 (드라이브가 적어도 카드가 한 줄 끝까지 늘어나지 않게 빈칸으로 채움)
+                            columns: Math.max(2, Math.floor(width / (Kirigami.Units.gridUnit * 12)))
                             columnSpacing: win.unit * 2
                             rowSpacing: win.unit * 2
                             Repeater {
                                 model: win.info.drives
-                                delegate: DriveTile { app: win; required property var modelData; d: modelData }
+                                delegate: DriveTile { app: win; required property var modelData; d: modelData; Layout.alignment: Qt.AlignTop }
+                            }
+                            Repeater {
+                                model: (parent.columns - win.info.drives.length % parent.columns) % parent.columns
+                                delegate: Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
                             }
                         }
                     }
