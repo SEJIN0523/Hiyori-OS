@@ -31,7 +31,7 @@ SKIP_PARTTYPE = re.compile(r"EFI System|Microsoft reserved|Windows recovery|BIOS
 
 
 def lsblk():
-    cols = "NAME,PATH,TYPE,SIZE,FSTYPE,FSAVAIL,FSSIZE,MOUNTPOINTS,LABEL,TRAN,RM,HOTPLUG,MODEL,PARTTYPENAME"
+    cols = "NAME,PATH,TYPE,SIZE,FSTYPE,UUID,FSAVAIL,FSSIZE,MOUNTPOINTS,LABEL,TRAN,RM,HOTPLUG,MODEL,PARTTYPENAME"
     out = subprocess.run(["lsblk", "-J", "-b", "-o", cols], capture_output=True, text=True, check=False).stdout
     try:
         return json.loads(out).get("blockdevices", [])
@@ -79,6 +79,21 @@ def favorites():
 
 def drives():
     result = []
+    # 여러 디스크를 묶은 Btrfs는 디스크마다 같은 UUID로 보이고, 연결(mount)은 그중 하나에만 표시됨.
+    # 같은 UUID의 나머지 조각은 따로 보이지 않게 하고, 묶인 디스크 수를 대표 항목에 적음.
+    devs = lsblk()
+    members, mounted_uuid = {}, set()
+
+    def scan(node):
+        u = node.get("uuid")
+        if u and node.get("fstype") == "btrfs":
+            members[u] = members.get(u, 0) + 1
+            if any(node.get("mountpoints") or []):
+                mounted_uuid.add(u)
+        for c in node.get("children") or []:
+            scan(c)
+    for d in devs:
+        scan(d)
 
     def walk(node, disk):
         if node.get("type") == "disk":
@@ -94,6 +109,8 @@ def drives():
             keep = False
         if keep and any(m.startswith(("/boot", "/efi", "[SWAP]")) for m in mps):
             keep = False
+        if keep and not mps and node.get("uuid") in mounted_uuid:
+            keep = False   # 이미 연결된 Btrfs 묶음의 다른 조각
         if keep and not mps and size < 2 * GIB:
             keep = False   # 연결 안 된 작은 파티션 (제조사 복구 파티션 등)
         if keep:
@@ -125,13 +142,14 @@ def drives():
                 "path": where,
                 "size": total or size,
                 "avail": avail,
-                "fs": FSNAME.get(fstype, fstype or ""),
+                "fs": FSNAME.get(fstype, fstype or "") + (f" · 디스크 {members[node['uuid']]}개 묶음"
+                                                         if members.get(node.get("uuid") or "", 0) > 1 else ""),
                 "bus": TRAN.get(tran, ""),
             })
         for child in node.get("children") or []:
             walk(child, disk)
 
-    for dev in lsblk():
+    for dev in devs:
         walk(dev, None)
     order = {"system": 0, "internal": 1, "usb": 2}
     result.sort(key=lambda d: (order[d["kind"]], d["device"]))

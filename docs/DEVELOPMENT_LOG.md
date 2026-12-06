@@ -476,3 +476,8 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - **Hiyori 모양**: `installer/product`를 `images/product.img`로 묶어 ISO에 넣음(xorriso, 체크섬 다시 심음).
   Fedora 스타일시트 대신 `hiyori.css` — 왼쪽 띠를 하늘색 그라데이션 + Hiyori 로고("설치 프로그램"), 위쪽 띠 · 진행 막대 · 주요 버튼 · 선택 색을 sky 테마 색으로, 글꼴은 Noto Sans CJK KR.
 - ISO 빌드 끝에 가상 PC로 ISO를 부팅해 설치 화면을 30초마다 찍음 (`tools/iso-shots.py`, 결과: hiyori-iso-screenshots).
+- **노트북(SSD 2개)에서 드라이브가 이상하게 보이던 것**: 설치 때 두 SSD를 모두 고르면 Btrfs 하나로 묶이는데,
+  탐색기가 묶음의 두 번째 조각을 "ho_fedora · 연결 안 됨" 드라이브로 따로 보여 줌 → 같은 UUID의 연결 안 된 조각은 숨기고
+  시스템 항목에 "Btrfs · 디스크 2개 묶음"으로 표시.
+- **상태 점검의 이미지 "알 수 없음"**: JSON 항목이 비면 `rpm-ostree status --booted`의 ● 줄에서 읽음.
+  설치 USB 이미지(oci:/run/install/…)에 묶여 있으면 업데이트용 `bootc switch` 명령을 안내.
