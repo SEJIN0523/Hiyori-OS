@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs><style id="current-color-scheme" type="text/css">.ColorScheme-Text { color: #232629; } .ColorScheme-Background { color: #ffffff; } .ColorScheme-Highlight { color: #2f7fe0; }</style></defs>
+  <rect class="ColorScheme-Background" x="2" y="2" width="60" height="60" rx="17" fill="currentColor"/>
+  <rect class="ColorScheme-Text" x="2.5" y="2.5" width="59" height="59" rx="16.5" fill="none" stroke="currentColor" stroke-opacity="0.14"/>
+  <!-- 메모장: 종이 한 장 + 줄 + 강조색 펜 -->
+  <rect class="ColorScheme-Text" x="17" y="13" width="26" height="36" rx="5" fill="none" stroke="currentColor" stroke-width="2.6"/>
+  <path class="ColorScheme-Text" d="M23 23h14M23 30h14M23 37h8" fill="none" stroke="currentColor" stroke-opacity="0.5" stroke-width="2.4" stroke-linecap="round"/>
+  <path class="ColorScheme-Highlight" d="M38 49l11-11 4 4-11 11h-4z" fill="currentColor"/>
+</svg>

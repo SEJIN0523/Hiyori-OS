@@ -1,3 +1,8 @@
 # Hiyori OS: 다른 앱이 "폴더 열기"를 하면 Hiyori 탐색기로 (사용자가 바꾸면 그쪽이 우선)
 [Default Applications]
 inode/directory=org.hiyori.files.desktop;org.kde.dolphin.desktop;
+# 글 파일은 Hiyori 메모장으로
+text/plain=org.hiyori.notepad.desktop;
+text/markdown=org.hiyori.notepad.desktop;
+text/x-log=org.hiyori.notepad.desktop;
+text/csv=org.hiyori.notepad.desktop;

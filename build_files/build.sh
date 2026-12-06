@@ -220,6 +220,13 @@ for f in "${MIME_FILES[@]}"; do
 done
 set_default kdeglobals General BrowserApplication "$CHROME"
 
+# 글 파일은 Hiyori 메모장으로
+for f in "${MIME_FILES[@]}"; do
+    for key in text/plain text/markdown text/x-log text/csv; do
+        kwriteconfig6 --file "$f" --group "Default Applications" --key "$key" org.hiyori.notepad.desktop
+    done
+done
+
 # 동영상과 음악은 Haruna로 (첫 로그인 때 설치됨). VLC가 함께 깔려 있어도 Haruna가 먼저 열림
 HARUNA=org.kde.haruna.desktop
 for f in "${MIME_FILES[@]}"; do
@@ -423,7 +430,7 @@ grep -q 'usr/share/plymouth/themes/hiyori/mark.png' /tmp/initrd.txt
 grep -q 'plymouth/script.so' /tmp/initrd.txt || { echo "initramfs에 plymouth script 플러그인 없음"; exit 1; }
 
 ### 11. 실행 권한과 서비스 -----------------------------------------------
-chmod +x /usr/bin/hiyori-files /usr/bin/hiyori-monitor /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme \
+chmod +x /usr/bin/hiyori-files /usr/bin/hiyori-monitor /usr/bin/hiyori-notepad /usr/bin/hiyori-notes /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme \
     /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify \
     /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
     /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/power-light /usr/libexec/hiyori/power-ui /usr/libexec/hiyori/login-wallpaper /usr/libexec/hiyori/places \
@@ -444,6 +451,8 @@ grep -l "Name=org.freedesktop.FileManager1" /usr/share/dbus-1/services/*.service
 test -f /usr/share/hiyori/files/qml/Main.qml
 test -f /usr/share/hiyori/monitor/qml/Monitor.qml && test -f /usr/share/hiyori/monitor/qml/MonitorSettings.qml
 python3 -m py_compile /usr/share/hiyori/monitor/main.py && rm -rf /usr/share/hiyori/monitor/__pycache__
+python3 -m py_compile /usr/share/hiyori/notepad/main.py /usr/share/hiyori/notes/main.py && rm -rf /usr/share/hiyori/notepad/__pycache__ /usr/share/hiyori/notes/__pycache__
+test -f /usr/share/hiyori/notes/qml/Note.qml
 test -x /usr/bin/hiyori-files
 python3 -m py_compile /usr/libexec/hiyori/cc-battery /usr/libexec/hiyori/disk-prepare /usr/libexec/hiyori/power-ui && rm -rf /usr/libexec/hiyori/__pycache__
 for f in /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once; do bash -n "$f"; done

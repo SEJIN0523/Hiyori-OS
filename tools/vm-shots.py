@@ -77,7 +77,7 @@ def drag(x1, y1, x2, y2, steps=12):
 QCODES = {"-": ["minus"], ".": ["dot"], " ": ["spc"], "/": ["slash"], "_": ["shift", "minus"], ";": ["semicolon"],
           ":": ["shift", "semicolon"], "'": ["apostrophe"], '"': ["shift", "apostrophe"], "[": ["bracket_left"],
           "]": ["bracket_right"], "(": ["shift", "9"], ")": ["shift", "0"], "&": ["shift", "7"], "{": ["shift", "bracket_left"], "}": ["shift", "bracket_right"],
-          ">": ["shift", "dot"], ",": ["comma"]}
+          ">": ["shift", "dot"], ",": ["comma"], "$": ["shift", "4"]}
 
 
 def type_text(text):
@@ -193,6 +193,19 @@ time.sleep(9)
 shot("77c-monitor-line")
 time.sleep(5)
 shot("77d-monitor-log")
+
+# 8-1b0. Hiyori 메모장: 한글 CP949 파일을 열어 인코딩 자동 인식 확인 (상태 줄에 CP949) + 메모 위젯
+type_text("iconv -c -f utf-8 -t cp949 /usr/share/hiyori/notes/qml/Note.qml -o k.txt; timeout 14 hiyori-notepad k.txt")
+keys("ret")
+time.sleep(11)
+shot("78-notepad-cp949")
+time.sleep(5)
+type_text("timeout 14 hiyori-notes; cat .local/state/hiyori/notes.log; ls -R $(xdg-user-dir DOCUMENTS)")
+keys("ret")
+time.sleep(11)
+shot("78b-notes")
+time.sleep(5)
+shot("78c-notes-log")
 
 # 8-1b. Hiyori 탐색기: 첫 화면(내 컴퓨터), 사진이 있는 폴더(격자 미리보기), 목록 보기, 기록
 # (timeout으로 실행: 화면이 안 떠도 터미널이 닫히지 않게 Alt+F4 대신 15초 뒤 저절로 끝남)

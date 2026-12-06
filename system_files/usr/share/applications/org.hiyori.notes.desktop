@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Hiyori 메모
+Name[en]=Hiyori Sticky Notes
+GenericName=포스트잇 메모
+Comment=바탕화면에 붙이는 메모 · 문서/메모 폴더에 txt로 저장
+Exec=hiyori-notes
+Icon=hiyori-notes
+Categories=Utility;
+Keywords=sticky;notes;memo;포스트잇;메모;위젯;
+StartupWMClass=org.hiyori.notes
+SingleMainWindow=true
+Actions=new;
+
+[Desktop Action new]
+Name=새 메모
+Exec=hiyori-notes --new
