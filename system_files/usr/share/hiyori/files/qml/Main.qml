@@ -264,6 +264,58 @@ QQC2.ApplicationWindow {
         }
         sel = s; selRev++
     }
+    // 상자 고르기 상태 (빈 곳에서 끌거나, 항목의 이름 · 그림이 아닌 곳에서 끌 때). 좌표는 보기의 내용 좌표
+    property bool banding: false
+    property string bandView: ""          // "grid" · "list" · "trash"
+    property point bandStart
+    property rect bandRect
+    property var bandBase: ({})
+    property bool bandJustEnded: false    // 상자를 놓은 직후의 '누름'이 항목 누름으로 처리되지 않게
+    function bandBegin(view, pt, ctrl) {
+        bandView = view; bandStart = pt; banding = false
+        bandBase = ctrl ? Object.assign({}, sel) : ({})
+    }
+    function bandMove(pt) {
+        if (!banding && Math.abs(pt.x - bandStart.x) + Math.abs(pt.y - bandStart.y) < 6) return false
+        banding = true
+        bandRect = Qt.rect(Math.min(bandStart.x, pt.x), Math.min(bandStart.y, pt.y),
+                           Math.abs(pt.x - bandStart.x), Math.abs(pt.y - bandStart.y))
+        if (bandView === "trash") trashBand(bandRect, bandBase)
+        else bandSelect(bandView === "grid", bandRect, bandBase)
+        return true
+    }
+    function bandEnd() {
+        bandJustEnded = banding
+        banding = false
+        if (bandJustEnded) Qt.callLater(() => { bandJustEnded = false })
+    }
+    // 휴지통 목록: 줄 높이로 겹치는 항목을 고름 (휴지통 선택은 이름으로 기억)
+    readonly property real trashRowHeight: Kirigami.Units.gridUnit * 2
+    function trashBand(r, base) {
+        const s = Object.assign({}, base)
+        for (let i = 0; i < trashItems.length; i++) {
+            const y = i * trashRowHeight
+            if (y < r.y + r.height && y + trashRowHeight > r.y) s[trashItems[i].name] = true
+        }
+        sel = s; selRev++
+    }
+    property int trashAnchor: -1
+    function trashClicked(i, m) {
+        const name = trashItems[i].name
+        let s
+        if ((m.modifiers & Qt.ShiftModifier) && trashAnchor >= 0) {
+            s = (m.modifiers & Qt.ControlModifier) ? Object.assign({}, sel) : {}
+            for (let k = Math.min(i, trashAnchor); k <= Math.max(i, trashAnchor); k++) s[trashItems[k].name] = true
+        } else if (m.modifiers & Qt.ControlModifier) {
+            s = Object.assign({}, sel)
+            if (s[name]) delete s[name]; else s[name] = true
+            trashAnchor = i
+        } else {
+            s = {}; s[name] = true
+            trashAnchor = i
+        }
+        sel = s; selRev++
+    }
     readonly property real rowHeight: Kirigami.Units.gridUnit * 1.9
     readonly property real groupHeaderHeight: Kirigami.Units.gridUnit * 2.2
 
@@ -418,6 +470,11 @@ QQC2.ApplicationWindow {
     Shortcut { sequences: [StandardKey.Cut]; enabled: !win.typing && win.inFolder; onActivated: win.copySel(true) }
     Shortcut { sequences: [StandardKey.Paste]; enabled: !win.typing && win.inFolder; onActivated: win.paste(win.tab.path) }
     Shortcut { sequences: [StandardKey.SelectAll]; enabled: !win.typing && win.inFolder; onActivated: win.selectAll() }
+    Shortcut {
+        sequences: [StandardKey.SelectAll]
+        enabled: !win.typing && win.tab.path === "trash:"
+        onActivated: { const s = {}; for (const t of win.trashItems) s[t.name] = true; win.sel = s; win.selRev++ }
+    }
     Shortcut { sequence: "Delete"; enabled: !win.typing && win.inFolder; onActivated: win.trashSel() }
     Shortcut { sequence: "F2"; enabled: !win.typing && win.inFolder
         onActivated: { const s = win.selected(); if (s.length === 1) win.askName("rename", s[0].path, s[0].name); else if (s.length > 1) bulkDialog.show(s) } }
@@ -458,40 +515,31 @@ QQC2.ApplicationWindow {
     // 보기의 빈 곳 (항목 뒤): 누르면 선택 해제, 끌면 상자로 고르기, 오른쪽 단추면 폴더 메뉴
     component BgArea: MouseArea {
         id: bga
-        property bool isGrid: true
-        property point start
-        property bool banding: false
-        property var base: ({})
+        property string view: "grid"
         z: -1
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onPressed: m => {
             content.forceActiveFocus()
-            start = Qt.point(m.x, m.y)
-            banding = false
-            base = (m.modifiers & Qt.ControlModifier) ? Object.assign({}, win.sel) : ({})
+            if (m.button === Qt.LeftButton) win.bandBegin(view, Qt.point(m.x, m.y), m.modifiers & Qt.ControlModifier)
         }
-        onPositionChanged: m => {
-            if (!(pressedButtons & Qt.LeftButton)) return
-            if (!banding && Math.abs(m.x - start.x) + Math.abs(m.y - start.y) < 6) return
-            banding = true
-            band.x = Math.min(start.x, m.x); band.y = Math.min(start.y, m.y)
-            band.width = Math.abs(m.x - start.x); band.height = Math.abs(m.y - start.y)
-            win.bandSelect(isGrid, Qt.rect(band.x, band.y, band.width, band.height), base)
-        }
-        onReleased: banding = false
+        onPositionChanged: m => { if (pressedButtons & Qt.LeftButton) win.bandMove(Qt.point(m.x, m.y)) }
+        onReleased: win.bandEnd()
         onClicked: m => {
-            if (banding) return
+            if (win.bandJustEnded) return
             if (!(m.modifiers & Qt.ControlModifier)) win.clearSel()
-            if (m.button === Qt.RightButton) bgMenu.popup()
+            if (m.button === Qt.RightButton && view !== "trash") bgMenu.popup()
         }
-        Rectangle {
-            id: band
-            visible: bga.banding
-            color: Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.15)
-            border.width: 1
-            border.color: Kirigami.Theme.highlightColor
-            radius: 2
-        }
+    }
+    // 상자 그림: 항목들 위에 그려지도록 보기마다 따로 둠 (누름은 받지 않음)
+    component BandRect: Rectangle {
+        property string view
+        visible: win.banding && win.bandView === view
+        x: win.bandRect.x; y: win.bandRect.y; width: win.bandRect.width; height: win.bandRect.height
+        z: 100
+        color: Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.15)
+        border.width: 1
+        border.color: Kirigami.Theme.highlightColor
+        radius: 2
     }
     component SectionLabel: QQC2.Label {
         font.pointSize: Kirigami.Theme.smallFont.pointSize
@@ -960,16 +1008,24 @@ QQC2.ApplicationWindow {
                         }
                     }
                     ListView {
+                        id: trashList
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
+                        interactive: false
+                        boundsBehavior: Flickable.StopAtBounds
                         model: win.trashItems
+                        Kirigami.WheelHandler { target: trashList }
                         QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                        // 누르기 · Ctrl · Shift로 고르기, 아무 데서나 끌면 상자로 고르기 (휴지통 항목은 끌어 옮기지 않음)
+                        BgArea { view: "trash"; width: trashList.width; height: Math.max(trashList.height, trashList.contentHeight) }
+                        BandRect { view: "trash" }
                         delegate: Rectangle {
                             required property var modelData
+                            required property int index
                             readonly property bool picked: (win.selRev, win.sel[modelData.name] === true)
                             width: ListView.view.width
-                            height: Kirigami.Units.gridUnit * 2
+                            height: win.trashRowHeight
                             color: picked ? Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.22) : "transparent"
                             RowLayout {
                                 anchors { fill: parent; leftMargin: win.unit * 4; rightMargin: win.unit * 4 }
@@ -981,11 +1037,10 @@ QQC2.ApplicationWindow {
                             }
                             MouseArea {
                                 anchors.fill: parent
-                                onClicked: m => {
-                                    const s = (m.modifiers & Qt.ControlModifier) ? Object.assign({}, win.sel) : {}
-                                    if (s[modelData.name]) delete s[modelData.name]; else s[modelData.name] = true
-                                    win.sel = s; win.selRev++
-                                }
+                                onPressed: m => win.bandBegin("trash", mapToItem(trashList.contentItem, m.x, m.y), m.modifiers & Qt.ControlModifier)
+                                onPositionChanged: m => win.bandMove(mapToItem(trashList.contentItem, m.x, m.y))
+                                onReleased: win.bandEnd()
+                                onClicked: m => { if (!win.bandJustEnded) win.trashClicked(index, m) }
                             }
                         }
                     }
@@ -1077,7 +1132,8 @@ QQC2.ApplicationWindow {
                             onWheel: w => { if (w.modifiers & Qt.ControlModifier) { win.zoom(w.angleDelta.y > 0 ? 0.25 : -0.25); w.accepted = true } }
                         }
                         QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
-                        BgArea { isGrid: true; width: grid.width; height: Math.max(grid.height, grid.contentHeight) }
+                        BgArea { view: "grid"; width: grid.width; height: Math.max(grid.height, grid.contentHeight) }
+                        BandRect { view: "grid" }
                         delegate: Item {
                             id: cell
                             required property var modelData
@@ -1095,6 +1151,7 @@ QQC2.ApplicationWindow {
                                     anchors { fill: parent; margins: win.unit * 1.5 }
                                     spacing: win.unit
                                     Item {
+                                        id: cellPic
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: grid.iconSize
                                         Kirigami.Icon {
@@ -1126,6 +1183,7 @@ QQC2.ApplicationWindow {
                                         }
                                     }
                                     QQC2.Label {
+                                        id: cellName
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
                                         text: cell.modelData.name
@@ -1143,10 +1201,27 @@ QQC2.ApplicationWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                                drag.target: cellGhost
-                                onClicked: m => win.itemClicked(cell.index, m)
+                                // 그림이나 이름 위에서 끌면 파일 끌기, 그 밖(칸의 빈 부분)에서 끌면 상자로 고르기
+                                property bool bandMode: false
+                                drag.target: bandMode ? null : cellGhost
+                                function onContent(x, y) {
+                                    const pic = cellPic.mapToItem(cellMouse, (cellPic.width - grid.iconSize * 1.25) / 2, 0)
+                                    if (x >= pic.x && x <= pic.x + grid.iconSize * 1.25 && y >= pic.y && y <= pic.y + cellPic.height) return true
+                                    const tw = Math.min(cellName.width, cellName.contentWidth)
+                                    const t = cellName.mapToItem(cellMouse, (cellName.width - tw) / 2, 0)
+                                    return x >= t.x - 4 && x <= t.x + tw + 4 && y >= t.y && y <= t.y + cellName.contentHeight + 2
+                                }
+                                onPressed: m => {
+                                    bandMode = m.button === Qt.LeftButton && !onContent(m.x, m.y)
+                                    if (bandMode) {
+                                        content.forceActiveFocus()
+                                        win.bandBegin("grid", mapToItem(grid.contentItem, m.x, m.y), m.modifiers & Qt.ControlModifier)
+                                    }
+                                }
+                                onPositionChanged: m => { if (bandMode && (pressedButtons & Qt.LeftButton)) win.bandMove(mapToItem(grid.contentItem, m.x, m.y)) }
+                                onClicked: m => { if (!win.bandJustEnded) win.itemClicked(cell.index, m) }
                                 onDoubleClicked: m => { if (m.button === Qt.LeftButton) win.activate(cell.modelData) }
-                                onReleased: { cellGhost.x = 0; cellGhost.y = 0 }
+                                onReleased: { cellGhost.x = 0; cellGhost.y = 0; if (bandMode) win.bandEnd(); bandMode = false }
                             }
                             // 끌기: 다른 폴더 · 다른 앱(크롬 올리기 등)으로 (보이지 않는 대리 항목을 끔)
                             Item {
@@ -1208,7 +1283,8 @@ QQC2.ApplicationWindow {
                             interactive: false
                             Kirigami.WheelHandler { target: list }
                             QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
-                            BgArea { isGrid: false; width: list.width; height: Math.max(list.height, list.contentHeight) }
+                            BgArea { view: "list"; width: list.width; height: Math.max(list.height, list.contentHeight) }
+                            BandRect { view: "list" }
                             delegate: Rectangle {
                                 id: row
                                 required property var modelData
@@ -1257,7 +1333,7 @@ QQC2.ApplicationWindow {
                                             source: row.modelData.icon || ""; fallback: row.modelData.fallback || ""
                                             implicitWidth: Kirigami.Units.iconSizes.smallMedium; implicitHeight: implicitWidth
                                         }
-                                        QQC2.Label { Layout.fillWidth: true; text: row.modelData.name; elide: Text.ElideMiddle; opacity: row.modelData.hidden ? 0.6 : 1 }
+                                        QQC2.Label { id: rowName; Layout.fillWidth: true; text: row.modelData.name; elide: Text.ElideMiddle; opacity: row.modelData.hidden ? 0.6 : 1 }
                                         Rectangle {
                                             visible: !!row.modelData.color
                                             color: row.modelData.color || "transparent"
@@ -1274,10 +1350,21 @@ QQC2.ApplicationWindow {
                                     enabled: !row.header
                                     hoverEnabled: true
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                                    drag.target: rowGhost
-                                    onClicked: m => win.itemClicked(row.ei, m)
+                                    // 그림 · 이름 글자 위에서 끌면 파일 끌기, 그 오른쪽(빈 부분 · 크기 · 날짜 칸)에서 끌면 상자로 고르기
+                                    property bool bandMode: false
+                                    drag.target: bandMode ? null : rowGhost
+                                    onPressed: m => {
+                                        const nameEnd = rowName.mapToItem(rowMouse, Math.min(rowName.width, rowName.contentWidth), 0).x + win.unit * 2
+                                        bandMode = m.button === Qt.LeftButton && m.x > nameEnd
+                                        if (bandMode) {
+                                            content.forceActiveFocus()
+                                            win.bandBegin("list", mapToItem(list.contentItem, m.x, m.y), m.modifiers & Qt.ControlModifier)
+                                        }
+                                    }
+                                    onPositionChanged: m => { if (bandMode && (pressedButtons & Qt.LeftButton)) win.bandMove(mapToItem(list.contentItem, m.x, m.y)) }
+                                    onClicked: m => { if (!win.bandJustEnded) win.itemClicked(row.ei, m) }
                                     onDoubleClicked: m => { if (m.button === Qt.LeftButton) win.activate(row.modelData) }
-                                    onReleased: { rowGhost.x = 0; rowGhost.y = 0 }
+                                    onReleased: { rowGhost.x = 0; rowGhost.y = 0; if (bandMode) win.bandEnd(); bandMode = false }
                                 }
                                 Item {
                                     id: rowGhost

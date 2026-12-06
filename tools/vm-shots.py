@@ -57,6 +57,23 @@ def click(x, y):
     time.sleep(0.5)
 
 
+def drag(x1, y1, x2, y2, steps=12):
+    """왼쪽 단추로 (x1,y1)에서 (x2,y2)까지 끌기 (상자 고르기 시험용)"""
+    def at(x, y):
+        return [{"type": "abs", "data": {"axis": "x", "value": int(x * 32767 / 1920)}},
+                {"type": "abs", "data": {"axis": "y", "value": int(y * 32767 / 1080)}}]
+    cmd("input-send-event", events=at(x1, y1))
+    time.sleep(0.2)
+    cmd("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}])
+    for i in range(1, steps + 1):
+        time.sleep(0.05)
+        cmd("input-send-event", events=at(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps))
+    time.sleep(0.3)
+    shot("76d-files-band-drag")     # 끄는 중 (상자가 보여야 함)
+    cmd("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}])
+    time.sleep(0.5)
+
+
 QCODES = {"-": ["minus"], ".": ["dot"], " ": ["spc"], "/": ["slash"], "_": ["shift", "minus"], ";": ["semicolon"],
           ":": ["shift", "semicolon"], "'": ["apostrophe"], '"': ["shift", "apostrophe"], "[": ["bracket_left"],
           "]": ["bracket_right"], "(": ["shift", "9"], ")": ["shift", "0"], "&": ["shift", "7"], "{": ["shift", "bracket_left"], "}": ["shift", "bracket_right"],
@@ -188,6 +205,9 @@ type_text("timeout 25 hiyori-files /usr/share/wallpapers/Next/contents/images")
 keys("ret")
 time.sleep(12)
 shot("76c-files-grid")
+# 상자로 고르기: 오른쪽 빈 곳에서 왼쪽 아래로 끌어 사진 3장을 모두 고름
+drag(1450, 250, 650, 430)
+shot("76d-files-band")
 # 정보 칸(Ctrl+I) + 키보드로 첫 항목 고르기 -> 사진 해상도 등
 keys("ctrl", "i")
 time.sleep(1)
