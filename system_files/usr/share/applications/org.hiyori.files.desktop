@@ -12,6 +12,7 @@ Terminal=false
 Categories=System;FileManager;Utility;
 Keywords=file;folder;explorer;computer;drive;파일;폴더;탐색기;내 컴퓨터;드라이브;
 StartupWMClass=org.hiyori.files
+MimeType=inode/directory;
 Actions=new-window;
 
 [Desktop Action new-window]

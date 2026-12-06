@@ -57,7 +57,9 @@ def click(x, y):
     time.sleep(0.5)
 
 
-QCODES = {"-": ["minus"], ".": ["dot"], " ": ["spc"], "/": ["slash"], "_": ["shift", "minus"], ";": ["semicolon"]}
+QCODES = {"-": ["minus"], ".": ["dot"], " ": ["spc"], "/": ["slash"], "_": ["shift", "minus"], ";": ["semicolon"],
+          ":": ["shift", "semicolon"], "'": ["apostrophe"], '"': ["shift", "apostrophe"], "[": ["bracket_left"],
+          "]": ["bracket_right"], "(": ["shift", "9"], ")": ["shift", "0"], "&": ["shift", "7"]}
 
 
 def type_text(text):
@@ -164,6 +166,17 @@ keys("ret")
 time.sleep(12)
 shot("76c-files-grid")
 time.sleep(5)
+# "폴더에서 보기"(크롬 등이 쓰는 FileManager1): 탐색기가 꺼진 상태에서 D-Bus로 깨워 archive.py를 골라 둔 채 열고,
+# 스페이스로 미리보기(글 파일). 25초 뒤 탐색기를 끝냄
+type_text("(sleep 25; pkill -f files/main.py) & gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 --method org.freedesktop.FileManager1.ShowItems \"['file:///usr/share/hiyori/files/archive.py']\" \"\"")
+keys("ret")
+time.sleep(12)
+shot("76e-files-show-items")
+keys("spc")
+time.sleep(3)
+shot("76f-files-peek")
+keys("esc")
+time.sleep(14)
 # 압축 풀기 (창 없이): 시스템의 .gz 하나를 가져와 풀어 봄 -> ls.1 이 생겨야 함
 type_text("cp /usr/share/man/man1/ls.1.gz . ; hiyori-files --extract ls.1.gz ; ls -l ls.1")
 keys("ret")

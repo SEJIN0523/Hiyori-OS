@@ -64,6 +64,15 @@ if [ ! -e "$STATE_DIR/dock-computer-v2" ]; then
     systemd-run --user --collect --quiet --unit="hiyori-dock-computer-$$" /usr/bin/bash /usr/libexec/hiyori/dock-computer-once \
         || setsid -f /usr/bin/bash /usr/libexec/hiyori/dock-computer-once >/dev/null 2>&1 || true
 fi
+# 2-2) "폴더에서 보기"(org.freedesktop.FileManager1)를 Hiyori 탐색기가 받도록 사용자 D-Bus 서비스 파일을 둠 (로그인마다 최신으로)
+DBUS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services"
+mkdir -p "$DBUS_DIR"
+if ! cmp -s /usr/share/hiyori/dbus/org.freedesktop.FileManager1.service "$DBUS_DIR/org.freedesktop.FileManager1.service" 2>/dev/null; then
+    cp /usr/share/hiyori/dbus/org.freedesktop.FileManager1.service "$DBUS_DIR/org.freedesktop.FileManager1.service"
+    # 이미 떠 있는 세션 버스가 새 서비스 파일을 바로 알도록 (첫 로그인)
+    busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig >/dev/null 2>&1 || true
+fi
+
 # 3) 게임 화면 위 성능 표시(MangoHud): 로그인마다 뒤에서 확인 (Steam이 나중에 설치돼도 다음 로그인 때 준비됨)
 systemd-run --user --collect --quiet --unit="hiyori-game-overlay-$$" /usr/bin/bash /usr/libexec/hiyori/game-overlay \
     || setsid -f /usr/bin/bash /usr/libexec/hiyori/game-overlay >/dev/null 2>&1 || true

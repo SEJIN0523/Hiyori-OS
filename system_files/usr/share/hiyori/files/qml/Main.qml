@@ -17,6 +17,7 @@ QQC2.ApplicationWindow {
 
     required property var fs
     property string startPath: ""
+    property var startSelect: []      // 처음 열 때 골라 둘 항목 (다른 앱의 "폴더에서 보기")
 
     width: 1100
     height: 700
@@ -24,6 +25,7 @@ QQC2.ApplicationWindow {
     minimumHeight: 420
     visible: true
     title: placeName(tab.path) + " — Hiyori 탐색기"
+    onClosing: fs.closeWindow(win)
     color: Kirigami.Theme.backgroundColor
 
     // ---------- 설정 (다음에 열 때도 그대로) ----------
@@ -68,6 +70,7 @@ QQC2.ApplicationWindow {
     property int anchor: -1           // Shift 범위 선택의 시작
     property var info: ({ folders: [], favorites: [], drives: [] })
     property var trashItems: []
+    readonly property var usb: info.drives.filter(d => d.kind === "usb")
     property string notice: ""
     property bool editingPath: false
 
@@ -193,8 +196,12 @@ QQC2.ApplicationWindow {
         if (dest === "trash:") {
             const local = urls.filter(u => u.startsWith("file://")).map(u => decodeURIComponent(u.slice(7)))
             fs.trash(local); op = "trash"
+            remember({ type: "trash", paths: local })
         } else {
             op = fs.drop(urls, dest, "")
+            const local = urls.filter(u => u.startsWith("file://")).map(u => decodeURIComponent(u.slice(7)))
+            if (op === "move") remember({ type: "move", paths: local, dest: dest })
+            else if (op === "copy" && local.length) remember({ type: "created", paths: local.map(x => dest + "/" + baseName(x)) })
         }
         // 보내는 쪽 앱이 원본을 지우지 않게 항상 "복사"로 받았다고 알림 (옮기기는 이쪽이 직접 함)
         drop.accept(Qt.CopyAction)
@@ -216,6 +223,36 @@ QQC2.ApplicationWindow {
     }
     readonly property real rowHeight: Kirigami.Units.gridUnit * 1.9
 
+    // ---------- 되돌리기 (Ctrl+Z, 최근 20개) ----------
+    property var undoStack: []
+    function remember(op) { undoStack = undoStack.concat([op]).slice(-20) }
+    function undo() {
+        if (!undoStack.length) { say("되돌릴 작업이 없습니다"); return }
+        const st = undoStack.slice(), op = st.pop()
+        undoStack = st
+        if (op.type === "rename") {
+            const err = fs.rename(op.to, baseName(op.from))
+            say(err === "" ? "이름을 되돌렸습니다" : "되돌리지 못했습니다: " + err)
+        } else if (op.type === "trash") {
+            const n = fs.untrash(op.paths)
+            say(n + "개를 휴지통에서 되살렸습니다")
+        } else if (op.type === "move") {
+            // 옮긴 곳(dest/이름)에서 원래 폴더로 다시 옮김
+            const groups = {}
+            for (const src of op.paths) {
+                const from = fs.parentOf(src)
+                ;(groups[from] = groups[from] || []).push(op.dest + "/" + baseName(src))
+            }
+            for (const back in groups) fs.move(groups[back], back)
+            say("옮기기를 되돌리는 중…")
+        } else if (op.type === "created") {
+            // 새로 만든 것 · 복사해 온 것은 휴지통으로 (지우지 않고)
+            fs.trash(op.paths)
+            say("만든 항목을 휴지통으로 옮겼습니다")
+        }
+        refreshLater.restart()
+    }
+
     // ---------- 작업 ----------
     function copySel(cut) {
         const p = selectedPaths()
@@ -226,15 +263,24 @@ QQC2.ApplicationWindow {
     function paste(dest) {
         const c = fs.clipboard()
         if (!c.paths.length) { say("붙여 넣을 파일이 없습니다"); return }
-        if (c.cut) { fs.move(c.paths, dest); fs.setClipboard([], false) }
-        else fs.copy(c.paths, dest)
+        if (c.cut) { fs.move(c.paths, dest); fs.setClipboard([], false); remember({ type: "move", paths: c.paths, dest: dest }) }
+        else { fs.copy(c.paths, dest); remember({ type: "created", paths: c.paths.map(x => dest + "/" + baseName(x)) }) }
         say(c.paths.length + "개 " + (c.cut ? "옮기는 중…" : "복사하는 중…"))
     }
     function trashSel() {
         const p = selectedPaths()
         if (!p.length) return
         fs.trash(p)
+        remember({ type: "trash", paths: p })
         clearSel()
+    }
+    function newTextFile() {
+        const made = fs.newTextFile(tab.path)
+        if (made === "") { say("만들지 못했습니다"); return }
+        remember({ type: "created", paths: [made] })
+        pendingSelect = made
+        refresh()
+        askName("rename", made, baseName(made))
     }
     function askName(mode, path, current) {
         nameDialog.mode = mode
@@ -283,11 +329,33 @@ QQC2.ApplicationWindow {
     Timer { id: noticeTimer; interval: 5000; onTriggered: win.notice = "" }
     // 내 컴퓨터 화면: USB를 꽂거나 뽑으면 바로 보이게 3초마다
     Timer { interval: 3000; repeat: true; running: win.tab.path === "computer:" && win.active; onTriggered: win.info = win.fs.computerInfo() }
+    // 다른 화면에서도 왼쪽 "장치"가 USB를 따라가도록 (드라이브 목록만 가볍게)
+    Timer {
+        interval: 4000; repeat: true; running: win.tab.path !== "computer:" && win.active
+        onTriggered: { const d = win.fs.drivesOnly(); if (JSON.stringify(d) !== JSON.stringify(win.info.drives)) win.info = Object.assign({}, win.info, { drives: d }) }
+    }
 
-    Component.onCompleted: { info = fs.computerInfo(); refresh() }
+    Component.onCompleted: {
+        info = fs.computerInfo()
+        refresh()
+        if (startSelect.length) {
+            const s = {}
+            for (const x of startSelect) s[x] = true
+            sel = s; selRev++
+            scrollTo(startSelect[0])
+        }
+    }
+    // 항목이 보이도록 보기를 넘김
+    function scrollTo(path) {
+        const i = shown.findIndex(e => e.path === path)
+        if (i < 0) return
+        grid.positionViewAtIndex(i, GridView.Contain)
+        list.positionViewAtIndex(i, ListView.Contain)
+    }
 
     // ---------- 단축키 ----------
-    readonly property bool typing: searchField.activeFocus || pathField.activeFocus || nameDialog.visible || confirmDialog.visible || pwDialog.visible
+    readonly property bool typing: searchField.activeFocus || pathField.activeFocus || nameDialog.visible || confirmDialog.visible || pwDialog.visible || peek.visible || openWith.visible
+    property alias contentArea: content
     Shortcut { sequences: ["Alt+Left", "Back"]; onActivated: win.goBack() }
     Shortcut { sequences: ["Alt+Right", "Forward"]; onActivated: win.goForward() }
     Shortcut { sequence: "Alt+Up"; onActivated: win.goUp() }
@@ -309,6 +377,10 @@ QQC2.ApplicationWindow {
     Shortcut { sequences: [StandardKey.AddTab]; onActivated: win.newTab(win.inFolder ? win.tab.path : "computer:") }
     Shortcut { sequences: [StandardKey.Close]; onActivated: win.closeTab(win.cur) }
     Shortcut { sequence: "Escape"; enabled: !win.typing; onActivated: win.clearSel() }
+    Shortcut { sequences: [StandardKey.Undo]; enabled: !win.typing; onActivated: win.undo() }
+    Shortcut { sequence: "Space"; enabled: !win.typing && win.inFolder && !peek.visible
+        onActivated: { const s = win.selected(); if (s.length) peek.show(win.shown.indexOf(s[0])) } }
+    Shortcut { sequence: "Ctrl+N"; onActivated: win.fs.newWindow(win.inFolder ? win.tab.path : "", []) }
     readonly property bool typingPw: pwDialog.visible
 
     // ---------- 작은 부품 ----------
@@ -448,6 +520,37 @@ QQC2.ApplicationWindow {
                         label: modelData.name; icon: modelData.icon + "-symbolic"; objectName: modelData.path
                         current: win.tab.path === modelData.path
                         onActivated: win.go(modelData.path)
+                    }
+                }
+                // USB 같은 이동식 장치: 꽂으면 나타나고, 꺼내기 단추
+                SectionLabel { text: "장치"; visible: win.usb.length > 0 }
+                Repeater {
+                    model: win.usb
+                    delegate: SideItem {
+                        id: usbItem
+                        required property var modelData
+                        label: modelData.title; icon: "drive-removable-media-usb"; objectName: modelData.path
+                        current: modelData.mounted && win.tab.path === modelData.path
+                        onActivated: {
+                            if (modelData.mounted) { win.go(modelData.path); return }
+                            const p = win.fs.mount(modelData.device)
+                            if (p !== "") win.go(p); else win.say("연결하지 못했습니다")
+                        }
+                        QQC2.ToolButton {
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: win.unit }
+                            implicitWidth: Kirigami.Units.gridUnit * 1.4
+                            implicitHeight: implicitWidth
+                            icon.name: "media-eject"
+                            display: QQC2.AbstractButton.IconOnly
+                            text: "꺼내기"
+                            QQC2.ToolTip.text: "안전하게 꺼내기"
+                            QQC2.ToolTip.visible: hovered
+                            onClicked: {
+                                if (win.tab.path.startsWith(usbItem.modelData.path)) win.go("computer:")
+                                win.say("꺼내는 중…")
+                                win.fs.eject(usbItem.modelData.disk)
+                            }
+                        }
                     }
                 }
                 Item { Layout.fillHeight: true }
@@ -625,6 +728,51 @@ QQC2.ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 focus: true
+                // 키보드로 이동: 화살표 · Home/End · PageUp/Down, 글자를 치면 그 글자로 시작하는 이름으로
+                property string typed: ""
+                Timer { id: typedReset; interval: 900; onTriggered: content.typed = "" }
+                Keys.onPressed: ev => {
+                    if (!win.inFolder || win.typing || win.shown.length === 0) return
+                    const n = win.shown.length
+                    const cols = prefs.viewMode === "grid" ? Math.max(1, Math.floor(grid.width / grid.cellWidth)) : 1
+                    const rows = Math.max(1, Math.floor((prefs.viewMode === "grid" ? grid.height / grid.cellHeight : list.height / win.rowHeight)))
+                    let i = win.anchor >= 0 ? win.anchor : -1
+                    let to = -1
+                    switch (ev.key) {
+                    case Qt.Key_Right: to = prefs.viewMode === "grid" ? i + 1 : -1; break
+                    case Qt.Key_Left: to = prefs.viewMode === "grid" ? i - 1 : -1; break
+                    case Qt.Key_Down: to = i < 0 ? 0 : i + cols; break
+                    case Qt.Key_Up: to = i - cols; break
+                    case Qt.Key_Home: to = 0; break
+                    case Qt.Key_End: to = n - 1; break
+                    case Qt.Key_PageDown: to = i + cols * rows; break
+                    case Qt.Key_PageUp: to = i - cols * rows; break
+                    default:
+                        if (ev.text.length === 1 && ev.text.trim() !== "" && !(ev.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
+                            content.typed += ev.text.toLowerCase()
+                            typedReset.restart()
+                            const start = content.typed.length === 1 ? i + 1 : Math.max(0, i)
+                            for (let k = 0; k < n; k++) {
+                                const j = (start + k) % n
+                                if (win.shown[j].name.toLowerCase().startsWith(content.typed)) { to = j; break }
+                            }
+                            if (to < 0) return
+                        } else return
+                    }
+                    if (to < 0 && ev.key !== Qt.Key_Up && ev.key !== Qt.Key_Left && ev.key !== Qt.Key_PageUp) return
+                    to = Math.max(0, Math.min(n - 1, to))
+                    if (ev.modifiers & Qt.ShiftModifier && win.anchor >= 0) {
+                        const s = {}, a = Math.min(win.anchor, to), b = Math.max(win.anchor, to)
+                        for (let k = a; k <= b; k++) s[win.shown[k].path] = true
+                        win.sel = s; win.selRev++
+                    } else {
+                        win.selectOnly(to)
+                    }
+                    grid.positionViewAtIndex(to, GridView.Contain)
+                    list.positionViewAtIndex(to, ListView.Contain)
+                    if (peek.visible) peek.show(to)
+                    ev.accepted = true
+                }
 
                 // ===== 내 컴퓨터 =====
                 QQC2.ScrollView {
@@ -1132,6 +1280,10 @@ QQC2.ApplicationWindow {
         readonly property bool one: items.length === 1
         readonly property var archives: items.filter(e => e.archive)
         QQC2.MenuItem { text: "열기"; icon.name: "document-open"; onTriggered: { for (const e of itemMenu.items) win.activate(e) } }
+        QQC2.MenuItem { text: "다른 앱으로 열기…"; icon.name: "document-open-with"; visible: itemMenu.one && !itemMenu.items[0].dir; height: visible ? implicitHeight : 0
+            onTriggered: openWith.show(itemMenu.items[0].path) }
+        QQC2.MenuItem { text: "미리보기 (Space)"; icon.name: "view-preview"; visible: itemMenu.one && !itemMenu.items[0].dir; height: visible ? implicitHeight : 0
+            onTriggered: peek.show(win.shown.indexOf(itemMenu.items[0])) }
         QQC2.MenuItem { text: "새 탭에서 열기"; icon.name: "tab-new"; visible: itemMenu.one && itemMenu.items[0].dir; height: visible ? implicitHeight : 0
             onTriggered: win.newTab(itemMenu.items[0].path) }
         QQC2.MenuSeparator {}
@@ -1159,6 +1311,8 @@ QQC2.ApplicationWindow {
     QQC2.Menu {
         id: bgMenu
         QQC2.MenuItem { text: "새 폴더"; icon.name: "folder-new"; onTriggered: win.askName("mkdir", win.tab.path, "새 폴더") }
+        QQC2.MenuItem { text: "새 텍스트 문서"; icon.name: "text-plain"; onTriggered: win.newTextFile() }
+        QQC2.MenuItem { text: "되돌리기 (Ctrl+Z)"; icon.name: "edit-undo"; enabled: win.undoStack.length > 0; onTriggered: win.undo() }
         QQC2.MenuItem { text: "붙여넣기"; icon.name: "edit-paste"; onTriggered: win.paste(win.tab.path) }
         QQC2.MenuSeparator {}
         QQC2.MenuItem { text: "즐겨찾기에 넣기"; icon.name: "starred-symbolic"
@@ -1205,6 +1359,10 @@ QQC2.ApplicationWindow {
         onAccepted: {
             const err = mode === "mkdir" ? win.fs.makeDir(target, nameField.text) : win.fs.rename(target, nameField.text)
             if (err !== "") { error = err; open(); nameField.forceActiveFocus(); return }
+            const made = (mode === "mkdir" ? target : win.fs.parentOf(target)) + "/" + nameField.text.trim()
+            if (mode === "mkdir") win.remember({ type: "created", paths: [made] })
+            else if (made !== target) win.remember({ type: "rename", from: target, to: made })
+            win.pendingSelect = made
             win.refresh()
             content.forceActiveFocus()
         }
@@ -1228,6 +1386,11 @@ QQC2.ApplicationWindow {
         onAccepted: { win.extractOne(archive, pwField.text); pwField.text = ""; content.forceActiveFocus() }
         onRejected: { pwField.text = ""; content.forceActiveFocus() }
     }
+    // 스페이스 미리보기 (맥의 훑어보기처럼): 사진 · 글 · 그 밖은 큰 그림과 정보. ← → 로 넘기기
+    QuickLook { id: peek; app: win }
+    // 다른 앱으로 열기
+    OpenWith { id: openWith; app: win }
+
     QQC2.Dialog {
         id: confirmDialog
         anchors.centerIn: parent

@@ -7,6 +7,9 @@
 - 새 폴더 · 이름 바꾸기만 여기서 직접 (같은 폴더 안이라 즉시 끝남)
 - 휴지통은 ~/.local/share/Trash (freedesktop 규칙)를 직접 읽고 되살림
 
+한 번 뜬 탐색기가 뒤에서 대기하며(창을 모두 닫은 뒤 5분) 새 창을 바로 엽니다(D-Bus org.hiyori.Files).
+다른 앱의 "폴더에서 보기"(org.freedesktop.FileManager1)도 받아 그 파일을 골라 둔 채 엽니다.
+
 사용: hiyori-files [폴더 경로 또는 file:// 주소]
       hiyori-files --extract <압축 파일>   창 없이 옆에 풀고 알림만 (다른 앱에서 "Hiyori 압축 풀기"로 열 때)
 기록: ~/.local/state/hiyori/files.log (QML 경고 포함)
@@ -25,10 +28,11 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "org.kde.desktop")
 
-from PySide6.QtCore import (QFileSystemWatcher, QMimeData, QMimeDatabase, QObject, QProcess, QTimer, QUrl,
+from PySide6.QtCore import (ClassInfo, QFileSystemWatcher, QMimeData, QMimeDatabase, QObject, QProcess, QTimer, QUrl,
                             Signal, Slot, qInstallMessageHandler)
 from PySide6.QtGui import QDesktopServices, QIcon
-from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtDBus import QDBusConnection, QDBusMessage
+from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent
 from PySide6.QtWidgets import QApplication
 
 HERE = Path(__file__).resolve().parent
@@ -118,9 +122,10 @@ class Fs(QObject):
     needPassword = Signal(str, bool)          # 압축 파일, 틀린 암호였는지
     searchDone = Signal(int, "QVariantList")  # 찾기 번호, 결과
 
-    def __init__(self, app):
+    def __init__(self, app, manager=None):
         super().__init__()
         self.app = app
+        self.manager = manager
         self.mime = QMimeDatabase()
         self.computer = _load_computer()
         self.watcher = QFileSystemWatcher()
@@ -159,7 +164,7 @@ class Fs(QObject):
                     if is_dir:
                         icon, image, kind = special.get(full, "folder"), False, "폴더"
                     else:
-                        m = self.mime.mimeTypeForFile(full)
+                        m = self.mime.mimeTypeForFile(full, QMimeDatabase.MatchMode.MatchExtension)
                         icon = m.iconName()
                         image = m.name() in ("image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/svg+xml")
                         kind = m.comment() or m.name()
@@ -213,7 +218,7 @@ class Fs(QObject):
                         continue
                     is_dir = os.path.isdir(full)
                     rel = os.path.relpath(d, root)
-                    icon = special.get(full, "folder") if is_dir else self.mime.mimeTypeForFile(full).iconName()
+                    icon = special.get(full, "folder") if is_dir else self.mime.mimeTypeForFile(full, QMimeDatabase.MatchMode.MatchExtension).iconName()
                     found.append({
                         "name": name, "path": full, "url": QUrl.fromLocalFile(full).toString(), "dir": is_dir,
                         "archive": (not is_dir) and archive.kind_of(name) != "",
@@ -299,6 +304,164 @@ class Fs(QObject):
                 self._kio("copy", ["copy"] + others + [QUrl.fromLocalFile(dest).toString()], f"{len(others)}개 받음")
         return op
 
+    # ---------- 창 ----------
+    @Slot(str, "QStringList")
+    def newWindow(self, path, select):
+        if self.manager:
+            self.manager.open(path, list(select))
+
+    @Slot(QObject)
+    def closeWindow(self, window):
+        if self.manager:
+            self.manager.closed(window)
+
+    # ---------- 새로 만들기 ----------
+    @Slot(str, result=str)
+    def newTextFile(self, parent):
+        """'새 텍스트 문서.txt'를 만들고 이름을 돌려줌 (실패하면 빈 글)"""
+        try:
+            target = archive.unique(os.path.join(parent, "새 텍스트 문서.txt"))
+            target.touch(exist_ok=False)
+            return str(target)
+        except OSError as err:
+            _log(f"new text file: {err!r}")
+            return ""
+
+    # ---------- 되돌리기 도움 ----------
+    @Slot("QStringList", result=int)
+    def untrash(self, originals):
+        """방금 휴지통으로 보낸 항목을 원래 경로로 되살림 (같은 원래 경로 중 가장 최근 것). 되살린 수"""
+        want = set(originals)
+        best = {}
+        info = TRASH / "info"
+        if not info.is_dir():
+            return 0
+        for ti in info.glob("*.trashinfo"):
+            orig, when = None, ""
+            try:
+                for line in ti.read_text(encoding="utf-8").splitlines():
+                    if line.startswith("Path="):
+                        orig = urllib.parse.unquote(line[5:])
+                    elif line.startswith("DeletionDate="):
+                        when = line[13:]
+            except OSError:
+                continue
+            if orig in want and (orig not in best or when > best[orig][0]):
+                best[orig] = (when, ti.name[: -len(".trashinfo")])
+        names = [v[1] for v in best.values()]
+        failed = self.restore(names)
+        return len(names) - (int(failed.split("개")[0]) if failed else 0)
+
+    # ---------- 빠른 미리보기 ----------
+    @Slot(str, result="QVariantMap")
+    def peek(self, path):
+        """스페이스 미리보기용: 종류(image · text · other)와 글 내용 앞부분, 자세한 정보"""
+        m = self.mime.mimeTypeForFile(path)
+        kind = "other"
+        text = ""
+        if m.name().startswith("image/"):
+            kind = "image"
+        elif m.inherits("text/plain"):
+            kind = "text"
+            try:
+                with open(path, "rb") as f:
+                    raw = f.read(64 * 1024)
+                for enc in ("utf-8", "cp949"):
+                    try:
+                        text = raw.decode(enc)
+                        break
+                    except UnicodeDecodeError:
+                        continue
+                else:
+                    text = raw.decode("utf-8", errors="replace")
+            except OSError:
+                kind = "other"
+        try:
+            st = os.stat(path)
+            size, when = human_size(st.st_size), when_text(st.st_mtime)
+        except OSError:
+            size, when = "", ""
+        return {"kind": kind, "text": text, "mime": m.comment() or m.name(), "icon": m.iconName(),
+                "size": size, "when": when, "url": QUrl.fromLocalFile(path).toString()}
+
+    # ---------- 다른 앱으로 열기 ----------
+    def _desktop_dirs(self):
+        dirs = [Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")]
+        dirs += [Path(d) for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
+        return [d / "applications" for d in dirs]
+
+    def _read_desktop(self, f):
+        e = {}
+        try:
+            in_main = False
+            for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = line.strip()
+                if line.startswith("["):
+                    in_main = line == "[Desktop Entry]"
+                    continue
+                if in_main and "=" in line:
+                    k, v = line.split("=", 1)
+                    e.setdefault(k.strip(), v.strip())
+        except OSError:
+            pass
+        return e
+
+    @Slot(str, result="QVariantList")
+    def appsFor(self, path):
+        m = self.mime.mimeTypeForFile(path)
+        wanted = [m.name()] + list(m.allAncestors())
+        default = ""
+        try:
+            default = subprocess.run(["xdg-mime", "query", "default", m.name()], capture_output=True, text=True,
+                                     check=False, timeout=5).stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        seen, apps = set(), []
+        for d in self._desktop_dirs():
+            if not d.is_dir():
+                continue
+            for f in sorted(d.rglob("*.desktop")):
+                did = str(f.relative_to(d)).replace("/", "-")
+                if did in seen:
+                    continue
+                seen.add(did)
+                e = self._read_desktop(f)
+                if e.get("Type") != "Application" or e.get("NoDisplay") == "true" or e.get("Hidden") == "true" or "Exec" not in e:
+                    continue
+                types = [t for t in e.get("MimeType", "").split(";") if t]
+                rank = next((i for i, t in enumerate(wanted) if t in types), None)
+                if rank is None:
+                    continue
+                apps.append({"id": did, "name": e.get("Name[ko]") or e.get("Name") or did,
+                             "icon": e.get("Icon", "application-x-executable"), "default": did == default, "rank": rank})
+        apps.sort(key=lambda a: (not a["default"], a["rank"], a["name"].casefold()))
+        return apps
+
+    @Slot(str, str, bool)
+    def openWithApp(self, desktop_id, path, make_default):
+        if make_default:
+            m = self.mime.mimeTypeForFile(path)
+            subprocess.run(["xdg-mime", "default", desktop_id, m.name()], check=False)
+        # KDE 방식으로 실행 (실행 기록 · 시작 알림 포함). 실패하면 Exec 줄을 직접 풀어 실행
+        if QProcess.startDetached("kioclient", ["exec", QUrl.fromLocalFile(path).toString(), desktop_id.removesuffix(".desktop")]):
+            return
+        for d in self._desktop_dirs():
+            f = d / desktop_id
+            if f.is_file():
+                import shlex
+                exec_line = self._read_desktop(f).get("Exec", "")
+                args = []
+                for tok in shlex.split(exec_line):
+                    if tok in ("%f", "%F", "%u", "%U"):
+                        args.append(path)
+                    elif tok in ("@@", "@@u", "@@f") or (tok.startswith("%") and len(tok) == 2):
+                        continue
+                    else:
+                        args.append(tok)
+                if args:
+                    QProcess.startDetached(args[0], args[1:])
+                return
+
     @Slot(str)
     def watch(self, path):
         old = self.watcher.directories()
@@ -315,6 +478,14 @@ class Fs(QObject):
         except Exception as err:          # 목록 하나가 실패해도 창은 뜨게
             _log(f"computer info failed: {err!r}")
             return {"folders": [], "favorites": [], "drives": []}
+
+    @Slot(result="QVariantList")
+    def drivesOnly(self):
+        try:
+            return self.computer.drives()
+        except Exception as err:
+            _log(f"drives failed: {err!r}")
+            return []
 
     # ---------- 즐겨찾기 ----------
     @Slot(str)
@@ -450,7 +621,7 @@ class Fs(QObject):
             except (OSError, ValueError):
                 pass
             is_dir = e.is_dir()
-            icon = "folder" if is_dir else self.mime.mimeTypeForFile(str(e)).iconName()
+            icon = "folder" if is_dir else self.mime.mimeTypeForFile(str(e), QMimeDatabase.MatchMode.MatchExtension).iconName()
             out.append({"name": e.name, "path": str(e), "orig": orig, "when": when, "dir": is_dir,
                         "icon": icon, "fallback": "folder" if is_dir else "text-x-generic"})
         return out
@@ -533,6 +704,99 @@ class Fs(QObject):
         p.start("/usr/libexec/hiyori/computer", ["eject", disk])
 
 
+@ClassInfo({"D-Bus Interface": "org.freedesktop.FileManager1"})
+class FileManager1(QObject):
+    """다른 앱의 '폴더에서 보기' 받기 (크롬 다운로드 등)"""
+
+    def __init__(self, manager):
+        super().__init__()
+        self.manager = manager
+
+    @Slot("QStringList", str)
+    def ShowFolders(self, uris, _startup_id):
+        for u in uris:
+            self.manager.open(to_local(u), [])
+
+    @Slot("QStringList", str)
+    def ShowItems(self, uris, _startup_id):
+        by_parent = {}
+        for u in uris:
+            p = to_local(u)
+            by_parent.setdefault(str(Path(p).parent), []).append(p)
+        for parent, items in by_parent.items():
+            self.manager.open(parent, items)
+
+    @Slot("QStringList", str)
+    def ShowItemProperties(self, uris, _startup_id):
+        for u in uris:
+            QProcess.startDetached("kioclient", ["openProperties", u])
+
+
+@ClassInfo({"D-Bus Interface": "org.hiyori.Files"})
+class FilesService(QObject):
+    """두 번째로 실행된 hiyori-files가 창을 부탁하는 곳"""
+
+    def __init__(self, manager):
+        super().__init__()
+        self.manager = manager
+
+    @Slot("QStringList")
+    def Open(self, args):
+        path, select = start_args(args)
+        self.manager.open(path, select)
+
+
+class WindowManager(QObject):
+    """창 여러 개를 한 프로세스에서. 마지막 창을 닫으면 5분 뒤 끝냄 (그 사이 새 창은 바로 뜸)"""
+
+    LINGER_MS = 5 * 60 * 1000
+
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        self.fs = Fs(app, self)
+        self.engine = QQmlApplicationEngine()
+        self.component = QQmlComponent(self.engine, QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
+        if self.component.isError():
+            for e in self.component.errors():
+                _log(e.toString())
+        self.windows = []
+        self.linger = QTimer(self)
+        self.linger.setSingleShot(True)
+        self.linger.setInterval(self.LINGER_MS)
+        self.linger.timeout.connect(app.quit)
+
+    def open(self, path, select):
+        self.linger.stop()
+        win = self.component.createWithInitialProperties({"fs": self.fs, "startPath": path or "", "startSelect": select or []})
+        if win is None:
+            for e in self.component.errors():
+                _log(e.toString())
+            return
+        self.windows.append(win)
+        if hasattr(win, "requestActivate"):
+            win.requestActivate()
+
+    def closed(self, win):
+        if win in self.windows:
+            self.windows.remove(win)
+            win.deleteLater()
+        if not self.windows:
+            self.linger.start()
+
+
+def start_args(args):
+    """명령줄 인자 → (열 폴더, 골라 둘 항목들)"""
+    if not args:
+        return "", []
+    p = to_local(args[0])
+    if Path(p).is_dir():
+        return p, []
+    if Path(p).exists():
+        return str(Path(p).parent), [p]
+    return "", []
+
+
 def _notify(title, body):
     subprocess.run(["notify-send", "--app-name=Hiyori 탐색기", "--icon=hiyori-files", title, body], check=False)
 
@@ -574,19 +838,39 @@ def main():
     if len(sys.argv) > 2 and sys.argv[1] == "--extract":
         sys.exit(extract_cli(to_local(sys.argv[2])))
 
-    start = ""
-    if len(sys.argv) > 1:
-        start = to_local(sys.argv[1])
-        if not Path(start).is_dir():
-            start = str(Path(start).parent) if Path(start).exists() else ""
+    service_only = "--service" in sys.argv[1:]
+    args = [a for a in sys.argv[1:] if a != "--service"]
 
-    fs = Fs(app)
-    engine = QQmlApplicationEngine()
-    engine.setInitialProperties({"fs": fs, "startPath": start})
-    engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
-    if not engine.rootObjects():
-        _log("QML 화면을 불러오지 못함")
+    bus = QDBusConnection.sessionBus()
+    if bus.isConnected() and not bus.registerService("org.hiyori.Files"):
+        # 이미 떠 있는 탐색기에 창을 부탁하고 끝냄 (새 창이 바로 뜸)
+        if not service_only:
+            msg = QDBusMessage.createMethodCall("org.hiyori.Files", "/org/hiyori/Files", "org.hiyori.Files", "Open")
+            msg.setArguments([[str(Path(a).resolve()) if not a.startswith(("file://", "/")) and Path(a).exists() else a for a in args]])
+            reply = bus.call(msg)
+            if reply.type() != QDBusMessage.MessageType.ErrorMessage:
+                sys.exit(0)
+            _log(f"이미 떠 있는 탐색기에 부탁 실패: {reply.errorMessage()}")
+        else:
+            sys.exit(0)
+
+    app.setQuitOnLastWindowClosed(False)
+    manager = WindowManager(app)
+    if manager.component.isError():
         sys.exit(1)
+    if bus.isConnected():
+        service = FilesService(manager)
+        fm = FileManager1(manager)
+        bus.registerObject("/org/hiyori/Files", service, QDBusConnection.RegisterOption.ExportAllSlots)
+        bus.registerObject("/org/freedesktop/FileManager1", fm, QDBusConnection.RegisterOption.ExportAllSlots)
+        if not bus.registerService("org.freedesktop.FileManager1"):
+            _log("org.freedesktop.FileManager1 이름은 다른 앱이 쓰는 중 (Dolphin 등)")
+        manager._keep = (service, fm)
+    if service_only:
+        manager.linger.start()       # D-Bus로만 깨어났으면 부탁이 없을 때 5분 뒤 끝냄
+    else:
+        path, select = start_args([a if a.startswith(("file://", "/")) else str(Path(a).resolve()) for a in args])
+        manager.open(path, select)
     sys.exit(app.exec())
 
 
