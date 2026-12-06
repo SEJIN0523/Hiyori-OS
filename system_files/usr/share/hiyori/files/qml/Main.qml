@@ -92,7 +92,7 @@ QQC2.ApplicationWindow {
     property var cutSet: ({})         // 잘라 둔 항목 (흐리게)
     property string phone: ""         // 연결된 휴대폰 ID (KDE Connect)
     property real phoneChecked: 0
-    property var recentItems: []
+
     property string busyText: ""      // 압축 진행 ("푸는 중 40%")
     property string pendingSelect: "" // 다시 읽은 뒤 골라 둘 항목 (방금 푼 폴더 등)
 
@@ -156,7 +156,6 @@ QQC2.ApplicationWindow {
     function refresh() {
         if (tab.path === "computer:") {
             info = fs.computerInfo()
-            recentItems = fs.recent(8)
             fs.watch("")
         } else if (tab.path === "trash:") {
             trashItems = fs.trashList()
@@ -907,25 +906,10 @@ QQC2.ApplicationWindow {
                                     onContext: { favMenu.path = modelData.path; favMenu.popup() }
                                 }
                             }
-                        }
-                        SectionLabel { text: "최근 항목"; Layout.leftMargin: win.unit * 6; visible: win.recentItems.length > 0 }
-                        GridLayout {
-                            visible: win.recentItems.length > 0
-                            Layout.fillWidth: true
-                            Layout.leftMargin: win.unit * 5
-                            Layout.rightMargin: win.unit * 5
-                            columns: Math.max(3, Math.floor(width / (Kirigami.Units.gridUnit * 7)))
-                            columnSpacing: win.unit * 2
-                            rowSpacing: win.unit * 2
+                            // 한 줄을 다 못 채울 때 칸이 늘어나지 않도록 빈 자리로 채움
                             Repeater {
-                                model: win.recentItems.slice(0, Math.max(3, Math.floor((win.width - Kirigami.Units.gridUnit * 14) / (Kirigami.Units.gridUnit * 7))))
-                                delegate: FolderTile { app: win;
-                                    required property var modelData
-                                    name: modelData.name; icon: modelData.icon
-                                    onActivated: win.fs.openFile(modelData.path)
-                                    onMiddle: { win.pendingSelect = modelData.path; win.go(win.fs.parentOf(modelData.path)) }
-                                    onContext: { win.pendingSelect = modelData.path; win.go(win.fs.parentOf(modelData.path)) }
-                                }
+                                model: (parent.columns - win.info.favorites.length % parent.columns) % parent.columns
+                                delegate: Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
                             }
                         }
                         SectionLabel { text: "장치 및 드라이브"; Layout.leftMargin: win.unit * 6 }

@@ -482,37 +482,6 @@ class Fs(QObject):
             QProcess.startDetached("kdeconnect-cli", ["-d", device, "--share", p])
         self.jobFinished.emit("phone", True, f"{len(paths)}개를 휴대폰으로 보냈습니다")
 
-    # ---------- 최근 항목 (freedesktop recently-used.xbel) ----------
-    @Slot(int, result="QVariantList")
-    def recent(self, limit):
-        import xml.etree.ElementTree as ET
-        f = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "recently-used.xbel"
-        try:
-            root = ET.parse(f).getroot()
-        except (OSError, ET.ParseError):
-            return []
-        items = []
-        for b in root.findall("bookmark"):
-            href = b.get("href", "")
-            if not href.startswith("file://"):
-                continue
-            path = to_local(href)
-            if not os.path.isfile(path) or "/." in path:
-                continue
-            items.append((b.get("visited") or b.get("modified") or "", path))
-        items.sort(reverse=True)
-        out, seen = [], set()
-        for _, path in items:
-            if path in seen:
-                continue
-            seen.add(path)
-            m = self.mime.mimeTypeForFile(path, QMimeDatabase.MatchMode.MatchExtension)
-            out.append({"name": os.path.basename(path), "path": path, "icon": m.iconName(),
-                        "image": m.name().startswith("image/"), "url": QUrl.fromLocalFile(path).toString()})
-            if len(out) >= limit:
-                break
-        return out
-
     # ---------- 여러 개 이름 바꾸기 ----------
     @Slot("QStringList", str, str, str, result="QVariantList")
     def bulkRename(self, paths, mode, a, b):
