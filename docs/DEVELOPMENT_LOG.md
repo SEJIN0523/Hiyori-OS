@@ -431,7 +431,8 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - **창을 바로 열기**: 한 프로세스가 창 여러 개를 띄움(QQmlComponent로 창마다 생성, 닫으면 지움). D-Bus 이름 `org.hiyori.Files`를 잡고,
   두 번째 `hiyori-files`는 그쪽에 창을 부탁하고 끝냄. 마지막 창을 닫으면 5분 대기 후 끝남. Ctrl+N 새 창.
 - **"폴더에서 보기" 연결**: `org.freedesktop.FileManager1`(ShowItems · ShowFolders · ShowItemProperties)을 받아 그 파일을 골라 둔 채 엶.
-  사용자 D-Bus 서비스 파일(`~/.local/share/dbus-1/services`, hiyori-setup이 둠, 시스템의 Dolphin 파일보다 먼저 찾아짐)로 꺼져 있어도 깨어남.
+  꺼져 있어도 D-Bus로 깨어남: 처음엔 사용자 서비스 파일로 했으나 가상 PC에서 Dolphin이 깨어나서,
+  이미지에서 Dolphin의 `org.kde.dolphin.FileManager1.service`를 빼고 `org.hiyori.files.FileManager1.service`를 둠.
   `/etc/xdg/kde-mimeapps.list`에서 폴더(inode/directory)의 기본 앱을 Hiyori 탐색기로.
 - **스페이스 미리보기**(QuickLook.qml): 사진 · 글(앞 64KB, UTF-8/CP949) · 그 밖은 큰 그림, ←→로 넘기면 선택도 따라감, Enter로 열기.
 - **키보드 이동**: 화살표 · Home/End · PageUp/Down(Shift로 범위), 글자를 치면 그 글자로 시작하는 이름으로.

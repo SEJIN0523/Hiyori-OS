@@ -1,5 +1,5 @@
 # Hiyori OS: 다른 앱의 "폴더에서 보기"(크롬 다운로드 등)를 Hiyori 탐색기가 받음
-# hiyori-setup이 로그인 때 ~/.local/share/dbus-1/services/ 에 둠 (시스템의 Dolphin 파일보다 먼저 찾아짐)
+# 빌드 때 /usr/share/dbus-1/services/org.hiyori.files.FileManager1.service 로 설치 (Dolphin의 같은 이름 파일은 뺌)
 [D-BUS Service]
 Name=org.freedesktop.FileManager1
 Exec=/usr/bin/hiyori-files --service

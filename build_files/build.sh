@@ -397,6 +397,11 @@ python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/share/hiy
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/share/hiyori/files/archive.py
 command -v 7z >/dev/null || echo "7z 없음: 7z · rar 압축 풀기가 안 됨"
 python3 -c "from PySide6 import QtCore, QtGui, QtQml, QtWidgets; print('PySide6', QtCore.qVersion())"
+# "폴더에서 보기"(org.freedesktop.FileManager1)는 Hiyori 탐색기가 받음: Dolphin의 같은 이름 서비스 파일을 빼고 우리 것을 둠
+# (같은 이름의 서비스 파일이 둘이면 어느 쪽이 깨어날지 정해지지 않음. 2026-12-06 가상 PC에서 Dolphin이 열린 것을 확인)
+rm -f /usr/share/dbus-1/services/org.kde.dolphin.FileManager1.service
+install -Dm644 /usr/share/hiyori/dbus/org.freedesktop.FileManager1.service /usr/share/dbus-1/services/org.hiyori.files.FileManager1.service
+grep -l "Name=org.freedesktop.FileManager1" /usr/share/dbus-1/services/*.service
 test -f /usr/share/hiyori/files/qml/Main.qml
 test -x /usr/bin/hiyori-files
 for f in /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once; do bash -n "$f"; done
