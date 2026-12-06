@@ -218,8 +218,8 @@ type_text("timeout 25 hiyori-files /usr/share/wallpapers/Next/contents/images")
 keys("ret")
 time.sleep(12)
 shot("76c-files-grid")
-# 상자로 고르기: 오른쪽 빈 곳에서 왼쪽 아래로 끌어 사진 3장을 모두 고름
-drag(1450, 250, 650, 430)
+# 상자로 고르기: 탐색기 창 안 사진 줄의 오른쪽 빈 곳에서 왼쪽 아래로 끌어 사진 3장을 모두 고름 (창은 화면 왼쪽 절반)
+drag(740, 470, 150, 560)
 shot("76d-files-band")
 # 정보 칸(Ctrl+I) + 키보드로 첫 항목 고르기 -> 사진 해상도 등
 keys("ctrl", "i")
