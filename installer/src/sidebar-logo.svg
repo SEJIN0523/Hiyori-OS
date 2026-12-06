@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" width="720" height="600">
+  <!-- 설치 화면 왼쪽 띠에 들어가는 로고 (흰색). 원본: assets/logo/hiyori-logo.svg -->
+  <g transform="translate(88,8)">
+    <rect x="8" y="5" width="48" height="70" rx="15" fill="none" stroke="#ffffff" stroke-width="8"/>
+    <path d="M8 40h48" fill="none" stroke="#ffffff" stroke-width="8"/>
+  </g>
+  <text x="120" y="128" text-anchor="middle" font-family="Inter" font-weight="600" font-size="34" fill="#ffffff" letter-spacing="0.5">Hiyori OS</text>
+  <text x="120" y="162" text-anchor="middle" font-family="Noto Sans CJK KR" font-weight="400" font-size="17" fill="#ffffff" fill-opacity="0.8" letter-spacing="1">설치 프로그램</text>
+</svg>

@@ -1,0 +1,87 @@
+/* Hiyori OS 설치 화면 스타일 (Anaconda GTK3)
+ * Fedora 스타일시트(fedora.css) 대신 쓰입니다. 색은 '맑은 날(sky)' 테마와 같습니다.
+ */
+@define-color hiyori_accent #2F7FE0;
+@define-color hiyori_accent_dark #1f68c4;
+@define-color anaconda_bg_color #2F7FE0;
+
+/* 글꼴: 한글과 영문을 한 글꼴로 */
+* {
+    font-family: "Noto Sans CJK KR", "Noto Sans", sans-serif;
+}
+
+/* 창 바탕: 아주 옅은 하늘빛 */
+AnacondaStandaloneWindow,
+AnacondaSpokeWindow {
+    background-color: #fbfdff;
+    background-image: linear-gradient(160deg, #eef6ff 0%, #fbfdff 45%, #fffaf3 100%);
+}
+
+/* 왼쪽 띠: 하늘색 그라데이션 + Hiyori 로고 */
+.logo-sidebar {
+    background-color: @hiyori_accent;
+    background-image: linear-gradient(175deg, #5aa5f2 0%, #2F7FE0 48%, #1b56a8 100%);
+}
+.logo {
+    background-color: transparent;
+    background-image: url("/usr/share/anaconda/pixmaps/hiyori-sidebar-logo.png");
+    background-repeat: no-repeat;
+    background-position: 50% 40px;
+    background-size: 78% auto;
+}
+.product-logo {
+    background-image: none;
+    background-color: transparent;
+}
+
+/* 세부 화면 위쪽 띠 */
+AnacondaSpokeWindow #nav-box {
+    background-color: @hiyori_accent;
+    background-image: linear-gradient(90deg, #2F7FE0 0%, #4f9bef 100%);
+    color: white;
+}
+AnacondaSpokeWindow #nav-box button {
+    box-shadow: none;
+}
+
+/* 진행 막대 · 주요 버튼 · 선택 표시를 Hiyori 색으로 */
+progressbar progress {
+    background-color: @hiyori_accent;
+    background-image: none;
+    border-color: @hiyori_accent_dark;
+}
+progressbar trough {
+    min-height: 6px;
+}
+button.suggested-action {
+    background-color: @hiyori_accent;
+    background-image: none;
+    border-color: @hiyori_accent_dark;
+    color: white;
+    text-shadow: none;
+}
+button.suggested-action:hover {
+    background-color: #3a8af0;
+}
+button.suggested-action:disabled {
+    background-color: #a9c9f2;
+    color: #eef5ff;
+}
+check:checked, radio:checked {
+    background-color: @hiyori_accent;
+    background-image: none;
+    border-color: @hiyori_accent_dark;
+    color: white;
+}
+switch:checked {
+    background-color: @hiyori_accent;
+    border-color: @hiyori_accent_dark;
+}
+*:selected, row:selected {
+    background-color: @hiyori_accent;
+    color: white;
+}
+entry:focus {
+    border-color: @hiyori_accent;
+    box-shadow: inset 0 0 0 1px @hiyori_accent;
+}

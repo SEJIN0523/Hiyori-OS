@@ -4,6 +4,11 @@
 
 [customizations.installer.kickstart]
 contents = """
+# 설치 화면과 설치된 시스템 모두 한국어 · 한국 시간 (자판은 영문 배열, 한글은 입력기로)
+lang ko_KR.UTF-8
+keyboard --vckeymap=us --xlayouts='us'
+timezone Asia/Seoul --utc
+
 %post
 # 설치가 끝나면 이후 업데이트를 GitHub의 Hiyori 이미지에서 받도록 연결
 bootc switch --mutate-in-place --transport registry __IMAGE__
@@ -12,6 +17,7 @@ bootc switch --mutate-in-place --transport registry __IMAGE__
 
 [customizations.installer.modules]
 enable = [
+  "org.fedoraproject.Anaconda.Modules.Localization",
   "org.fedoraproject.Anaconda.Modules.Storage",
   "org.fedoraproject.Anaconda.Modules.Runtime",
   "org.fedoraproject.Anaconda.Modules.Network",

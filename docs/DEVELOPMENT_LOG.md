@@ -469,3 +469,10 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - **최근 항목 줄 없앰**: 파일 하나가 한 줄을 다 차지하고 쓸모가 적어 내 컴퓨터 화면에서 뺌. 즐겨찾기 칸은 빈자리를 채워 고르게.
 - **속성 창 크기 고침**: 내용이 대화 상자 밖으로 넘쳐 보이던 것 → 내용 높이에 맞추고, 창보다 크면 안에서 넘겨 보게.
   같은 방식의 대화 상자(여러 개 이름 바꾸기, 새 이름, 압축 암호)도 내용 높이를 직접 정해 같은 문제를 막음. 가상 PC에서 속성 창 정상 확인.
+
+### 2026-12-06 설치 화면 한국어 · Hiyori 모양
+- **한국어 설치 화면**: `iso.toml` kickstart에 `lang ko_KR.UTF-8`, `timezone Asia/Seoul`, 자판은 영문 배열(`us`).
+  언어 모듈(Localization)을 켬. 설치 이미지에는 한글 글꼴(Noto Sans CJK)이 원래 들어 있음.
+- **Hiyori 모양**: `installer/product`를 `images/product.img`로 묶어 ISO에 넣음(xorriso, 체크섬 다시 심음).
+  Fedora 스타일시트 대신 `hiyori.css` — 왼쪽 띠를 하늘색 그라데이션 + Hiyori 로고("설치 프로그램"), 위쪽 띠 · 진행 막대 · 주요 버튼 · 선택 색을 sky 테마 색으로, 글꼴은 Noto Sans CJK KR.
+- ISO 빌드 끝에 가상 PC로 ISO를 부팅해 설치 화면을 30초마다 찍음 (`tools/iso-shots.py`, 결과: hiyori-iso-screenshots).

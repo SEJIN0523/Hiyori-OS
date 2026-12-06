@@ -42,6 +42,47 @@ jobs:
           types: anaconda-iso
           additional-args: --use-librepo=True --rootfs btrfs
 
+      - name: Add Hiyori installer look (product.img)
+        # installer/product 폴더를 images/product.img로 묶어 ISO에 넣습니다.
+        # 설치 프로그램이 부팅할 때 자동으로 읽어 Hiyori 색 · 로고 · 글꼴로 바꿉니다.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xorriso isomd5sum cpio qemu-system-x86 qemu-utils ovmf
+          ISO=$(find "${{ steps.build.outputs.output-directory }}" -name '*.iso' | head -1)
+          (cd installer/product && find . | sort | cpio -o -H newc --quiet | gzip -9) > product.img
+          ls -lh product.img
+          xorriso -indev "$ISO" -outdev hiyori.iso -boot_image any replay -map product.img /images/product.img
+          implantisomd5 --force hiyori.iso
+          mv -f hiyori.iso "$ISO"
+          echo "ISO=$ISO" >> "$GITHUB_ENV"
+
+      - name: Installer screenshots
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          if [ -e /dev/kvm ]; then ACCEL="-enable-kvm -cpu host"; else ACCEL="-cpu max"; fi
+          cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+          qemu-img create -f qcow2 disk.qcow2 64G
+          sudo qemu-system-x86_64 $ACCEL -machine q35 -smp "$(nproc)" -m 4G \
+            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+            -drive if=pflash,format=raw,file=vars.fd \
+            -drive file=disk.qcow2,if=virtio,format=qcow2 \
+            -cdrom "$ISO" \
+            -device virtio-vga,xres=1920,yres=1080 -display none \
+            -device qemu-xhci -device usb-tablet \
+            -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+            -qmp unix:/tmp/qmp.sock,server=on,wait=off -daemonize
+          sudo python3 tools/iso-shots.py /tmp/qmp.sock iso-shots
+          sudo chown -R "$(id -u):$(id -g)" iso-shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hiyori-iso-screenshots
+          path: iso-shots
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Checksum
         run: |
           cd "${{ steps.build.outputs.output-directory }}"
