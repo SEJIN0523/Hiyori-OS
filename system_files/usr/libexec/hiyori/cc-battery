@@ -1,0 +1,130 @@
+#!/usr/bin/python3
+"""Hiyori 관리 패널의 "배터리" 탭: 지금 상태 · 건강 · 충전 한도 · 최근 24시간 기록 (JSON 한 줄)
+
+기록은 UPower가 남기는 /var/lib/upower/history-{charge,rate}-*.dat 을 읽습니다
+(따로 기록하는 프로그램을 돌리지 않음). 패널의 배터리 탭이 열려 있을 때만 몇 초마다 불립니다.
+"""
+import glob
+import json
+import os
+import subprocess
+import sys
+import time
+
+SYS = os.environ.get("HIYORI_SYS", "/sys")
+UPOWER = os.environ.get("HIYORI_UPOWER", "/var/lib/upower")
+HOURS = 24
+POINTS = 144          # 10분 간격 정도로 줄임
+
+
+def read(path, default=""):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def num(path):
+    try:
+        return int(read(path))
+    except ValueError:
+        return None
+
+
+def battery():
+    bats = sorted(glob.glob(f"{SYS}/class/power_supply/BAT*"))
+    if not bats:
+        return None
+    b = bats[0]
+    out = {
+        "capacity": num(f"{b}/capacity"),
+        "status": read(f"{b}/status"),
+        "model": read(f"{b}/model_name"),
+        "vendor": read(f"{b}/manufacturer"),
+        "tech": read(f"{b}/technology"),
+        "cycles": num(f"{b}/cycle_count"),
+    }
+    volt = num(f"{b}/voltage_now")
+    vmin = num(f"{b}/voltage_min_design") or volt
+    # 에너지(µWh)가 없으면 전하(µAh) × 전압으로 계산
+    e_now, e_full, e_design = num(f"{b}/energy_now"), num(f"{b}/energy_full"), num(f"{b}/energy_full_design")
+    if e_full is None and num(f"{b}/charge_full") is not None and volt:
+        e_now = (num(f"{b}/charge_now") or 0) * volt // 10**6
+        e_full = num(f"{b}/charge_full") * volt // 10**6
+        e_design = (num(f"{b}/charge_full_design") or 0) * (vmin or volt) // 10**6
+    power = num(f"{b}/power_now")
+    if power is None and num(f"{b}/current_now") is not None and volt:
+        power = num(f"{b}/current_now") * volt // 10**6
+    wh = lambda v: round(v / 10**6, 1) if v else None
+    out.update({
+        "energyNow": wh(e_now), "energyFull": wh(e_full), "energyDesign": wh(e_design),
+        "health": round(100 * e_full / e_design) if e_full and e_design else None,
+        "voltage": round(volt / 10**6, 2) if volt else None,
+        "power": round(power / 10**6, 1) if power else 0,
+    })
+    minutes = None
+    if power and e_now is not None:
+        if out["status"] == "Discharging":
+            minutes = int(e_now * 60 / power)
+        elif out["status"] == "Charging" and e_full and e_full > e_now:
+            minutes = int((e_full - e_now) * 60 / power)
+    out["minutes"] = minutes
+    return out
+
+
+def history(kind):
+    """UPower 기록 파일 중 가장 최근 것에서 최근 24시간: [[분 전(음수), 값], ...]"""
+    files = sorted(glob.glob(f"{UPOWER}/history-{kind}-*.dat"), key=lambda p: os.path.getmtime(p))
+    if not files:
+        return []
+    now = time.time()
+    since = now - HOURS * 3600
+    pts = []
+    try:
+        with open(files[-1], encoding="utf-8", errors="replace") as f:
+            for line in f:
+                parts = line.split("\t")
+                if len(parts) < 2:
+                    continue
+                try:
+                    t, v = int(parts[0]), float(parts[1])
+                except ValueError:
+                    continue
+                if t >= since:
+                    pts.append((t, v))
+    except OSError:
+        return []
+    # 같은 칸(약 10분)에 든 값은 평균으로 줄임
+    width = HOURS * 3600 / POINTS
+    buckets = {}
+    for t, v in pts:
+        k = int((t - since) // width)
+        s = buckets.setdefault(k, [0.0, 0])
+        s[0] += v
+        s[1] += 1
+    return [[round(-(HOURS * 60) + (k + 0.5) * width / 60), round(s[0] / s[1], 1)] for k, s in sorted(buckets.items())]
+
+
+def limit():
+    try:
+        r = subprocess.run(["/usr/bin/bash", "/usr/bin/hiyori-battery", "json"], capture_output=True, text=True, timeout=5)
+        return json.loads(r.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {"kind": "unsupported"}
+
+
+def main():
+    b = battery()
+    if b is None:
+        print(json.dumps({"present": False}))
+        return
+    b["present"] = True
+    b["limit"] = limit()
+    b["charge"] = history("charge")
+    b["rate"] = history("rate")
+    print(json.dumps(b, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

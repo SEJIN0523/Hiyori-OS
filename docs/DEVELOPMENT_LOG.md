@@ -481,3 +481,9 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
   시스템 항목에 "Btrfs · 디스크 2개 묶음"으로 표시.
 - **상태 점검의 이미지 "알 수 없음"**: JSON 항목이 비면 `rpm-ostree status --booted`의 ● 줄에서 읽음.
   설치 USB 이미지(oci:/run/install/…)에 묶여 있으면 업데이트용 `bootc switch` 명령을 안내.
+- **충전 한도 직접 지정**: `hiyori-battery limit N`. 커널이 `charge_control_end_threshold`를 주는 기기는 그대로 N%(50~100).
+  Lenovo IdeaPad처럼 보호 모드(약 80%) 켜기/끄기만 되는 기기는 80% 초과 값을 `hiyori-battery-limit.timer`가 1분마다
+  잔량을 보고 보호 모드를 켰다 껐다 해서 맞춤(N%에서 멈추고 N-3%에서 다시 충전). 한도는 /var/lib/hiyori/charge-limit에 저장, 부팅 때 다시 적용.
+- **관리 패널 "배터리" 탭 (노트북만 보임)**: 지금 잔량 · 상태 · 전력 · 남은 시간, 한도 눈금이 있는 막대,
+  최근 24시간 잔량 · 소모 전력 그래프(UPower 기록을 읽음, `cc-battery`), 충전 한도 고르기(끄기/95/90/85/80%),
+  건강(설계 용량 대비 %) · 충전 횟수 · 배터리 정보. 한도에 닿으면 어댑터 전원으로만 동작(패스스루)한다는 안내.

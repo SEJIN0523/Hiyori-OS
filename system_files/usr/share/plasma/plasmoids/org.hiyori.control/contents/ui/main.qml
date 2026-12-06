@@ -51,8 +51,11 @@ PlasmoidItem {
     readonly property int histLen: 150
     readonly property int sparkLen: 60
     property var hist: ({ cpu: [], mem: [], gpu: [], temp: [], gpuTemp: [] })
-    // 탭: manage(관리) · res(자원)
+    // 탭: manage(관리) · res(자원) · bat(배터리, 노트북만)
     property string tab: "manage"
+    // 배터리 탭 (cc-battery): 지금 상태 · 건강 · 충전 한도 · 최근 24시간 기록
+    property var bat: ({ present: false, limit: { kind: "unsupported" }, charge: [], rate: [] })
+    readonly property bool hasBattery: st.capacity !== "" && st.capacity !== undefined
 
     Plasmoid.icon: "hiyori-control-symbolic"
     toolTipMainText: "Hiyori 관리"
@@ -67,7 +70,9 @@ PlasmoidItem {
         connectedSources: []
         onNewData: (sourceName, data) => {
             disconnectSource(sourceName)
-            if (sourceName.indexOf("cc-stats") !== -1) {
+            if (sourceName.indexOf("cc-battery") !== -1) {
+                try { root.bat = JSON.parse(data["stdout"]) } catch (e) { console.warn("hiyori-control: battery parse failed:", e) }
+            } else if (sourceName.indexOf("cc-stats") !== -1) {
                 try {
                     root.stats = JSON.parse(data["stdout"])
                     root.pushHist()
@@ -149,6 +154,24 @@ PlasmoidItem {
         patch({ battery: on ? "on" : "off" })
         run("pkexec " + helpers + "battery-set " + (on ? "on" : "off"))
     }
+    function setLimit(n) {
+        bat = Object.assign({}, bat, { limit: Object.assign({}, bat.limit, { limit: n }) })
+        patch({ battery: n < 100 ? "on" : "off" })
+        run("pkexec " + helpers + "battery-set limit " + n)
+        batTimer.restart()
+    }
+    function limitText() {
+        const l = bat.limit || {}
+        if (l.kind === "unsupported" || l.limit === undefined) return ""
+        if (l.limit >= 100) return "한도 없음 · 100%까지 충전"
+        if (l.kind !== "native" && l.limit <= l.fwLevel) return "보호 모드 · 약 " + l.fwLevel + "%에서 멈춤"
+        return l.limit + "%에서 멈춤"
+    }
+    function minutesText(m) {
+        if (m === null || m === undefined || m <= 0) return ""
+        const h = Math.floor(m / 60), mm = m % 60
+        return (h > 0 ? h + "시간 " : "") + mm + "분"
+    }
     function rollback() {
         // 관리자 암호를 묻는 창이 확인 절차를 겸함. 성공하면 다시 시작할 때 이전 버전으로 돌아감.
         notice = "암호를 입력하면 이전 버전으로 되돌립니다. 그 뒤 다시 시작하세요."
@@ -194,6 +217,14 @@ PlasmoidItem {
         interval: 2000; repeat: true; triggeredOnStart: true
         running: root.expanded
         onTriggered: root.run(root.helpers + "cc-stats")
+    }
+
+    // 배터리 탭이 열려 있을 때만 5초마다
+    Timer {
+        id: batTimer
+        interval: 5000; repeat: true; triggeredOnStart: true
+        running: root.expanded && root.tab === "bat"
+        onTriggered: root.run(root.helpers + "cc-battery")
     }
 
     // 업데이트를 받는 동안 1초마다 진행 상황 읽기
@@ -715,6 +746,109 @@ PlasmoidItem {
         }
     }
 
+    // 배터리 탭의 24시간 그래프: points = [[분(지금=0, 24시간 전=-1440), 값], ...]
+    component DayGraph: Tile {
+        id: dg
+        property string title: ""
+        property string detail: ""
+        property string valueText: ""
+        property string unit: "%"
+        property real maxValue: 100
+        property var points: []
+        property real marker: -1          // 가로 점선 (충전 한도)
+        readonly property color c1: Kirigami.Theme.highlightColor
+        implicitHeight: dgCol.implicitHeight + root.unit * 6
+        ColumnLayout {
+            id: dgCol
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: root.unit * 3 }
+            spacing: root.unit * 1.5
+            RowLayout {
+                Layout.fillWidth: true
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    PlasmaComponents3.Label { Layout.fillWidth: true; text: dg.title; font.weight: Font.Medium }
+                    PlasmaComponents3.Label {
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: dg.detail
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                        opacity: 0.6
+                        elide: Text.ElideRight
+                    }
+                }
+                RowLayout {
+                    spacing: 1
+                    PlasmaComponents3.Label {
+                        Layout.alignment: Qt.AlignBaseline
+                        text: dg.valueText !== "" ? dg.valueText : "–"
+                        font.weight: Font.DemiBold
+                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.7
+                    }
+                    PlasmaComponents3.Label { Layout.alignment: Qt.AlignBaseline; visible: dg.valueText !== ""; text: dg.unit; opacity: 0.55 }
+                }
+            }
+            Canvas {
+                id: dgc
+                Layout.fillWidth: true
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 3.6
+                readonly property color grid: root.tint(0.08)
+                onWidthChanged: requestPaint()
+                Connections {
+                    target: dg
+                    function onPointsChanged() { dgc.requestPaint() }
+                    function onMarkerChanged() { dgc.requestPaint() }
+                    function onC1Changed() { dgc.requestPaint() }
+                }
+                onPaint: {
+                    const ctx = getContext("2d")
+                    ctx.reset()
+                    const w = width, h = height, pad = 2
+                    ctx.strokeStyle = grid
+                    ctx.lineWidth = 1
+                    for (const f of [0.25, 0.5, 0.75]) {          // 6시간마다 세로선
+                        const xx = Math.round(w * f) + 0.5
+                        ctx.beginPath(); ctx.moveTo(xx, 0); ctx.lineTo(xx, h); ctx.stroke()
+                    }
+                    ctx.beginPath(); ctx.moveTo(0, h - 0.5); ctx.lineTo(w, h - 0.5); ctx.stroke()
+                    const y = v => h - pad - (Math.max(0, Math.min(dg.maxValue, v)) / dg.maxValue) * (h - pad * 2)
+                    if (dg.marker > 0 && dg.marker < dg.maxValue) {
+                        ctx.setLineDash([3, 3])
+                        ctx.strokeStyle = root.tint(0.35)
+                        const ym = Math.round(y(dg.marker)) + 0.5
+                        ctx.beginPath(); ctx.moveTo(0, ym); ctx.lineTo(w, ym); ctx.stroke()
+                        ctx.setLineDash([])
+                    }
+                    const d = dg.points
+                    if (!d || d.length < 2) return
+                    const pts = d.map(p => [w * (1440 + p[0]) / 1440, y(p[1])])
+                    ctx.beginPath()
+                    ctx.moveTo(pts[0][0], h)
+                    for (const p of pts) ctx.lineTo(p[0], p[1])
+                    ctx.lineTo(pts[pts.length - 1][0], h)
+                    ctx.closePath()
+                    ctx.fillStyle = Qt.rgba(dg.c1.r, dg.c1.g, dg.c1.b, 0.14)
+                    ctx.fill()
+                    ctx.beginPath()
+                    ctx.moveTo(pts[0][0], pts[0][1])
+                    for (const p of pts) ctx.lineTo(p[0], p[1])
+                    ctx.strokeStyle = dg.c1
+                    ctx.lineWidth = 1.75
+                    ctx.lineJoin = "round"
+                    ctx.stroke()
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                PlasmaComponents3.Label { text: "24시간 전"; font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.9; opacity: 0.45 }
+                Item { Layout.fillWidth: true }
+                PlasmaComponents3.Label { text: "12시간 전"; font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.9; opacity: 0.45 }
+                Item { Layout.fillWidth: true }
+                PlasmaComponents3.Label { text: "지금"; font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.9; opacity: 0.45 }
+            }
+        }
+    }
+
     // ---------- 패널 ----------
     fullRepresentation: Item {
         readonly property real pad: root.unit * 2
@@ -769,7 +903,8 @@ PlasmoidItem {
 
             // 탭: 관리 · 자원
             Segmented {
-                options: [["manage", "관리"], ["res", "자원"]]
+                options: root.hasBattery ? [["manage", "관리"], ["res", "자원"], ["bat", "배터리"]]
+                                         : [["manage", "관리"], ["res", "자원"]]
                 current: root.tab
                 onPicked: key => root.tab = key
             }
@@ -806,6 +941,173 @@ PlasmoidItem {
                     history2: root.hist.gpuTemp
                     label1: "CPU"
                     label2: root.stats.gpuTemp ? "그래픽" : ""
+                }
+            }
+
+            // ===== 배터리 탭 (노트북) =====
+            ColumnLayout {
+                visible: root.tab === "bat"
+                Layout.fillWidth: true
+                spacing: root.unit * 2
+
+                // 지금: 큰 숫자 + 상태 + 한도 표시가 있는 막대
+                Tile {
+                    implicitHeight: nowCol.implicitHeight + root.unit * 6
+                    ColumnLayout {
+                        id: nowCol
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: root.unit * 3 }
+                        spacing: root.unit * 2
+                        RowLayout {
+                            Layout.fillWidth: true
+                            RowLayout {
+                                spacing: 1
+                                PlasmaComponents3.Label {
+                                    Layout.alignment: Qt.AlignBaseline
+                                    text: root.bat.capacity !== undefined && root.bat.capacity !== null ? root.bat.capacity : (root.st.capacity || "–")
+                                    font.weight: Font.Bold
+                                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 2.4
+                                }
+                                PlasmaComponents3.Label { Layout.alignment: Qt.AlignBaseline; text: "%"; opacity: 0.55 }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: root.unit * 3
+                                spacing: 1
+                                PlasmaComponents3.Label {
+                                    Layout.fillWidth: true
+                                    font.weight: Font.Medium
+                                    text: {
+                                        const s = root.bat.status
+                                        return s === "Charging" ? "충전 중"
+                                             : s === "Discharging" ? "배터리 사용 중"
+                                             : s === "Full" ? "충전 완료"
+                                             : s === "Not charging" ? "충전 멈춤 · 어댑터 전원으로 동작" : (s || "")
+                                    }
+                                    elide: Text.ElideRight
+                                }
+                                PlasmaComponents3.Label {
+                                    Layout.fillWidth: true
+                                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                    opacity: 0.6
+                                    elide: Text.ElideRight
+                                    text: {
+                                        const t = root.minutesText(root.bat.minutes)
+                                        const parts = []
+                                        if (root.bat.power) parts.push((root.bat.status === "Charging" ? "충전 " : "소모 ") + root.bat.power + "W")
+                                        if (t) parts.push(root.bat.status === "Charging" ? "완충까지 " + t : "약 " + t + " 남음")
+                                        return parts.join(" · ")
+                                    }
+                                }
+                            }
+                        }
+                        // 잔량 막대 + 충전 한도 눈금
+                        Item {
+                            Layout.fillWidth: true
+                            implicitHeight: 10
+                            Rectangle {
+                                id: lvlTrack
+                                anchors.fill: parent
+                                radius: 5
+                                color: root.tint(0.09)
+                                Rectangle {
+                                    width: Math.max(height, parent.width * (root.bat.capacity || 0) / 100)
+                                    height: parent.height
+                                    radius: 5
+                                    color: Kirigami.Theme.highlightColor
+                                    Behavior on width { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
+                                }
+                            }
+                            Rectangle {
+                                readonly property int lim: (root.bat.limit && root.bat.limit.limit) || 100
+                                visible: lim < 100
+                                x: parent.width * lim / 100 - 1
+                                y: -3
+                                width: 2
+                                height: parent.height + 6
+                                radius: 1
+                                color: Kirigami.Theme.textColor
+                                opacity: 0.6
+                            }
+                        }
+                    }
+                }
+
+                DayGraph {
+                    title: "잔량"
+                    detail: "최근 24시간 · 점선은 충전 한도"
+                    valueText: root.bat.capacity !== undefined && root.bat.capacity !== null ? String(root.bat.capacity) : ""
+                    points: root.bat.charge || []
+                    marker: (root.bat.limit && root.bat.limit.limit) || -1
+                }
+                DayGraph {
+                    title: "소모 전력"
+                    detail: "최근 24시간"
+                    unit: "W"
+                    valueText: root.bat.power ? String(root.bat.power) : ""
+                    points: root.bat.rate || []
+                    maxValue: {
+                        let m = 10
+                        for (const p of (root.bat.rate || [])) m = Math.max(m, p[1] * 1.2)
+                        return Math.ceil(m / 5) * 5
+                    }
+                }
+
+                // 충전 한도
+                SectionLabel { text: "충전 한도"; visible: !!root.bat.limit && root.bat.limit.kind !== "unsupported" }
+                Group {
+                    visible: !!root.bat.limit && root.bat.limit.kind !== "unsupported"
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.margins: root.unit * 3
+                        spacing: root.unit * 2
+                        Segmented {
+                            options: (root.bat.limit && root.bat.limit.kind === "native")
+                                ? [["100", "끄기"], ["90", "90%"], ["80", "80%"], ["70", "70%"], ["60", "60%"]]
+                                : [["100", "끄기"], ["95", "95%"], ["90", "90%"], ["85", "85%"], ["80", "80%"]]
+                            current: root.bat.limit ? String(root.bat.limit.limit) : ""
+                            onPicked: key => root.setLimit(parseInt(key))
+                        }
+                        PlasmaComponents3.Label {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: root.unit * 0.5
+                            wrapMode: Text.Wrap
+                            font.pointSize: Kirigami.Theme.smallFont.pointSize
+                            opacity: 0.6
+                            text: {
+                                const l = root.bat.limit || {}
+                                let t = root.limitText()
+                                if (l.kind !== "native" && l.limit > l.fwLevel && l.limit < 100)
+                                    t += " · 이 기기는 " + l.fwLevel + "% 보호만 지원해서, 더 높은 값은 Hiyori가 1분마다 잔량을 보고 맞춥니다"
+                                if (l.limit < 100)
+                                    t += "\n한도에 닿으면 충전을 멈추고 어댑터 전원으로 바로 동작합니다 (배터리는 쉬고, 게임 중 발열도 줄어듦)"
+                                return t
+                            }
+                        }
+                    }
+                }
+
+                // 건강
+                SectionLabel { text: "건강" }
+                Group {
+                    ListRow {
+                        icon: "battery-good"
+                        title: "배터리 건강"
+                        subtitle: root.bat.energyDesign ? "처음 " + root.bat.energyDesign + "Wh → 지금 " + root.bat.energyFull + "Wh까지 충전" : "기기가 알려 주지 않음"
+                        value: root.bat.health ? root.bat.health + "%" : ""
+                    }
+                    RowSep {}
+                    ListRow {
+                        icon: "view-refresh"
+                        title: "충전 횟수"
+                        subtitle: "완충 1번 분량을 1회로 셈"
+                        value: root.bat.cycles ? root.bat.cycles + "회" : "–"
+                    }
+                    RowSep {}
+                    ListRow {
+                        icon: "documentinfo"
+                        title: "배터리 정보"
+                        subtitle: [root.bat.vendor, root.bat.model, root.bat.tech, root.bat.voltage ? root.bat.voltage + "V" : ""].filter(t => t).join(" · ")
+                    }
                 }
             }
 
@@ -927,10 +1229,11 @@ PlasmoidItem {
                     visible: root.st.battery !== "unsupported"
                     icon: "battery-full"
                     title: "배터리 보호"
-                    subtitle: "충전을 일정 수준에서 멈춰 수명을 늘립니다"
+                    subtitle: root.st.battery === "on" ? "충전을 일정 수준에서 멈춰 수명을 늘립니다 · 한도는 배터리 탭에서"
+                                                       : "100%까지 충전 · 한도는 배터리 탭에서"
                     PlasmaComponents3.Switch {
                         checked: root.st.battery === "on"
-                        onToggled: root.setBattery(checked)
+                        onToggled: root.setLimit(checked ? 80 : 100)
                     }
                 }
             }

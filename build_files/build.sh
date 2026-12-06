@@ -402,7 +402,7 @@ chmod +x /usr/bin/hiyori-files /usr/bin/hiyori-battery /usr/bin/hiyori-setup /us
     /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify \
     /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
     /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/login-wallpaper /usr/libexec/hiyori/places \
-    /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once /usr/libexec/hiyori/computer /usr/libexec/hiyori/trash-clean
+    /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-battery /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once /usr/libexec/hiyori/computer /usr/libexec/hiyori/trash-clean
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/login-screens
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/computer
 # Hiyori 탐색기: 파이썬 문법과, QML 화면이 쓰는 Qt 모듈을 PySide6로 불러올 수 있는지
@@ -418,6 +418,7 @@ install -Dm644 /usr/share/hiyori/dbus/org.freedesktop.FileManager1.service /usr/
 grep -l "Name=org.freedesktop.FileManager1" /usr/share/dbus-1/services/*.service
 test -f /usr/share/hiyori/files/qml/Main.qml
 test -x /usr/bin/hiyori-files
+python3 -m py_compile /usr/libexec/hiyori/cc-battery && rm -rf /usr/libexec/hiyori/__pycache__
 for f in /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once; do bash -n "$f"; done
 # 관리자 권한 도우미의 정책 파일이 올바른 XML인지 확인
 python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" /usr/share/polkit-1/actions/org.hiyori.policy
@@ -435,6 +436,7 @@ grep -qx 'AutomaticUpdatePolicy=stage' /etc/rpm-ostreed.conf || printf '[Daemon]
 grep -qx 'AutomaticUpdatePolicy=stage' /etc/rpm-ostreed.conf
 systemctl enable rpm-ostreed-automatic.timer
 systemctl enable hiyori-battery-init.service     # 노트북이면 배터리 보호 모드, 아니면 아무 일도 안 함
+systemctl enable hiyori-battery-limit.timer       # 정한 충전 한도를 다시 켤 때 · 1분마다 다시 적용
 # 사용자 세션: 업데이트가 준비되면 "다시 시작하면 적용됩니다" 알림 (모든 사용자)
 systemctl --global enable hiyori-update-notify.timer
 # 기본 앱(Chrome 등)은 첫 로그인 때 /etc/xdg/autostart/hiyori-setup.desktop이 설치합니다.

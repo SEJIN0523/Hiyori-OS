@@ -1,79 +1,151 @@
 #!/usr/bin/env bash
-# Hiyori OS: 노트북 배터리 보호 모드 (Lenovo IdeaPad conservation mode)
-#   hiyori-battery         현재 상태
-#   hiyori-battery on      보호 모드 켜기 (펌웨어가 정한 값에서 충전 멈춤)
-#   hiyori-battery off     100%까지 충전
+# Hiyori OS: 노트북 충전 한도 (배터리 보호)
+#   hiyori-battery            현재 상태
+#   hiyori-battery on         보호 켜기 (기기가 정한 값, Lenovo는 보통 80%에서 충전 멈춤)
+#   hiyori-battery off        100%까지 충전
+#   hiyori-battery limit N    N%에서 충전 멈춤
+#
+# 기기마다 할 수 있는 것이 다릅니다.
+#   native       : 커널이 charge_control_end_threshold를 주는 기기 (ThinkPad · ASUS · Dell · Framework 등) → 원하는 %
+#   conservation : Lenovo IdeaPad 보호 모드(켜기/끄기만, 기기가 정한 값) → 그보다 높은 %는
+#                  1분마다 잔량을 보고 보호 모드를 켰다 껐다 해서 맞춤 (hiyori-battery-limit.timer)
+# 한도는 /var/lib/hiyori/charge-limit 에 저장되고, 다시 켤 때마다 다시 적용됩니다.
 set -euo pipefail
 shopt -s nullglob
 
+SYS=${HIYORI_SYS:-/sys}            # 시험용으로 바꿀 수 있음
+STATE=${HIYORI_BATTERY_STATE:-/var/lib/hiyori/charge-limit}
+FW_LEVEL=80          # IdeaPad 보호 모드가 멈추는 값 (대부분 80%, 일부 오래된 모델은 60%)
+
 find_control() {
-    # 1) IdeaPad 드라이버의 conservation_mode
-    for f in /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode; do
+    for f in $SYS/class/power_supply/BAT*/charge_control_end_threshold; do
+        echo "native:$f"; return 0
+    done
+    for f in $SYS/bus/platform/drivers/ideapad_acpi/*/conservation_mode; do
         echo "conservation:$f"; return 0
     done
-    # 2) 최신 커널의 표준 인터페이스 (charge_types: Standard / Long_Life)
-    for f in /sys/class/power_supply/BAT*/charge_types; do
+    for f in $SYS/class/power_supply/BAT*/charge_types; do
         grep -q 'Long_Life' "$f" && { echo "charge_types:$f"; return 0; }
     done
     return 1
 }
 
 if ! ctl=$(find_control); then
-    # raw: 컨트롤 센터 위젯용 기계 판독 출력
-    [ "${1:-}" = raw ] && { echo unsupported; exit 0; }
-    echo "이 기기는 배터리 보호 모드를 지원하지 않습니다. (배터리가 없거나 Lenovo IdeaPad가 아님)"
+    case "${1:-}" in
+        raw) echo unsupported; exit 0 ;;
+        json) echo '{"kind":"unsupported"}'; exit 0 ;;
+        --enforce|--init) exit 0 ;;
+    esac
+    echo "이 기기는 충전 한도를 지원하지 않습니다. (배터리가 없거나 지원하지 않는 노트북)"
     exit 1
 fi
 kind=${ctl%%:*}
 file=${ctl#*:}
+[ "$kind" = charge_types ] && kind=conservation_types
 
-is_on() {
+bat_dir() { local b=($SYS/class/power_supply/BAT*); [ ${#b[@]} -gt 0 ] && echo "${b[0]}"; }
+capacity() { local b; b=$(bat_dir) && cat "$b/capacity" 2>/dev/null || echo ""; }
+
+# 보호 모드 스위치 (conservation 계열)
+fw_is_on() {
+    if [ "$kind" = conservation ]; then [ "$(cat "$file")" = 1 ]
+    else grep -q '\[Long_Life\]' "$file"; fi
+}
+fw_set() {   # on|off
+    local v
     if [ "$kind" = conservation ]; then
-        [ "$(cat "$file")" = 1 ]
+        [ "$1" = on ] && v=1 || v=0
+        [ "$(cat "$file")" = "$v" ] || echo "$v" > "$file"
     else
-        grep -q '\[Long_Life\]' "$file"
+        [ "$1" = on ] && v=Long_Life || v=Standard
+        echo "$v" > "$file"
     fi
+}
+
+# 저장된 한도 (없으면 지금 상태에서 짐작)
+saved_limit() {
+    local n=""
+    [ -r "$STATE" ] && n=$(tr -dc 0-9 < "$STATE")
+    if [ -z "$n" ]; then
+        if [ "$kind" = native ]; then n=$(cat "$file")
+        elif fw_is_on; then n=$FW_LEVEL
+        else n=100; fi
+    fi
+    echo "$n"
+}
+
+min_limit() { [ "$kind" = native ] && echo 50 || echo "$FW_LEVEL"; }
+
+# 한도를 실제로 적용 (root). 소프트웨어 한도는 잔량을 보고 판단
+apply() {
+    local n=$1 cap
+    if [ "$kind" = native ]; then
+        echo "$n" > "$file"
+        return
+    fi
+    if (( n <= FW_LEVEL )); then fw_set on
+    elif (( n >= 100 )); then fw_set off
+    else
+        cap=$(capacity)
+        [ -n "$cap" ] || return 0
+        # N%에 닿으면 멈추고, 3% 넘게 내려가면 다시 충전 (자주 켰다 껐다 하지 않도록)
+        if (( cap >= n )); then fw_set on
+        elif (( cap <= n - 3 )); then fw_set off
+        fi
+    fi
+}
+
+set_limit() {
+    local n=$1 min
+    min=$(min_limit)
+    (( n > 100 )) && n=100
+    (( n < min )) && n=$min
+    if [ "$(id -u)" != 0 ]; then
+        exec sudo "$0" limit "$n"
+    fi
+    mkdir -p "${STATE%/*}"
+    echo "$n" > "$STATE"
+    apply "$n"
 }
 
 status() {
-    local on
-    if is_on; then on=1; else on=0; fi
-    local bat=(/sys/class/power_supply/BAT*)
-    local cap="?" st="?"
-    if [ ${#bat[@]} -gt 0 ]; then
-        cap=$(cat "${bat[0]}/capacity"); st=$(cat "${bat[0]}/status")
-    fi
-    if [ "$on" = 1 ]; then
-        echo "🔋 배터리 보호 모드: 켜짐 (일정 수준에서 충전을 멈춥니다)"
+    local n cap st b
+    n=$(saved_limit)
+    b=$(bat_dir) || true
+    cap=$(capacity); st=$(cat "$b/status" 2>/dev/null || echo "?")
+    if (( n >= 100 )); then
+        echo "🔋 충전 한도: 없음 (100%까지 충전)"
+    elif [ "$kind" != native ] && (( n <= FW_LEVEL )); then
+        echo "🔋 충전 한도: 보호 모드 (기기가 정한 값, 보통 ${FW_LEVEL}%)"
     else
-        echo "🔋 배터리 보호 모드: 꺼짐 (100%까지 충전)"
+        echo "🔋 충전 한도: ${n}%"
     fi
-    echo "   현재 배터리: ${cap}% (${st})"
-}
-
-set_mode() {
-    local want=$1
-    if [ "$(id -u)" != 0 ]; then
-        exec sudo "$0" "$want"
-    fi
-    local value
-    if [ "$kind" = conservation ]; then
-        if [ "$want" = on ]; then value=1; else value=0; fi
-    else
-        if [ "$want" = on ]; then value=Long_Life; else value=Standard; fi
-    fi
-    echo "$value" > "$file"
+    echo "   현재 배터리: ${cap:-?}% (${st})"
+    case "$st" in
+        "Not charging") echo "   지금은 충전을 멈추고 어댑터 전원으로만 동작 중입니다." ;;
+    esac
 }
 
 case "${1:-status}" in
-    on)      set_mode on;  status ;;
-    off)     set_mode off; status ;;
-    status)  status ;;
-    raw)     if is_on; then echo on; else echo off; fi ;;
-    --init)
-        # 첫 부팅 시 1회만 실행 (hiyori-battery-init.service)
+    on)       set_limit "$FW_LEVEL"; status ;;
+    off)      set_limit 100; status ;;
+    limit)    [[ "${2:-}" =~ ^[0-9]{2,3}$ ]] || { echo "사용법: hiyori-battery limit 80~100"; exit 2; }
+              set_limit "$2"; status ;;
+    status)   status ;;
+    raw)      n=$(saved_limit); if (( n < 100 )); then echo on; else echo off; fi ;;
+    json)     n=$(saved_limit)
+              fw=false; [ "$kind" != native ] && fw_is_on && fw=true
+              printf '{"kind":"%s","limit":%d,"min":%d,"fwLevel":%d,"fwOn":%s}\n' \
+                  "$kind" "$n" "$(min_limit)" "$FW_LEVEL" "$fw" ;;
+    --enforce)
+        # 부팅 때와 1분마다 (hiyori-battery-limit.timer): 저장된 한도를 다시 적용
         [ "$(id -u)" = 0 ] || exit 1
-        set_mode on
+        [ -r "$STATE" ] || exit 0
+        apply "$(saved_limit)" ;;
+    --init)
+        # 첫 부팅 때 한 번 (hiyori-battery-init.service): 보호 모드 켜기
+        [ "$(id -u)" = 0 ] || exit 1
+        [ -r "$STATE" ] || set_limit "$FW_LEVEL"
         mkdir -p /var/lib/hiyori && touch /var/lib/hiyori/battery-initialized ;;
-    *) echo "사용법: hiyori-battery [on|off|status]"; exit 2 ;;
+    *) echo "사용법: hiyori-battery [on|off|limit N|status]"; exit 2 ;;
 esac

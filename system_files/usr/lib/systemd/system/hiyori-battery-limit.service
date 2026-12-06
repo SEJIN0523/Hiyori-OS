@@ -1,0 +1,7 @@
+[Unit]
+Description=Hiyori OS - keep the chosen battery charge limit
+ConditionPathExists=/var/lib/hiyori/charge-limit
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/bash /usr/bin/hiyori-battery --enforce
