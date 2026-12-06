@@ -1491,7 +1491,9 @@ QQC2.ApplicationWindow {
         title: mode === "mkdir" ? "새 폴더" : "이름 바꾸기"
         standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
         width: Kirigami.Units.gridUnit * 20
+        contentHeight: nameCol.implicitHeight
         ColumnLayout {
+            id: nameCol
             anchors.fill: parent
             QQC2.TextField { id: nameField; Layout.fillWidth: true; onAccepted: nameDialog.accept() }
             QQC2.Label { visible: nameDialog.error !== ""; text: nameDialog.error; color: Kirigami.Theme.negativeTextColor }
@@ -1517,7 +1519,9 @@ QQC2.ApplicationWindow {
         title: "암호가 걸린 압축 파일"
         standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
         width: Kirigami.Units.gridUnit * 20
+        contentHeight: pwCol.implicitHeight
         ColumnLayout {
+            id: pwCol
             anchors.fill: parent
             QQC2.Label { Layout.fillWidth: true; text: win.baseName(pwDialog.archive); elide: Text.ElideMiddle; font.weight: Font.Medium }
             QQC2.Label { visible: pwDialog.wrong; text: "암호가 틀렸습니다. 다시 입력하세요."; color: Kirigami.Theme.negativeTextColor }

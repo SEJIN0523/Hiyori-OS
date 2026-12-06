@@ -28,6 +28,9 @@ QQC2.Dialog {
     x: Math.round((parent.width - width) / 2)
     y: Math.round((parent.height - height) / 2)
     width: Kirigami.Units.gridUnit * 24
+    // 내용 높이에 맞추되 창보다 크면 창 안에서 넘겨 보기 (2026-12-06: 내용이 대화 상자 밖으로 넘쳐 보이던 것 고침)
+    contentHeight: col.implicitHeight
+    height: Math.min(implicitHeight, parent.height - Kirigami.Units.gridUnit * 2)
     modal: true
     padding: Kirigami.Units.largeSpacing * 1.5
     title: single ? "속성" : items.length + "개 항목의 속성"
@@ -82,8 +85,13 @@ QQC2.Dialog {
         opacity: 0.75
     }
 
+    QQC2.ScrollView {
+    anchors.fill: parent
+    contentWidth: availableWidth
+    QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
     ColumnLayout {
-        anchors.fill: parent
+        id: col
+        width: parent.width
         spacing: Kirigami.Units.smallSpacing * 2
 
         // ===== 여러 개 =====
@@ -211,5 +219,6 @@ QQC2.Dialog {
                 onClicked: { pd.app.fs.advancedProperties(pd.d.path) }
             }
         }
+    }
     }
 }

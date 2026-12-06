@@ -178,6 +178,11 @@ keys("alt", "ret")
 time.sleep(3)
 shot("76h-files-props")
 keys("esc")
+time.sleep(1)
+keys("f2")
+time.sleep(2)
+shot("76i-files-rename")
+keys("esc")
 time.sleep(6)
 # "폴더에서 보기"(크롬 등이 쓰는 FileManager1): 탐색기가 꺼진 상태에서 D-Bus로 깨워 archive.py를 골라 둔 채 열고,
 # 스페이스로 미리보기(글 파일). 25초 뒤 탐색기를 끝냄

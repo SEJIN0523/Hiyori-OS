@@ -19,6 +19,7 @@ QQC2.Dialog {
     x: Math.round((parent.width - width) / 2)
     y: Math.round((parent.height - height) / 2)
     width: Kirigami.Units.gridUnit * 24
+    contentHeight: brCol.implicitHeight      // 내용 높이에 맞춤 (자동 계산에 기대지 않음)
     modal: true
     title: items.length + "개 이름 바꾸기"
     standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
@@ -52,6 +53,7 @@ QQC2.Dialog {
     }
 
     ColumnLayout {
+        id: brCol
         anchors.fill: parent
         spacing: Kirigami.Units.smallSpacing * 2
         RowLayout {
