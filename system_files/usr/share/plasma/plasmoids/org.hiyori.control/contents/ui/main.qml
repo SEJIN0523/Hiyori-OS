@@ -55,6 +55,8 @@ PlasmoidItem {
     property string tab: "manage"
     // 배터리 탭 (cc-battery): 지금 상태 · 건강 · 충전 한도 · 최근 24시간 기록
     property var bat: ({ present: false, limit: { kind: "unsupported" }, charge: [], rate: [] })
+    // 방금 고른 충전 한도: 암호 확인 · 적용이 끝나기 전에 읽은 예전 값이 화면을 되돌리지 않게 붙잡아 둠
+    property int pendingLimit: -1
     readonly property bool hasBattery: st.capacity !== "" && st.capacity !== undefined
 
     Plasmoid.icon: "hiyori-control-symbolic"
@@ -71,7 +73,18 @@ PlasmoidItem {
         onNewData: (sourceName, data) => {
             disconnectSource(sourceName)
             if (sourceName.indexOf("cc-battery") !== -1) {
-                try { root.bat = JSON.parse(data["stdout"]) } catch (e) { console.warn("hiyori-control: battery parse failed:", e) }
+                let b = null
+                try { b = JSON.parse(data["stdout"]) } catch (e) { console.warn("hiyori-control: battery parse failed:", e); return }
+                if (root.pendingLimit >= 0 && b.limit && b.limit.limit !== undefined) {
+                    if (b.limit.limit === root.pendingLimit) root.pendingLimit = -1
+                    else b.limit.limit = root.pendingLimit
+                }
+                root.bat = b
+            } else if (sourceName.indexOf("battery-set") !== -1) {
+                // 적용이 끝났거나 취소됨: 이제 읽는 값이 진짜
+                root.pendingLimit = -1
+                root.run(root.helpers + "cc-battery")
+                refreshTimer.restart()
             } else if (sourceName.indexOf("cc-stats") !== -1) {
                 try {
                     root.stats = JSON.parse(data["stdout"])
@@ -155,10 +168,10 @@ PlasmoidItem {
         run("pkexec " + helpers + "battery-set " + (on ? "on" : "off"))
     }
     function setLimit(n) {
+        pendingLimit = n
         bat = Object.assign({}, bat, { limit: Object.assign({}, bat.limit, { limit: n }) })
         patch({ battery: n < 100 ? "on" : "off" })
         run("pkexec " + helpers + "battery-set limit " + n)
-        batTimer.restart()
     }
     function limitText() {
         const l = bat.limit || {}
@@ -800,6 +813,13 @@ PlasmoidItem {
                     function onMarkerChanged() { dgc.requestPaint() }
                     function onC1Changed() { dgc.requestPaint() }
                 }
+                PlasmaComponents3.Label {
+                    anchors.centerIn: parent
+                    visible: !dg.points || dg.points.length < 2
+                    text: "기록을 모으는 중 · 쓰다 보면 채워집니다"
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    opacity: 0.45
+                }
                 onPaint: {
                     const ctx = getContext("2d")
                     ctx.reset()
@@ -855,12 +875,12 @@ PlasmoidItem {
         Layout.preferredWidth: Kirigami.Units.gridUnit * 20
         Layout.minimumWidth: Kirigami.Units.gridUnit * 18
         Layout.preferredHeight: panel.implicitHeight + pad * 2
-        Layout.minimumHeight: panel.implicitHeight + pad * 2
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 18
 
         // 위에 붙여 쌓음 (창이 커져도 사이가 벌어지지 않게)
         ColumnLayout {
             id: panel
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: parent.pad }
+            anchors { fill: parent; margins: parent.pad }
             spacing: root.unit * 2
 
             // 머리: 큰 제목 + 상태 한 줄 (아이폰 설정 앱처럼)
@@ -903,11 +923,31 @@ PlasmoidItem {
 
             // 탭: 관리 · 자원
             Segmented {
-                options: root.hasBattery ? [["manage", "관리"], ["res", "자원"], ["bat", "배터리"]]
-                                         : [["manage", "관리"], ["res", "자원"]]
+                options: {
+                    const sys = ["sys", root.st.update === "ready" ? "시스템 •" : "시스템"]
+                    return root.hasBattery ? [["manage", "관리"], ["res", "자원"], ["bat", "배터리"], sys]
+                                           : [["manage", "관리"], ["res", "자원"], sys]
+                }
                 current: root.tab
                 onPicked: key => root.tab = key
             }
+
+            // 탭 내용: 높이를 고정하고 넘치면 안에서 스크롤 (탭마다 창 크기가 바뀌거나 화면 밖으로 잘리지 않도록)
+            QQC2.ScrollView {
+                id: tabScroll
+                Layout.fillWidth: true
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 27
+                Layout.minimumHeight: Kirigami.Units.gridUnit * 10
+                Layout.fillHeight: true
+                contentWidth: availableWidth
+                QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+                Connections {
+                    target: root
+                    function onTabChanged() { tabScroll.contentItem.contentY = 0 }
+                }
+            ColumnLayout {
+                width: tabScroll.availableWidth
+                spacing: 0
 
             // ===== 자원 탭: 큰 그래프 네 칸 =====
             ColumnLayout {
@@ -1224,22 +1264,16 @@ PlasmoidItem {
                             : "평소 사용에 맞춘 기본값"
                     }
                 }
-                RowSep { visible: root.st.battery !== "unsupported" }
-                ListRow {
-                    visible: root.st.battery !== "unsupported"
-                    icon: "battery-full"
-                    title: "배터리 보호"
-                    subtitle: root.st.battery === "on" ? "충전을 일정 수준에서 멈춰 수명을 늘립니다 · 한도는 배터리 탭에서"
-                                                       : "100%까지 충전 · 한도는 배터리 탭에서"
-                    PlasmaComponents3.Switch {
-                        checked: root.st.battery === "on"
-                        onToggled: root.setLimit(checked ? 80 : 100)
-                    }
-                }
             }
 
+            }   // 관리 탭 끝
+
+            // ===== 시스템 탭: 휴대폰 · 업데이트 · 되돌리기 · 게임 표시 · 점검 · 작업 관리자 · 설정 =====
+            ColumnLayout {
+            visible: root.tab === "sys"
+            Layout.fillWidth: true
+            spacing: root.unit * 2
             // 기기: 휴대폰 · 업데이트 · 되돌리기 · 점검 · 작업 관리자 · 설정
-            SectionLabel { text: "기기" }
             Group {
                 ListRow {
                     visible: root.st.phoneId !== ""
@@ -1338,7 +1372,9 @@ PlasmoidItem {
                     onActivated: { root.collapse(); root.run("systemsettings") }
                 }
             }
-            }   // 관리 탭 끝
+            }   // 시스템 탭 끝
+            }   // 탭 내용 ColumnLayout
+            }   // ScrollView
         }
     }
 }
