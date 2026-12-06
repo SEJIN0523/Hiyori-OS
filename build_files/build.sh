@@ -269,6 +269,26 @@ if [ -f "$DOLPHIN_DESKTOP" ]; then
     fi
 fi
 
+# 장치 알림(USB · 모니터 연결)을 깔끔하게 (2026-12-07)
+# - 알림 머리의 "KDED"(KDE 내부 서비스 이름) + KDE 로고 → "시스템" + Hiyori 로고
+# - "…이(가) 연결되었습니다." 같은 번역문 → 제목은 "USB 연결됨", 본문은 장치 이름만
+KDED_DESKTOP=/usr/share/applications/org.kde.kded6.desktop
+if [ -f "$KDED_DESKTOP" ]; then
+    sed -i -E '/^Name(\[[^]]*\])?=/d; s/^Icon=.*/Icon=distributor-logo/' "$KDED_DESKTOP"
+    sed -i '/^\[Desktop Entry\]$/a Name=System\nName[ko]=시스템' "$KDED_DESKTOP"
+    grep -E '^(Name|Icon)' "$KDED_DESKTOP"
+else
+    echo "org.kde.kded6.desktop 없음: 장치 알림 머리 이름은 그대로"
+fi
+DEVNOTIFY_MO=/usr/share/locale/ko/LC_MESSAGES/kded_devicenotifications.mo
+if [ -f "$DEVNOTIFY_MO" ]; then
+    msgunfmt "$DEVNOTIFY_MO" -o /tmp/devnotify-ko.po
+    python3 /ctx/patch-po.py /tmp/devnotify-ko.po /tmp/devnotify-ko.new.po /ctx/devicenotifications-ko.tsv
+    msgfmt /tmp/devnotify-ko.new.po -o "$DEVNOTIFY_MO"
+else
+    echo "장치 알림 한국어 번역 파일 없음: 문구는 그대로"
+fi
+
 # 파일 탐색기를 깔끔하게
 # - 아래쪽 상태 표시줄(항목 개수)은 끔. 메뉴 → "상태 표시줄 표시"로 다시 켤 수 있음
 # - 도구 모음은 아이콘만 ("나누기" 같은 글자 없이)

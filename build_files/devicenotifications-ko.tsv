@@ -1,0 +1,13 @@
+# 장치 알림(USB · 디스플레이)을 짧고 자연스럽게: 제목은 무엇이 일어났는지, 본문은 장치 이름만
+@title:notifications	USB Device Detected	USB 연결됨
+@title:notifications	USB Device Removed	USB 연결 해제됨
+-	%1 has been connected.	%1
+-	%1 has been disconnected.	%1
+-	A USB device has been connected.	이름 없는 USB 장치
+-	A USB device has been disconnected.	이름 없는 USB 장치
+@title:notifications	Display Detected	모니터 연결됨
+@title:notifications	Display Removed	모니터 연결 해제됨
+Display connector (e.g. HDMI-1)	%1 has been connected.	%1
+Display connector (e.g. HDMI-1)	%1 has been disconnected.	%1
+Display manufacturer, model (connector name)	%1 %2 (%3) has been connected.	%1 %2 (%3)
+Display manufacturer, model (connector name)	%1 %2 (%3) has been disconnected.	%1 %2 (%3)
