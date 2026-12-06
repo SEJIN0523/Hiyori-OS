@@ -51,8 +51,17 @@ QQC2.ApplicationWindow {
     property string listError: ""
     property string freeText: ""
     property string filter: ""
-    readonly property var shown: filter === "" ? entries
+    // 찾기: 기본은 지금 폴더 안 이름 거르기, "하위 폴더 포함"이면 뒤에서 하위 폴더까지 찾은 결과
+    property bool deep: false
+    property var deepResults: []
+    property bool searching: false
+    property int searchToken: 0
+    readonly property bool deepMode: deep && filter.length >= 2
+    readonly property var shown: deepMode ? deepResults
+        : filter === "" ? entries
         : entries.filter(e => e.name.toLowerCase().indexOf(filter.toLowerCase()) !== -1)
+    property string busyText: ""      // 압축 진행 ("푸는 중 40%")
+    property string pendingSelect: "" // 다시 읽은 뒤 골라 둘 항목 (방금 푼 폴더 등)
 
     property var sel: ({})            // 선택: 경로 → true
     property int selRev: 0
@@ -102,6 +111,8 @@ QQC2.ApplicationWindow {
         clearSel()
         filter = ""
         searchField.text = ""
+        deepResults = []
+        searching = false
         editingPath = false
         refresh()
         content.forceActiveFocus()
@@ -121,7 +132,8 @@ QQC2.ApplicationWindow {
             fs.watch(tab.path)
             // 사라진 항목은 선택에서 뺌
             const keep = {}
-            for (const e of entries) if (sel[e.path]) keep[e.path] = true
+            for (const e of entries) if (sel[e.path] || e.path === pendingSelect) keep[e.path] = true
+            pendingSelect = ""
             sel = keep; selRev++
             if (info.favorites.length === 0 && info.folders.length === 0) info = fs.computerInfo()
         }
@@ -157,10 +169,52 @@ QQC2.ApplicationWindow {
         }
     }
     function selectAll() { const s = {}; for (const e of shown) s[e.path] = true; sel = s; selRev++ }
+    // 두 번 누르기: 폴더는 들어가고, 압축 파일은 옆에 풀고(맥처럼), 나머지는 기본 앱으로
     function activate(e) {
         if (e.dir) go(e.path)
+        else if (e.archive) extractOne(e.path, "")
         else fs.openFile(e.path)
     }
+    function extractOne(path, password) {
+        busyText = "푸는 중…"
+        fs.extract(path, password)
+    }
+    // 끌 때 넘길 주소: 끄는 항목이 골라 둔 것 중 하나면 골라 둔 전부, 아니면 그것 하나
+    function dragUrls(e) {
+        const list = sel[e.path] === true ? selected() : [e]
+        return list.map(x => x.url).join("\r\n") + "\r\n"
+    }
+    // 놓기: 같은 드라이브는 옮기기, 다른 드라이브 · 인터넷은 복사 (윈도우와 같음)
+    function dropOn(drop, dest) {
+        if (!drop.hasUrls) return
+        const urls = []
+        for (let i = 0; i < drop.urls.length; i++) urls.push(drop.urls[i].toString())
+        let op
+        if (dest === "trash:") {
+            const local = urls.filter(u => u.startsWith("file://")).map(u => decodeURIComponent(u.slice(7)))
+            fs.trash(local); op = "trash"
+        } else {
+            op = fs.drop(urls, dest, "")
+        }
+        // 보내는 쪽 앱이 원본을 지우지 않게 항상 "복사"로 받았다고 알림 (옮기기는 이쪽이 직접 함)
+        drop.accept(Qt.CopyAction)
+        if (op === "move") say(urls.length + "개 옮기는 중…")
+        else if (op === "copy") say(urls.length + "개 복사하는 중…")
+    }
+    // 상자로 고르기: 보기 안의 사각형 r과 겹치는 항목을 고름 (Ctrl이면 원래 고른 것에 더함)
+    function bandSelect(isGrid, r, base) {
+        const s = Object.assign({}, base)
+        const cols = isGrid ? Math.max(1, Math.floor(grid.width / grid.cellWidth)) : 1
+        const w = isGrid ? grid.cellWidth : list.width
+        const h = isGrid ? grid.cellHeight : rowHeight
+        for (let i = 0; i < shown.length; i++) {
+            const x = isGrid ? (i % cols) * w : 0
+            const y = Math.floor(i / cols) * h
+            if (x < r.x + r.width && x + w > r.x && y < r.y + r.height && y + h > r.y) s[shown[i].path] = true
+        }
+        sel = s; selRev++
+    }
+    readonly property real rowHeight: Kirigami.Units.gridUnit * 1.9
 
     // ---------- 작업 ----------
     function copySel(cut) {
@@ -198,8 +252,34 @@ QQC2.ApplicationWindow {
         target: fs
         function onDirChanged(path) { if (path === win.tab.path) refreshLater.restart() }
         function onJobFinished(op, ok, text) { win.say(text); win.refresh() }
+        function onArchiveProgress(label, pct) { win.busyText = label + " " + pct + "%" }
+        function onArchiveDone(ok, text, out) { win.busyText = ""; win.say(text); win.pendingSelect = out; win.refresh() }
+        function onNeedPassword(path, wrong) {
+            win.busyText = ""
+            pwDialog.archive = path
+            pwDialog.wrong = wrong
+            pwField.text = ""
+            pwDialog.open()
+            pwField.forceActiveFocus()
+        }
+        function onSearchDone(token, results) {
+            if (token !== win.searchToken) return
+            win.deepResults = results
+            win.searching = false
+        }
     }
     Timer { id: refreshLater; interval: 250; onTriggered: win.refresh() }
+    // 하위 폴더 찾기는 입력이 멈추고 0.4초 뒤에 시작
+    Timer {
+        id: deepTimer
+        interval: 400
+        onTriggered: {
+            if (!win.deepMode || !win.inFolder) return
+            win.searchToken++
+            win.searching = true
+            win.fs.search(win.tab.path, win.filter, prefs.showHidden, win.searchToken)
+        }
+    }
     Timer { id: noticeTimer; interval: 5000; onTriggered: win.notice = "" }
     // 내 컴퓨터 화면: USB를 꽂거나 뽑으면 바로 보이게 3초마다
     Timer { interval: 3000; repeat: true; running: win.tab.path === "computer:" && win.active; onTriggered: win.info = win.fs.computerInfo() }
@@ -207,7 +287,7 @@ QQC2.ApplicationWindow {
     Component.onCompleted: { info = fs.computerInfo(); refresh() }
 
     // ---------- 단축키 ----------
-    readonly property bool typing: searchField.activeFocus || pathField.activeFocus || nameDialog.visible || confirmDialog.visible
+    readonly property bool typing: searchField.activeFocus || pathField.activeFocus || nameDialog.visible || confirmDialog.visible || pwDialog.visible
     Shortcut { sequences: ["Alt+Left", "Back"]; onActivated: win.goBack() }
     Shortcut { sequences: ["Alt+Right", "Forward"]; onActivated: win.goForward() }
     Shortcut { sequence: "Alt+Up"; onActivated: win.goUp() }
@@ -229,6 +309,7 @@ QQC2.ApplicationWindow {
     Shortcut { sequences: [StandardKey.AddTab]; onActivated: win.newTab(win.inFolder ? win.tab.path : "computer:") }
     Shortcut { sequences: [StandardKey.Close]; onActivated: win.closeTab(win.cur) }
     Shortcut { sequence: "Escape"; enabled: !win.typing; onActivated: win.clearSel() }
+    readonly property bool typingPw: pwDialog.visible
 
     // ---------- 작은 부품 ----------
     component Icon16: Kirigami.Icon { implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth }
@@ -266,12 +347,60 @@ QQC2.ApplicationWindow {
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             onClicked: m => m.button === Qt.RightButton ? si.context() : m.button === Qt.MiddleButton ? win.newTab(si.objectName) : si.activated()
         }
+        // 파일을 끌어다 놓으면 그 폴더로 (휴지통이면 휴지통으로)
+        DropArea {
+            id: siDrop
+            anchors.fill: parent
+            enabled: si.objectName !== "computer:"
+            onDropped: drop => win.dropOn(drop, si.objectName)
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: "transparent"
+            border.width: 2
+            border.color: Kirigami.Theme.highlightColor
+            visible: siDrop.containsDrag
+        }
     }
     // 보기의 빈 곳 (항목 뒤): 누르면 선택 해제, 오른쪽 단추면 폴더 메뉴
+    // 보기의 빈 곳 (항목 뒤): 누르면 선택 해제, 끌면 상자로 고르기, 오른쪽 단추면 폴더 메뉴
     component BgArea: MouseArea {
+        id: bga
+        property bool isGrid: true
+        property point start
+        property bool banding: false
+        property var base: ({})
         z: -1
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: m => { win.clearSel(); content.forceActiveFocus(); if (m.button === Qt.RightButton) bgMenu.popup() }
+        onPressed: m => {
+            content.forceActiveFocus()
+            start = Qt.point(m.x, m.y)
+            banding = false
+            base = (m.modifiers & Qt.ControlModifier) ? Object.assign({}, win.sel) : ({})
+        }
+        onPositionChanged: m => {
+            if (!(pressedButtons & Qt.LeftButton)) return
+            if (!banding && Math.abs(m.x - start.x) + Math.abs(m.y - start.y) < 6) return
+            banding = true
+            band.x = Math.min(start.x, m.x); band.y = Math.min(start.y, m.y)
+            band.width = Math.abs(m.x - start.x); band.height = Math.abs(m.y - start.y)
+            win.bandSelect(isGrid, Qt.rect(band.x, band.y, band.width, band.height), base)
+        }
+        onReleased: banding = false
+        onClicked: m => {
+            if (banding) return
+            if (!(m.modifiers & Qt.ControlModifier)) win.clearSel()
+            if (m.button === Qt.RightButton) bgMenu.popup()
+        }
+        Rectangle {
+            id: band
+            visible: bga.banding
+            color: Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.15)
+            border.width: 1
+            border.color: Kirigami.Theme.highlightColor
+            radius: 2
+        }
     }
     component SectionLabel: QQC2.Label {
         font.pointSize: Kirigami.Theme.smallFont.pointSize
@@ -477,8 +606,16 @@ QQC2.ApplicationWindow {
                     visible: win.inFolder
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 11
                     placeholderText: "이 폴더에서 찾기"
-                    onTextChanged: { win.filter = text; win.clearSel() }
+                    onTextChanged: { win.filter = text; win.clearSel(); if (win.deep) deepTimer.restart() }
                     Keys.onEscapePressed: { text = ""; content.forceActiveFocus() }
+                }
+                ToolBtn {
+                    visible: win.inFolder
+                    checkable: true
+                    checked: win.deep
+                    icon.name: "view-list-tree"
+                    tip: win.deep ? "하위 폴더까지 찾는 중 (누르면 이 폴더만)" : "하위 폴더까지 찾기"
+                    onToggled: { win.deep = checked; win.deepResults = []; if (checked) deepTimer.restart() }
                 }
             }
 
@@ -615,6 +752,7 @@ QQC2.ApplicationWindow {
                         anchors.centerIn: parent
                         visible: win.listError !== "" || (win.shown.length === 0)
                         text: win.listError !== "" ? "열 수 없습니다: " + win.listError
+                            : win.searching ? "하위 폴더까지 찾는 중…"
                             : win.filter !== "" ? "찾는 이름이 없습니다" : "빈 폴더입니다"
                         opacity: 0.55
                     }
@@ -624,6 +762,13 @@ QQC2.ApplicationWindow {
                         anchors.fill: parent
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         onClicked: m => { win.clearSel(); content.forceActiveFocus(); if (m.button === Qt.RightButton) bgMenu.popup() }
+                    }
+                    // 폴더 빈 곳에 놓기 = 지금 폴더로 (하위 폴더 찾기 결과에서는 놓지 않음)
+                    DropArea {
+                        id: viewDrop
+                        anchors.fill: parent
+                        enabled: !win.deepMode
+                        onDropped: drop => win.dropOn(drop, win.tab.path)
                     }
 
                     // 격자 보기
@@ -636,8 +781,11 @@ QQC2.ApplicationWindow {
                         cellWidth: Math.floor(width / Math.max(1, Math.floor(width / (Kirigami.Units.gridUnit * 6.5))))
                         cellHeight: Kirigami.Units.gridUnit * 7
                         boundsBehavior: Flickable.StopAtBounds
+                        // 마우스로 끌면 상자 고르기가 되도록 끌어서 넘기기는 끄고, 휠로만 넘김
+                        interactive: false
+                        Kirigami.WheelHandler { target: grid }
                         QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
-                        BgArea { width: grid.width; height: Math.max(grid.height, grid.contentHeight) }
+                        BgArea { isGrid: true; width: grid.width; height: Math.max(grid.height, grid.contentHeight) }
                         delegate: Item {
                             id: cell
                             required property var modelData
@@ -693,8 +841,34 @@ QQC2.ApplicationWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                drag.target: cellGhost
                                 onClicked: m => win.itemClicked(cell.index, m)
                                 onDoubleClicked: m => { if (m.button === Qt.LeftButton) win.activate(cell.modelData) }
+                                onReleased: { cellGhost.x = 0; cellGhost.y = 0 }
+                            }
+                            // 끌기: 다른 폴더 · 다른 앱(크롬 올리기 등)으로 (보이지 않는 대리 항목을 끔)
+                            Item {
+                                id: cellGhost
+                                width: 1; height: 1
+                                Drag.active: cellMouse.drag.active
+                                Drag.dragType: Drag.Automatic
+                                Drag.supportedActions: Qt.CopyAction | Qt.MoveAction
+                                Drag.mimeData: ({ "text/uri-list": win.dragUrls(cell.modelData) })
+                            }
+                            // 폴더 위에 놓기
+                            DropArea {
+                                id: cellDrop
+                                anchors.fill: parent
+                                enabled: cell.modelData.dir
+                                onDropped: drop => win.dropOn(drop, cell.modelData.path)
+                            }
+                            Rectangle {
+                                anchors { fill: parent; margins: win.unit }
+                                radius: win.unit * 3
+                                color: "transparent"
+                                border.width: 2
+                                border.color: Kirigami.Theme.highlightColor
+                                visible: cellDrop.containsDrag
                             }
                         }
                     }
@@ -711,7 +885,7 @@ QQC2.ApplicationWindow {
                             Layout.rightMargin: win.unit * 4
                             spacing: win.unit * 3
                             Repeater {
-                                model: [["name", "이름", 0], ["size", "크기", 5], ["date", "수정한 날짜", 7], ["kind", "종류", 8]]
+                                model: [["name", "이름", 0], ["size", "크기", 5], ["date", "수정한 날짜", 7], ["kind", win.deepMode ? "있는 곳" : "종류", 8]]
                                 delegate: QQC2.ToolButton {
                                     required property var modelData
                                     Layout.fillWidth: modelData[2] === 0
@@ -729,15 +903,17 @@ QQC2.ApplicationWindow {
                             clip: true
                             model: win.shown
                             boundsBehavior: Flickable.StopAtBounds
+                            interactive: false
+                            Kirigami.WheelHandler { target: list }
                             QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
-                            BgArea { width: list.width; height: Math.max(list.height, list.contentHeight) }
+                            BgArea { isGrid: false; width: list.width; height: Math.max(list.height, list.contentHeight) }
                             delegate: Rectangle {
                                 id: row
                                 required property var modelData
                                 required property int index
                                 readonly property bool picked: (win.selRev, win.sel[modelData.path] === true)
                                 width: list.width
-                                height: Kirigami.Units.gridUnit * 1.9
+                                height: win.rowHeight
                                 color: picked ? Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.22)
                                      : rowMouse.containsMouse ? win.tint(0.05) : index % 2 ? win.tint(0.02) : "transparent"
                                 RowLayout {
@@ -758,8 +934,31 @@ QQC2.ApplicationWindow {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                    drag.target: rowGhost
                                     onClicked: m => win.itemClicked(row.index, m)
                                     onDoubleClicked: m => { if (m.button === Qt.LeftButton) win.activate(row.modelData) }
+                                    onReleased: { rowGhost.x = 0; rowGhost.y = 0 }
+                                }
+                                Item {
+                                    id: rowGhost
+                                    width: 1; height: 1
+                                    Drag.active: rowMouse.drag.active
+                                    Drag.dragType: Drag.Automatic
+                                    Drag.supportedActions: Qt.CopyAction | Qt.MoveAction
+                                    Drag.mimeData: ({ "text/uri-list": win.dragUrls(row.modelData) })
+                                }
+                                DropArea {
+                                    id: rowDrop
+                                    anchors.fill: parent
+                                    enabled: row.modelData.dir
+                                    onDropped: drop => win.dropOn(drop, row.modelData.path)
+                                }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    color: "transparent"
+                                    border.width: 2
+                                    border.color: Kirigami.Theme.highlightColor
+                                    visible: rowDrop.containsDrag
                                 }
                             }
                         }
@@ -780,10 +979,13 @@ QQC2.ApplicationWindow {
                     opacity: 0.7
                     elide: Text.ElideRight
                     text: {
+                        if (win.busyText !== "") return win.busyText
                         if (win.notice !== "") return win.notice
                         if (!win.inFolder) return ""
+                        if (win.searching) return "하위 폴더까지 찾는 중…"
                         const s = (win.selRev, win.selected())
-                        if (s.length === 0) return "항목 " + win.shown.length + "개" + (prefs.showHidden ? " · 숨긴 파일 보임" : "")
+                        if (s.length === 0) return (win.deepMode ? "찾은 항목 " + win.shown.length + "개 (하위 폴더 포함" + (win.shown.length >= 1000 ? ", 처음 1000개만" : "") + ")"
+                                                                : "항목 " + win.shown.length + "개") + (prefs.showHidden ? " · 숨긴 파일 보임" : "")
                         let total = 0
                         for (const e of s) total += e.size
                         return s.length + "개 선택" + (total > 0 ? " · " + win.sizeText(total) : "")
@@ -928,6 +1130,7 @@ QQC2.ApplicationWindow {
         id: itemMenu
         readonly property var items: (win.selRev, win.selected())
         readonly property bool one: items.length === 1
+        readonly property var archives: items.filter(e => e.archive)
         QQC2.MenuItem { text: "열기"; icon.name: "document-open"; onTriggered: { for (const e of itemMenu.items) win.activate(e) } }
         QQC2.MenuItem { text: "새 탭에서 열기"; icon.name: "tab-new"; visible: itemMenu.one && itemMenu.items[0].dir; height: visible ? implicitHeight : 0
             onTriggered: win.newTab(itemMenu.items[0].path) }
@@ -936,6 +1139,15 @@ QQC2.ApplicationWindow {
         QQC2.MenuItem { text: "복사"; icon.name: "edit-copy"; onTriggered: win.copySel(false) }
         QQC2.MenuItem { text: "여기에 붙여넣기"; icon.name: "edit-paste"; visible: itemMenu.one && itemMenu.items[0].dir; height: visible ? implicitHeight : 0
             onTriggered: win.paste(itemMenu.items[0].path) }
+        QQC2.MenuItem { text: "있는 폴더 열기"; icon.name: "folder-open"; visible: win.deepMode && itemMenu.one; height: visible ? implicitHeight : 0
+            onTriggered: { win.pendingSelect = itemMenu.items[0].path; win.go(win.fs.parentOf(itemMenu.items[0].path)) } }
+        QQC2.MenuItem { text: "여기에 풀기"; icon.name: "archive-extract"; visible: itemMenu.archives.length > 0; height: visible ? implicitHeight : 0
+            onTriggered: { for (const e of itemMenu.archives) win.extractOne(e.path, "") } }
+        QQC2.MenuItem { text: "압축 파일 안 보기 (Ark)"; icon.name: "ark"; visible: itemMenu.one && itemMenu.archives.length === 1; height: visible ? implicitHeight : 0
+            onTriggered: win.fs.openArchiveApp(itemMenu.items[0].path) }
+        QQC2.MenuItem { text: "압축하기 (zip)"; icon.name: "archive-insert"
+            onTriggered: { win.busyText = "압축하는 중…"; win.fs.compress(itemMenu.items.map(e => e.path), win.fs.parentOf(itemMenu.items[0].path)) } }
+        QQC2.MenuSeparator {}
         QQC2.MenuItem { text: "이름 바꾸기"; icon.name: "edit-rename"; enabled: itemMenu.one
             onTriggered: win.askName("rename", itemMenu.items[0].path, itemMenu.items[0].name) }
         QQC2.MenuItem { text: "즐겨찾기에 넣기"; icon.name: "starred-symbolic"; visible: itemMenu.one && itemMenu.items[0].dir; height: visible ? implicitHeight : 0
@@ -997,6 +1209,24 @@ QQC2.ApplicationWindow {
             content.forceActiveFocus()
         }
         onRejected: content.forceActiveFocus()
+    }
+    QQC2.Dialog {
+        id: pwDialog
+        property string archive: ""
+        property bool wrong: false
+        anchors.centerIn: parent
+        modal: true
+        title: "암호가 걸린 압축 파일"
+        standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+        width: Kirigami.Units.gridUnit * 20
+        ColumnLayout {
+            anchors.fill: parent
+            QQC2.Label { Layout.fillWidth: true; text: win.baseName(pwDialog.archive); elide: Text.ElideMiddle; font.weight: Font.Medium }
+            QQC2.Label { visible: pwDialog.wrong; text: "암호가 틀렸습니다. 다시 입력하세요."; color: Kirigami.Theme.negativeTextColor }
+            Kirigami.PasswordField { id: pwField; Layout.fillWidth: true; onAccepted: pwDialog.accept() }
+        }
+        onAccepted: { win.extractOne(archive, pwField.text); pwField.text = ""; content.forceActiveFocus() }
+        onRejected: { pwField.text = ""; content.forceActiveFocus() }
     }
     QQC2.Dialog {
         id: confirmDialog

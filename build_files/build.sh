@@ -394,6 +394,8 @@ python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/h
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/computer
 # Hiyori 탐색기: 파이썬 문법과, QML 화면이 쓰는 Qt 모듈을 PySide6로 불러올 수 있는지
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/share/hiyori/files/main.py
+python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/share/hiyori/files/archive.py
+command -v 7z >/dev/null || echo "7z 없음: 7z · rar 압축 풀기가 안 됨"
 python3 -c "from PySide6 import QtCore, QtGui, QtQml, QtWidgets; print('PySide6', QtCore.qVersion())"
 test -f /usr/share/hiyori/files/qml/Main.qml
 test -x /usr/bin/hiyori-files

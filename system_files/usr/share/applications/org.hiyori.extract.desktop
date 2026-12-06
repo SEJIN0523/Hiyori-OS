@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Extract Here (Hiyori)
+Name[ko]=Hiyori 압축 풀기
+Comment=Extract next to the archive
+Comment[ko]=압축 파일 옆에 바로 풀기
+Exec=hiyori-files --extract %f
+Icon=hiyori-files
+Terminal=false
+NoDisplay=true
+MimeType=application/zip;application/x-zip-compressed;application/x-7z-compressed;application/vnd.rar;application/x-rar;application/x-tar;application/x-compressed-tar;application/x-bzip-compressed-tar;application/x-bzip2-compressed-tar;application/x-xz-compressed-tar;application/x-zstd-compressed-tar;application/gzip;application/x-bzip;application/x-xz;application/zstd;

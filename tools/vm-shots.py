@@ -57,7 +57,7 @@ def click(x, y):
     time.sleep(0.5)
 
 
-QCODES = {"-": ["minus"], ".": ["dot"], " ": ["spc"], "/": ["slash"], "_": ["shift", "minus"]}
+QCODES = {"-": ["minus"], ".": ["dot"], " ": ["spc"], "/": ["slash"], "_": ["shift", "minus"], ";": ["semicolon"]}
 
 
 def type_text(text):
@@ -164,6 +164,10 @@ keys("ret")
 time.sleep(12)
 shot("76c-files-grid")
 time.sleep(5)
+# 압축 풀기 (창 없이): 시스템의 .gz 하나를 가져와 풀어 봄 -> ls.1 이 생겨야 함
+type_text("cp /usr/share/man/man1/ls.1.gz . ; hiyori-files --extract ls.1.gz ; ls -l ls.1")
+keys("ret")
+time.sleep(4)
 type_text("cat .local/state/hiyori/files.log .local/state/hiyori/dock.log")
 keys("ret")
 time.sleep(2)

@@ -8,15 +8,18 @@
 - 휴지통은 ~/.local/share/Trash (freedesktop 규칙)를 직접 읽고 되살림
 
 사용: hiyori-files [폴더 경로 또는 file:// 주소]
+      hiyori-files --extract <압축 파일>   창 없이 옆에 풀고 알림만 (다른 앱에서 "Hiyori 압축 풀기"로 열 때)
 기록: ~/.local/state/hiyori/files.log (QML 경고 포함)
 """
 import datetime
+import time
 import importlib.machinery
 import importlib.util
 import os
 import shutil
 import subprocess
 import sys
+import threading
 import urllib.parse
 from pathlib import Path
 
@@ -29,6 +32,8 @@ from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtWidgets import QApplication
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import archive  # noqa: E402  (같은 폴더의 archive.py)
 HOME = Path.home()
 STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "hiyori"
 TRASH = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "Trash"
@@ -108,6 +113,10 @@ class Fs(QObject):
 
     dirChanged = Signal(str)                  # 보고 있는 폴더 내용이 바뀜
     jobFinished = Signal(str, bool, str)      # 작업 이름, 성공 여부, 알림 글
+    archiveProgress = Signal(str, int)        # "푸는 중" · "압축하는 중", 0~100
+    archiveDone = Signal(bool, str, str)      # 성공 여부, 알림 글, 만든 경로
+    needPassword = Signal(str, bool)          # 압축 파일, 틀린 암호였는지
+    searchDone = Signal(int, "QVariantList")  # 찾기 번호, 결과
 
     def __init__(self, app):
         super().__init__()
@@ -156,6 +165,7 @@ class Fs(QObject):
                         kind = m.comment() or m.name()
                     entries.append({
                         "name": e.name, "path": full, "url": QUrl.fromLocalFile(full).toString(), "dir": is_dir,
+                        "archive": (not is_dir) and archive.kind_of(e.name) != "",
                         "size": 0 if is_dir else st.st_size,
                         "sizeText": "" if is_dir else human_size(st.st_size),
                         "mtime": st.st_mtime, "mtimeText": when_text(st.st_mtime),
@@ -181,6 +191,113 @@ class Fs(QObject):
         except OSError:
             pass
         return {"ok": True, "error": "", "entries": entries, "free": free}
+
+    # ---------- 하위 폴더까지 찾기 (뒤에서, 최대 1000개 · 15초) ----------
+    @Slot(str, str, bool, int)
+    def search(self, root, text, show_hidden, token):
+        def run():
+            needle = text.casefold()
+            special = _special_icons()
+            found, started = [], time.monotonic()
+            for d, dirs, files in os.walk(root):
+                if not show_hidden:
+                    dirs[:] = [x for x in dirs if not x.startswith(".")]
+                dirs.sort()
+                for name in dirs + files:
+                    if needle not in name.casefold() or (not show_hidden and name.startswith(".")):
+                        continue
+                    full = os.path.join(d, name)
+                    try:
+                        st = os.stat(full)
+                    except OSError:
+                        continue
+                    is_dir = os.path.isdir(full)
+                    rel = os.path.relpath(d, root)
+                    icon = special.get(full, "folder") if is_dir else self.mime.mimeTypeForFile(full).iconName()
+                    found.append({
+                        "name": name, "path": full, "url": QUrl.fromLocalFile(full).toString(), "dir": is_dir,
+                        "archive": (not is_dir) and archive.kind_of(name) != "",
+                        "size": 0 if is_dir else st.st_size, "sizeText": "" if is_dir else human_size(st.st_size),
+                        "mtime": st.st_mtime, "mtimeText": when_text(st.st_mtime),
+                        "icon": icon, "fallback": "folder" if is_dir else "text-x-generic",
+                        "image": False, "kind": "이 폴더" if rel == "." else rel, "hidden": name.startswith("."),
+                    })
+                    if len(found) >= 1000:
+                        break
+                if len(found) >= 1000 or time.monotonic() - started > 15:
+                    break
+            self.searchDone.emit(token, found)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    # ---------- 압축 ----------
+    @Slot(str, str)
+    def extract(self, path, password):
+        def run():
+            try:
+                out = archive.extract(path, password, lambda pct: self.archiveProgress.emit("푸는 중", pct))
+                self.archiveDone.emit(True, f"압축을 풀었습니다: {os.path.basename(out)}", out)
+            except archive.NeedPassword as err:
+                self.needPassword.emit(path, err.wrong)
+            except archive.ArchiveError as err:
+                self.archiveDone.emit(False, str(err), "")
+            except Exception as err:       # 디스크 가득 참 등
+                _log(f"extract {path}: {err!r}")
+                self.archiveDone.emit(False, f"풀지 못했습니다: {err}", "")
+
+        threading.Thread(target=run, daemon=True).start()
+
+    @Slot("QStringList", str)
+    def compress(self, paths, dest):
+        def run():
+            try:
+                out = archive.compress(list(paths), dest, lambda pct: self.archiveProgress.emit("압축하는 중", pct))
+                self.archiveDone.emit(True, f"압축했습니다: {os.path.basename(out)}", out)
+            except Exception as err:
+                _log(f"compress: {err!r}")
+                self.archiveDone.emit(False, f"압축하지 못했습니다: {err}", "")
+
+        threading.Thread(target=run, daemon=True).start()
+
+    @Slot(str)
+    def openArchiveApp(self, path):
+        # 압축 파일 안을 풀지 않고 들여다보기 (KDE Ark)
+        QProcess.startDetached("ark", [path])
+
+    # ---------- 끌어다 놓기 ----------
+    @Slot("QStringList", str, str, result=str)
+    def drop(self, urls, dest, force):
+        """놓은 항목을 dest로. force가 없으면 윈도우처럼: 같은 드라이브는 옮기기, 다른 드라이브 · 인터넷은 복사"""
+        if not dest or not Path(dest).is_dir():
+            return ""
+        locals_, others = [], []
+        for u in urls:
+            q = QUrl(u)
+            if q.isLocalFile():
+                src = q.toLocalFile()
+                # 자기 자신이나 자기 안으로는 못 놓음, 이미 그 폴더에 있는 것은 건너뜀
+                if src == dest or dest.startswith(src.rstrip("/") + "/") or str(Path(src).parent) == dest:
+                    continue
+                locals_.append(src)
+            elif q.isValid():
+                others.append(u)
+        if not locals_ and not others:
+            return ""
+        op = force
+        if not op:
+            try:
+                dev = os.stat(dest).st_dev
+                op = "move" if locals_ and all(os.stat(x).st_dev == dev for x in locals_) and not others else "copy"
+            except OSError:
+                op = "copy"
+        if op == "move":
+            self.move(locals_, dest)
+        else:
+            if locals_:
+                self.copy(locals_, dest)
+            if others:
+                self._kio("copy", ["copy"] + others + [QUrl.fromLocalFile(dest).toString()], f"{len(others)}개 받음")
+        return op
 
     @Slot(str)
     def watch(self, path):
@@ -416,6 +533,31 @@ class Fs(QObject):
         p.start("/usr/libexec/hiyori/computer", ["eject", disk])
 
 
+def _notify(title, body):
+    subprocess.run(["notify-send", "--app-name=Hiyori 탐색기", "--icon=hiyori-files", title, body], check=False)
+
+
+def extract_cli(path):
+    """창 없이 풀기: 암호가 필요하면 KDE 암호 창(kdialog)으로 물음"""
+    password = ""
+    for _ in range(3):
+        try:
+            out = archive.extract(path, password)
+            _notify("압축을 풀었습니다", out)
+            return 0
+        except archive.NeedPassword as err:
+            r = subprocess.run(["kdialog", "--title", "암호가 걸린 압축 파일", "--password",
+                                ("암호가 틀렸습니다. 다시 입력하세요:" if err.wrong else "암호를 입력하세요:") + f"\n{os.path.basename(path)}"],
+                               capture_output=True, text=True, check=False)
+            if r.returncode != 0:
+                return 1
+            password = r.stdout.rstrip("\n")
+        except Exception as err:
+            _notify("압축을 풀지 못했습니다", f"{os.path.basename(path)}: {err}")
+            return 1
+    return 1
+
+
 def main():
     def handler(_mode, _ctx, msg):
         _log(msg)
@@ -428,6 +570,9 @@ def main():
     app.setOrganizationName("Hiyori")
     app.setDesktopFileName("org.hiyori.files")      # 독에서 이 앱의 이름 · 아이콘으로 묶이게
     app.setWindowIcon(QIcon.fromTheme("system-file-manager"))
+
+    if len(sys.argv) > 2 and sys.argv[1] == "--extract":
+        sys.exit(extract_cli(to_local(sys.argv[2])))
 
     start = ""
     if len(sys.argv) > 1:
