@@ -59,7 +59,8 @@ def click(x, y):
 
 QCODES = {"-": ["minus"], ".": ["dot"], " ": ["spc"], "/": ["slash"], "_": ["shift", "minus"], ";": ["semicolon"],
           ":": ["shift", "semicolon"], "'": ["apostrophe"], '"': ["shift", "apostrophe"], "[": ["bracket_left"],
-          "]": ["bracket_right"], "(": ["shift", "9"], ")": ["shift", "0"], "&": ["shift", "7"]}
+          "]": ["bracket_right"], "(": ["shift", "9"], ")": ["shift", "0"], "&": ["shift", "7"], "{": ["shift", "bracket_left"], "}": ["shift", "bracket_right"],
+          ">": ["shift", "dot"], ",": ["comma"]}
 
 
 def type_text(text):
@@ -148,11 +149,33 @@ shot("72-control")
 time.sleep(60)
 shot("73-control-graph")   # 고리 아래 작은 그래프가 쌓였는지
 # 자원 탭: 탭 막대의 "자원" 자리(빗나가도 고리 칸을 누르면 자원 탭으로 감)를 눌러 큰 그래프 확인
-click(1080, 241)
+# 탭 막대(관리 · 자원 · 시스템, 데스크톱이라 배터리 탭 없음): 자원, 시스템 차례로
+click(960, 183)
 time.sleep(6)
 shot("74-control-res")
+click(1120, 183)
+time.sleep(3)
+shot("74b-control-sys")
 keys("alt", "f4")
 time.sleep(3)
+
+# 8-1a. 자원 위젯: 원형 · 그래프 · 한 줄 (설정 파일을 바꿔 가며 15초씩 띄움) + 기록
+type_text("timeout 15 hiyori-monitor")
+keys("ret")
+time.sleep(12)
+shot("77-monitor-rings")
+time.sleep(5)
+type_text("mkdir -p .config/hiyori; echo '{\"view\": \"graphs\"}' > .config/hiyori/monitor.json; timeout 15 hiyori-monitor")
+keys("ret")
+time.sleep(12)
+shot("77b-monitor-graphs")
+time.sleep(5)
+type_text("echo '{\"view\": \"line\", \"opacity\": 0.7}' > .config/hiyori/monitor.json; timeout 12 hiyori-monitor; cat .local/state/hiyori/monitor.log")
+keys("ret")
+time.sleep(9)
+shot("77c-monitor-line")
+time.sleep(5)
+shot("77d-monitor-log")
 
 # 8-1b. Hiyori 탐색기: 첫 화면(내 컴퓨터), 사진이 있는 폴더(격자 미리보기), 목록 보기, 기록
 # (timeout으로 실행: 화면이 안 떠도 터미널이 닫히지 않게 Alt+F4 대신 15초 뒤 저절로 끝남)

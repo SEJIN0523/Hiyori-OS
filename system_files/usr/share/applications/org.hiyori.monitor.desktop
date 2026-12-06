@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hiyori 자원 위젯
+Name[en]=Hiyori Resource Widget
+Comment=바탕화면 위에 CPU · 메모리 · 그래픽 · 온도 · 네트워크를 띄워 둡니다
+Exec=hiyori-monitor
+Icon=hiyori-monitor
+Categories=System;Monitor;
+Keywords=cpu;gpu;ram;temperature;monitor;자원;온도;위젯;
+StartupWMClass=org.hiyori.monitor
+SingleMainWindow=true

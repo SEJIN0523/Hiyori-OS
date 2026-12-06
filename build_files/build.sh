@@ -398,7 +398,7 @@ grep -q 'usr/share/plymouth/themes/hiyori/mark.png' /tmp/initrd.txt
 grep -q 'plymouth/script.so' /tmp/initrd.txt || { echo "initramfs에 plymouth script 플러그인 없음"; exit 1; }
 
 ### 11. 실행 권한과 서비스 -----------------------------------------------
-chmod +x /usr/bin/hiyori-files /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme \
+chmod +x /usr/bin/hiyori-files /usr/bin/hiyori-monitor /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme \
     /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify \
     /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
     /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/login-wallpaper /usr/libexec/hiyori/places \
@@ -417,6 +417,8 @@ rm -f /usr/share/dbus-1/services/org.kde.dolphin.FileManager1.service
 install -Dm644 /usr/share/hiyori/dbus/org.freedesktop.FileManager1.service /usr/share/dbus-1/services/org.hiyori.files.FileManager1.service
 grep -l "Name=org.freedesktop.FileManager1" /usr/share/dbus-1/services/*.service
 test -f /usr/share/hiyori/files/qml/Main.qml
+test -f /usr/share/hiyori/monitor/qml/Monitor.qml && test -f /usr/share/hiyori/monitor/qml/MonitorSettings.qml
+python3 -m py_compile /usr/share/hiyori/monitor/main.py && rm -rf /usr/share/hiyori/monitor/__pycache__
 test -x /usr/bin/hiyori-files
 python3 -m py_compile /usr/libexec/hiyori/cc-battery /usr/libexec/hiyori/disk-prepare && rm -rf /usr/libexec/hiyori/__pycache__
 for f in /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once; do bash -n "$f"; done

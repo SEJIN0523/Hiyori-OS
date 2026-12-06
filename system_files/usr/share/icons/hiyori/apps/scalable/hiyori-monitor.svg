@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs><style id="current-color-scheme" type="text/css">.ColorScheme-Text { color: #232629; } .ColorScheme-Background { color: #ffffff; } .ColorScheme-Highlight { color: #2f7fe0; }</style></defs>
+  <rect class="ColorScheme-Background" x="2" y="2" width="60" height="60" rx="17" fill="currentColor"/>
+  <rect class="ColorScheme-Text" x="2.5" y="2.5" width="59" height="59" rx="16.5" fill="none" stroke="currentColor" stroke-opacity="0.14"/>
+  <!-- 자원 위젯: 고리 하나 + 작은 그래프 -->
+  <circle class="ColorScheme-Text" cx="24" cy="26" r="9" fill="none" stroke="currentColor" stroke-opacity="0.18" stroke-width="3.2"/>
+  <path class="ColorScheme-Highlight" d="M24 17a9 9 0 0 1 8.6 11.7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+  <path class="ColorScheme-Text" d="M38 22h10M38 28h7" fill="none" stroke="currentColor" stroke-opacity="0.5" stroke-width="2.4" stroke-linecap="round"/>
+  <path class="ColorScheme-Highlight" d="M14 48l7-6 6 3 8-9 6 5 9-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

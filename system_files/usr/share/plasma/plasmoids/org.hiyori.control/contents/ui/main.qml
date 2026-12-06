@@ -954,6 +954,18 @@ PlasmoidItem {
                 visible: root.tab === "res"
                 Layout.fillWidth: true
                 spacing: root.unit * 2
+                // 자원 위젯: 바탕화면 위에 따로 띄워 두는 작은 창 (원형 · 그래프 · 한 줄, 항상 위, 투명도)
+                Group {
+                    ListRow {
+                        icon: "hiyori-monitor"
+                        title: "자원 위젯"
+                        subtitle: "바탕화면에 작게 띄워 두기 · 항상 위 · 투명도 조절"
+                        PillButton {
+                            text: "띄우기 / 닫기"
+                            onActivated: { root.collapse(); root.run("hiyori-monitor --toggle") }
+                        }
+                    }
+                }
                 BigGraph {
                     title: "CPU"
                     detail: root.stats.cpuGhz ? "평균 " + root.stats.cpuGhz + " GHz" : ""
