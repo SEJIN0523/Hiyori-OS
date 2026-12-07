@@ -132,6 +132,12 @@ Window {
             current: sw.draft.interval
             onPicked: v => sw.setD("interval", v)
         }
+        QQC2.Label {
+            visible: !!sw.monitor && !!sw.monitor.stats.hasBattery
+            text: "배터리로 쓰는 동안은 배터리를 아끼려고 5초마다 새로 고칩니다."
+            opacity: 0.7; font.pointSize: Kirigami.Theme.smallFont.pointSize
+            Layout.fillWidth: true; wrapMode: Text.Wrap
+        }
 
         QQC2.Switch {
             Layout.topMargin: Kirigami.Units.smallSpacing

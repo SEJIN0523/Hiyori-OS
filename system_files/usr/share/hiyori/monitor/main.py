@@ -179,6 +179,9 @@ def human_rate(bps):
     return f"{bps:.0f} B/s"
 
 
+BATTERY_INTERVAL = 5   # 배터리로 쓰는 동안의 새로 고침 간격(초)
+
+
 # ---------------------------------------------------------------- 화면과 잇기
 class Monitor(QObject):
     statsChanged = Signal()
@@ -220,6 +223,12 @@ class Monitor(QObject):
             "bat": cap, "batStatus": bstat, "power": power,
         }
         self.statsChanged.emit()
+        # 배터리로 쓰는 동안은 5초마다만 읽음 (CPU가 덜 깨어나 배터리를 아낌). 전원을 꽂으면 설정한 간격으로 돌아감
+        want = int(self._settings["interval"])
+        if bstat == "Discharging":
+            want = max(want, BATTERY_INTERVAL)
+        if self.timer.interval() != want * 1000:
+            self.timer.setInterval(want * 1000)
 
     def _get_stats(self):
         return self._stats
@@ -255,6 +264,7 @@ class Monitor(QObject):
             _log(f"settings save failed: {err!r}")
         if key == "interval":
             self.timer.start(int(value) * 1000)
+            self.sample()          # 배터리 중이면 바로 5초로 맞춤
         if key == "autostart":
             self._autostart(bool(value))
         if key in ("above", "corner"):
