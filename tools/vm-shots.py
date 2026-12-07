@@ -77,7 +77,8 @@ def drag(x1, y1, x2, y2, steps=12):
 QCODES = {"-": ["minus"], ".": ["dot"], " ": ["spc"], "/": ["slash"], "_": ["shift", "minus"], ";": ["semicolon"],
           ":": ["shift", "semicolon"], "'": ["apostrophe"], '"': ["shift", "apostrophe"], "[": ["bracket_left"],
           "]": ["bracket_right"], "(": ["shift", "9"], ")": ["shift", "0"], "&": ["shift", "7"], "{": ["shift", "bracket_left"], "}": ["shift", "bracket_right"],
-          ">": ["shift", "dot"], ",": ["comma"], "$": ["shift", "4"]}
+          ">": ["shift", "dot"], ",": ["comma"], "$": ["shift", "4"],
+          "|": ["shift", "backslash"], "\\": ["backslash"], "<": ["shift", "comma"], "%": ["shift", "5"], "=": ["equal"], "^": ["shift", "6"]}
 
 
 def type_text(text):
@@ -206,6 +207,16 @@ time.sleep(11)
 shot("78b-notes")
 time.sleep(5)
 shot("78c-notes-log")
+
+# 8-1b1. 메모리: 히요리 앱 4개를 한꺼번에 띄워 20초 뒤 실제 사용량(PSS)을 파일로 적고,
+# 앱이 저절로 닫힌 뒤 터미널에 보여 줌. 비교용으로 plasmashell · kwin · power-ui도 같이
+type_text("for a in files notes monitor notepad; do (timeout 35 hiyori-$a >/dev/null 2>&1 &); done; sleep 22; "
+          "for p in $(pgrep -f 'hiyori/(files|notes|monitor|notepad)/main.py|power-ui|plasmashell|kwin_wayland'); do "
+          "awk -v n=\"$(tr '\\0' ' ' </proc/$p/cmdline | cut -c1-60)\" '/^Pss:/{printf \"%5d MB  %s\\n\",$2/1024,n}' /proc/$p/smaps_rollup; "
+          "done > mem.txt; free -m >> mem.txt; sleep 16; clear; cat mem.txt")
+keys("ret")
+time.sleep(45)
+shot("78d-memory")
 
 # 8-1b. Hiyori 탐색기: 첫 화면(내 컴퓨터), 사진이 있는 폴더(격자 미리보기), 목록 보기, 기록
 # (timeout으로 실행: 화면이 안 떠도 터미널이 닫히지 않게 Alt+F4 대신 15초 뒤 저절로 끝남)
