@@ -1,6 +1,7 @@
 """Hiyori 아이콘 테마 생성기.
 
 실행: python -X utf8 tools/gen-icons.py <dalbit-os 저장소 경로>  (저장소 루트에서)
+※ 앱 아이콘은 2026-12부터 tools/gen-app-icons.py가 그립니다. 이 스크립트를 다시 돌렸다면 그 뒤에 gen-app-icons.py도 돌리세요.
 
 dalbit-os의 아이콘(둥근 사각 바탕 + 가는 선 그림)에서 그림 부분만 가져와 Hiyori 방식으로 다시 그립니다.
 
