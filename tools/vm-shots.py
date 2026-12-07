@@ -272,11 +272,17 @@ keys("ret")
 time.sleep(2)
 shot("76b-files-log")
 
-# 8-2. 노을(어둡게)로 바꾼 뒤 다시 시작: 로그인 화면 배경이 따라 바뀌는지 확인
-type_text("hiyori-theme sunset dark")
+# 8-2a. 코카게(밝게): 형제 OS 코카게의 색 · 나뭇잎 그늘 배경
+type_text("hiyori-theme kokage light")
 keys("ret")
 time.sleep(25)
-shot("75-theme-sunset-dark")
+shot("74b-theme-kokage-light")
+
+# 8-2. 코카게(어둡게)로 바꾼 뒤 다시 시작: 로그인 화면 배경이 따라 바뀌는지 확인
+type_text("hiyori-theme kokage dark")
+keys("ret")
+time.sleep(25)
+shot("75-theme-kokage-dark")
 
 # 8-3. Alt+F4를 바탕화면에서 누르면 종료 창이 뜨는지 (바탕화면 보기 → Alt+F4 → 취소 → 다시 터미널로)
 keys("meta_l", "d")

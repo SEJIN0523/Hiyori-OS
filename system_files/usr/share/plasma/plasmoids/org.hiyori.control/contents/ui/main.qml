@@ -25,7 +25,8 @@ PlasmoidItem {
         ["sakura", "벚꽃", "#DD5A80"],
         ["mist", "새벽 안개", "#5F7388"],
         ["matcha", "말차", "#2F8F5F"],
-        ["sunset", "노을", "#DE6636"]
+        ["sunset", "노을", "#DE6636"],
+        ["kokage", "코카게", "#2F6DB8"]
     ]
     property var st: ({
         mood: "sky", mode: "light", power: "balanced", battery: "unsupported",

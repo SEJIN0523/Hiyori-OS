@@ -95,9 +95,9 @@ gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
 # KDE '시스템 정보' 화면
 kwriteconfig6 --file /etc/xdg/kcm-about-distrorc --group General --key LogoPath /usr/share/pixmaps/hiyori-logo.svg
 
-### 4. 테마 5종 생성 (색 구성표, 배경화면, 전역 테마) --------------------
-# 창 장식: 분위기 5종 × 밝게/어둡게 (tools/gen-decorations.py로 만든 파일)
-for mood in Sky Sakura Mist Matcha Sunset; do
+### 4. 테마 6종 생성 (색 구성표, 배경화면, 전역 테마) --------------------
+# 창 장식: 분위기 6종 × 밝게/어둡게 (tools/gen-decorations.py로 만든 파일)
+for mood in Sky Sakura Mist Matcha Sunset Kokage; do
     for t in "Hiyori${mood}" "Hiyori${mood}Dark"; do
         for f in decoration.svg close.svg minimize.svg maximize.svg restore.svg "${t}rc" metadata.desktop; do
             test -f "/usr/share/aurorae/themes/$t/$f"

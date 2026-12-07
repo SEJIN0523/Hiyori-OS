@@ -2,7 +2,7 @@
 
 실행: python -X utf8 tools/gen-decorations.py  (저장소 루트에서)
 
-분위기 5종 × 밝게/어둡게 = 10개 테마를 만듭니다 (HiyoriSky, HiyoriSkyDark, ...).
+분위기 6종 × 밝게/어둡게 = 12개 테마를 만듭니다 (HiyoriSky, HiyoriSkyDark, ...).
 
 창 버튼의 생김새 (Hiyori 방식)
 - 로고(日)와 같은 둥근 사각형 세 개. 오른쪽에 최소화 · 최대화 · 닫기 순서.
@@ -39,6 +39,7 @@ MOODS = {
     "Mist": ("새벽 안개", "#5F7388", "#8298B0"),
     "Matcha": ("말차", "#2F8F5F", "#48AC78"),
     "Sunset": ("노을", "#DE6636", "#EC7C4C"),
+    "Kokage": ("코카게", "#2F6DB8", "#5195E1"),
 }
 
 # 창 바탕색은 Breeze 색 구성표의 값 (Hiyori 색 구성표는 Breeze에서 강조색만 바꾼 것)
@@ -57,10 +58,21 @@ DARK = {
     "ink": "#ECEEF2", "rest": 0.26, "hover": 0.40, "off": 0.13, "glyph_op": 0.90,
 }
 
+# 분위기별로 창 바탕색까지 바꾸는 경우 (themes.sh의 TINT와 같은 값)
+# 코카게: 형제 OS 코카게의 색 — 밝게는 옅은 하늘빛 회색, 어둡게는 남색이 도는 밤색
+OVERRIDE = {
+    "Kokage": (
+        {"title": "#D8E4F1", "title_inactive": "#E9F1F9", "window": "#E9F1F9"},
+        {"title": "#1A2440", "title_inactive": "#111829", "window": "#111829",
+         "text": (228, 243, 253), "text_inactive": (140, 160, 190), "ink": "#E4F3FD"},
+    ),
+}
+
 THEMES = {}
 for mood_id, (mood_name, accent_light, accent_dark) in MOODS.items():
-    THEMES[f"Hiyori{mood_id}"] = dict(LIGHT, name=f"Hiyori {mood_id}", name_ko=f"Hiyori {mood_name}", accent=accent_light)
-    THEMES[f"Hiyori{mood_id}Dark"] = dict(DARK, name=f"Hiyori {mood_id} Dark", name_ko=f"Hiyori {mood_name} (어둡게)", accent=accent_dark)
+    ol, od = OVERRIDE.get(mood_id, ({}, {}))
+    THEMES[f"Hiyori{mood_id}"] = dict(LIGHT, **ol, name=f"Hiyori {mood_id}", name_ko=f"Hiyori {mood_name}", accent=accent_light)
+    THEMES[f"Hiyori{mood_id}Dark"] = dict(DARK, **od, name=f"Hiyori {mood_id} Dark", name_ko=f"Hiyori {mood_name} (어둡게)", accent=accent_dark)
 
 
 def svg(w, h, body, defs=""):

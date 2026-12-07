@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Hiyori OS 테마 전환: 분위기 5종 × 밝게/어둡게
+# Hiyori OS 테마 전환: 분위기 6종 × 밝게/어둡게
 #   hiyori-theme                  고르는 창을 띄움
 #   hiyori-theme toggle           지금 분위기에서 밝게 <-> 어둡게
 #   hiyori-theme sakura           분위기만 바꿈 (밝기는 그대로)
@@ -8,8 +8,8 @@
 # 색, 창 장식과 함께 배경화면도 그 분위기의 것으로 바꿉니다.
 set -euo pipefail
 
-MOODS=(sky sakura mist matcha sunset)
-declare -A NAMES=([sky]="맑은 날" [sakura]="벚꽃" [mist]="새벽 안개" [matcha]="말차" [sunset]="노을")
+MOODS=(sky sakura mist matcha sunset kokage)
+declare -A NAMES=([sky]="맑은 날" [sakura]="벚꽃" [mist]="새벽 안개" [matcha]="말차" [sunset]="노을" [kokage]="코카게")
 
 # 지금 적용된 전역 테마에서 분위기와 밝기를 읽음 (Hiyori 테마가 아니면 기본값)
 current=$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null || true)

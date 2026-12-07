@@ -6,7 +6,7 @@ set -euo pipefail
 
 mood=${1:-}
 mode=${2:-}
-case "$mood" in sky|sakura|mist|matcha|sunset) ;; *) echo "usage: login-wallpaper <mood> light|dark" >&2; exit 2 ;; esac
+case "$mood" in sky|sakura|mist|matcha|sunset|kokage) ;; *) echo "usage: login-wallpaper <mood> light|dark" >&2; exit 2 ;; esac
 case "$mode" in light) dir=images ;; dark) dir=images_dark ;; *) echo "usage: login-wallpaper <mood> light|dark" >&2; exit 2 ;; esac
 
 # Plasma Login Manager가 없는 시스템에서는 할 일이 없음
