@@ -97,7 +97,7 @@ make_scheme() { # 기반(BreezeLight|BreezeDark) ID 이름 강조색
     done
 }
 
-make_lnf() { # 패키지ID 이름 색구성표 아이콘테마 배경화면 창장식
+make_lnf() { # 패키지ID 이름 색구성표 아이콘테마 배경화면 (6번째 인자: 예전 Aurorae 창장식, 지금은 Breeze 사용)
     local dir="$LNF/$1"
     mkdir -p "$dir/contents/layouts"
     cat > "$dir/metadata.json" <<EOF
@@ -133,8 +133,8 @@ Image=$5
 cursorTheme=breeze_cursors
 
 [kwinrc][org.kde.kdecoration2]
-library=org.kde.kwin.aurorae
-theme=__aurorae__svg__$6
+library=org.kde.breeze
+theme=Breeze
 
 [KSplash]
 Theme=org.kde.breeze.desktop

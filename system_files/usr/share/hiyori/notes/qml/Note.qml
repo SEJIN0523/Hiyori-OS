@@ -34,7 +34,7 @@ Window {
         property bool on: false
         signal hit()
         implicitWidth: 24; implicitHeight: 24
-        radius: 7
+        radius: 4
         color: on ? Qt.rgba(0, 0, 0, 0.14) : bbMouse.containsMouse ? Qt.rgba(0, 0, 0, 0.08) : "transparent"
         opacity: bar.hovered || on ? 1 : 0.35
         Behavior on opacity { NumberAnimation { duration: 120 } }
@@ -54,7 +54,7 @@ Window {
     Rectangle {
         id: card
         anchors.fill: parent
-        radius: 12
+        radius: 6        // Breeze 창 모서리와 같은 곡률
         color: win.paper
         border.width: 1
         border.color: Qt.darker(win.paper, 1.18)
