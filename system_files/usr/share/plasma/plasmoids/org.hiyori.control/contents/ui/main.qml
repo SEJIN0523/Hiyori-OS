@@ -1096,6 +1096,7 @@ PlasmoidItem {
                 }
                 PlasmaComponents3.Label {
                     Layout.fillWidth: true
+                    visible: root.page === ""
                     text: [root.st.version ? "Hiyori " + root.st.version : "",
                            root.st.update === "ready" ? "업데이트 준비됨" : "최신 상태",
                            root.batteryText()].filter(t => t !== "").join(" · ")

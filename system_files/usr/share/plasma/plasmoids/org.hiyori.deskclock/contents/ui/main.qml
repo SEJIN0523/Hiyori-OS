@@ -63,7 +63,7 @@ PlasmoidItem {
         spacing: 0
         Item { Layout.fillHeight: true }
         PlasmaComponents3.Label {
-            text: root.now.toLocaleTimeString(root.korean, "h:mm")
+            text: ((root.now.getHours() % 12) || 12) + ":" + String(root.now.getMinutes()).padStart(2, "0")   // 12시간제 (오전/오후는 위쪽 막대에)
             font.pixelSize: Kirigami.Units.gridUnit * 3.4
             font.weight: Font.Light
             font.letterSpacing: -1
