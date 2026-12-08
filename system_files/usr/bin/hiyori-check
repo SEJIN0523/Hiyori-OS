@@ -27,9 +27,16 @@ echo
 echo "[CPU]"
 sched=$(cat /sys/kernel/sched_ext/root/ops 2>/dev/null)
 if [ -n "$sched" ]; then ok "스케줄러" "$sched (sched_ext)"; else ok "스케줄러" "기본 (EEVDF)"; fi
-pstate=$(cat /sys/devices/system/cpu/amd_pstate/status 2>/dev/null)
-if [ "$pstate" = "active" ]; then ok "amd-pstate" "active (EPP)"; else warn "amd-pstate" "${pstate:-없음} — BIOS에서 CPPC 활성화 확인"; fi
-ok "EPP" "$(cat /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference 2>/dev/null || echo 없음)"
+if [ -d /sys/devices/system/cpu/intel_pstate ]; then
+    # 인텔 CPU (맥북 프로 2015 등). 브로드웰 이전 세대는 HWP(EPP)가 없어 EPP 항목이 '지원 안 함'으로 나옴
+    ok "intel_pstate" "$(cat /sys/devices/system/cpu/intel_pstate/status 2>/dev/null || echo 알 수 없음)"
+    [ "$(cat /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null)" = 1 ] && ok "터보 부스트" "꺼짐 (절전 · 가볍게)" || ok "터보 부스트" "켜짐"
+    ok "EPP" "$(cat /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference 2>/dev/null || echo '지원 안 함 (이 CPU)')"
+else
+    pstate=$(cat /sys/devices/system/cpu/amd_pstate/status 2>/dev/null)
+    if [ "$pstate" = "active" ]; then ok "amd-pstate" "active (EPP)"; else warn "amd-pstate" "${pstate:-없음} — BIOS에서 CPPC 활성화 확인"; fi
+    ok "EPP" "$(cat /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference 2>/dev/null || echo 없음)"
+fi
 # Hiyori은 tuned-ppd 사용 (powerprofilesctl 없음)
 profile=$(tuned-adm active 2>/dev/null | sed -n 's/^Current active profile: //p')
 if [ -n "$profile" ]; then ok "전원 프로필" "$profile"; else warn "전원 프로필" "알 수 없음 — systemctl status tuned 확인"; fi
@@ -54,8 +61,22 @@ if command -v vainfo >/dev/null; then
 fi
 echo
 
-echo "[NPU]"
-if [ -e /dev/accel/accel0 ]; then ok "Ryzen AI NPU" "인식됨 (/dev/accel/accel0)"; else warn "Ryzen AI NPU" "인식 안 됨 (BIOS에서 IPU/NPU 활성화 확인)"; fi
+# NPU는 Ryzen AI가 있는 AMD 기기에서만 점검
+if grep -q 'AuthenticAMD' /proc/cpuinfo; then
+    echo "[NPU]"
+    if [ -e /dev/accel/accel0 ]; then ok "Ryzen AI NPU" "인식됨 (/dev/accel/accel0)"; else warn "Ryzen AI NPU" "인식 안 됨 (BIOS에서 IPU/NPU 활성화 확인)"; fi
+fi
+
+# 맥 (맥북 프로 2015 등): 무선 랜 · 팬 제어
+if [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = "Apple Inc." ]; then
+    echo
+    echo "[맥]"
+    ok "모델" "$(cat /sys/class/dmi/id/product_name 2>/dev/null)"
+    wdrv=""
+    for d in /sys/class/net/*/device/driver; do [ -e "${d%/device/driver}/wireless" ] && wdrv=$(basename "$(readlink "$d")") && break; done
+    if [ -n "$wdrv" ]; then ok "무선 랜 드라이버" "$wdrv"; else warn "무선 랜" "찾지 못함 — journalctl -k | grep brcmfmac 확인"; fi
+    if systemctl is-active --quiet mbpfan; then ok "팬 제어 (mbpfan)" "동작 중"; else warn "팬 제어 (mbpfan)" "꺼짐 — systemctl status mbpfan 확인"; fi
+fi
 
 bat=(/sys/class/power_supply/BAT*)
 if [ ${#bat[@]} -gt 0 ]; then

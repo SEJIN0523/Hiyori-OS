@@ -36,12 +36,13 @@ freqs=(/sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq)
 cpu_ghz=""
 (( ${#freqs[@]} )) && cpu_ghz=$(cat "${freqs[@]}" 2>/dev/null | awk '{ s += $1; n++ } END { if (n) printf "%.1f", s / n / 1000000 }')
 
-# CPU 온도 (Ryzen: k10temp Tctl)
+# CPU 온도 (Ryzen: k10temp Tctl, 인텔: coretemp 패키지 온도)
 temp=""
 for h in /sys/class/hwmon/hwmon*; do
-    if [ "$(cat "$h/name" 2>/dev/null)" = k10temp ] && [ -r "$h/temp1_input" ]; then
-        temp=$(( $(cat "$h/temp1_input") / 1000 )); break
-    fi
+    case "$(cat "$h/name" 2>/dev/null)" in
+        k10temp|coretemp|zenpower)
+            if [ -r "$h/temp1_input" ]; then temp=$(( $(cat "$h/temp1_input") / 1000 )); break; fi ;;
+    esac
 done
 
 # 배터리 소모 전력(W)과 남은 시간(분)

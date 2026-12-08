@@ -538,5 +538,16 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - 드라이버 옵션 `brcmfmac feature_disable=0x82000`(`/usr/lib/modprobe.d/hiyori-brcmfmac.conf`): 이 칩에서 연결 실패 · 불안정을 막는 값(Arch Wiki).
   brcmfmac가 올라올 때만 쓰이므로 Broadcom 무선 랜이 없는 데스크톱 · 슬림 3에는 영향이 없습니다.
 - 설치 USB(ISO)에도 같은 이미지가 들어가므로, 이미지를 새로 빌드한 뒤 ISO도 다시 만들면 설치 화면부터 Wi-Fi가 잡힐 것으로 예상합니다. 실물 확인 전.
-- 그대로는 맞지 않는 노트북 설정(참고): 배터리 보호(IdeaPad · 충전 한도)는 인텔 맥에서 지원되지 않아 배터리 탭에 "지원 안 함"으로 나오고,
-  강력 절전 · 가볍게의 부스트 끄기 · 그래픽 저전력은 AMD 기준이라 인텔(브로드웰)에서는 일부만 적용됩니다. `hiyori-check`의 amd-pstate 항목은 인텔에서 경고로 보입니다.
+- 배터리 보호(IdeaPad · 충전 한도)는 인텔 맥에서 지원되지 않아 배터리 탭에 "지원 안 함"으로 나옵니다 (그대로 둠).
+
+### 인텔 · 맥 노트북 설정 (2026-12-08)
+
+슬림 3(AMD) 기준이던 노트북 설정을 맥북 프로 2015(인텔 브로드웰)에서도 맞게 동작하도록 보탰습니다. AMD 기기에는 영향이 없습니다.
+- **절전 · 가볍게의 부스트 끄기**: tuned 프로필에 `intel_pstate/no_turbo=1` 추가 (AMD에는 이 파일이 없어 아무 일도 안 함).
+  브로드웰은 HWP(EPP)가 없어 EPP 값은 적용되지 않고, 그래픽 저전력 고정은 amdgpu 전용이라 인텔 그래픽에는 해당 없음.
+- **맥 팬 제어 (mbpfan)**: 페도라 저장소에 있으면 설치하고 켬. `mbpfan.service.d/10-hiyori-mac-only.conf`의
+  `ConditionFirmware=smbios-field(sys_vendor = "Apple Inc.")`로 맥에서만 시작하고, 시작 전에 applesmc · coretemp 모듈을 올림.
+- **관리 패널 CPU 온도**: `cc-stats`가 k10temp(Ryzen)만 보던 것 → coretemp(인텔)도 읽음 (자원 위젯은 이미 읽고 있었음).
+- **`hiyori-check`**: 인텔이면 amd-pstate 대신 intel_pstate · 터보 부스트 상태 · EPP(지원 안 함) 표시, NPU 점검은 AMD일 때만,
+  맥이면 [맥] 칸에 모델 · 무선 랜 드라이버 · mbpfan 동작 여부.
+- 실물 확인 전. 이미지 빌드 후 맥북에서 `hiyori-check`로 확인 예정.

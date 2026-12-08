@@ -51,6 +51,15 @@ dnf5 install -y "${PACKAGES[@]}"
 # 맥북 프로 2015(BCM43602) 무선 랜 펌웨어가 실제로 들어갔는지 확인 (압축 형식은 페도라 버전에 따라 다름)
 ls /usr/lib/firmware/brcm/brcmfmac43602-pcie.bin* >/dev/null
 
+# 맥북 팬 제어(mbpfan): 온도에 맞춰 팬을 더 일찍 돌려 발열을 줄임. 맥이 아니면 서비스가 시작되지 않음
+#  (mbpfan.service.d/10-hiyori-mac-only.conf). 페도라 저장소에 없으면 건너뜀 — 맥 전용 부가 기능이라 빌드를 멈추지 않음
+if dnf5 repoquery --quiet --available mbpfan | grep -q .; then
+    dnf5 install -y mbpfan
+    systemctl enable mbpfan.service
+else
+    echo "mbpfan이 저장소에 없어 맥 팬 제어는 건너뜀"
+fi
+
 # 빌드 중에만 필요한 도구 (기반 이미지에 없던 것만 설치했다가 마지막에 제거)
 TEMP_PKGS=()
 for p in librsvg2-tools unzip gettext; do
