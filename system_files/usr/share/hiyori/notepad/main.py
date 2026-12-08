@@ -9,16 +9,21 @@
 
 사용: hiyori-notepad [파일 ...]   (파일마다 창 하나)
 설정: ~/.config/Hiyori/notepad.conf
+
+창 테두리(2026-12-09, 코카게 첫 시안): 제목 표시줄 없이 한 줄 머리 = 메뉴(파일 · 편집 · 보기) · 파일 이름 · 동그라미 셋.
+머리의 빈 곳을 끌면 이동, 두 번 누르면 최대화. 창 둘레 5px의 보이지 않는 띠로 크기 조절.
 """
 import datetime
 import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QFont, QFontDatabase, QIcon, QKeySequence, QTextCursor, QTextDocument
-from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-                               QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSettings, Qt, QTimer, QUrl
+from PySide6.QtGui import (QAction, QColor, QFont, QFontDatabase, QIcon, QKeySequence, QPainter, QPainterPath, QPen,
+                           QTextCursor, QTextDocument)
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel,
+                               QLineEdit, QMainWindow, QMenuBar, QMessageBox, QPlainTextEdit, QPushButton, QToolButton,
+                               QVBoxLayout, QWidget)
 
 APP_ID = "org.hiyori.notepad"
 BIG = 20 * 1024 * 1024          # 이보다 큰 파일은 읽기 전용으로 열지 물어봄
@@ -194,9 +199,109 @@ class FindBar(QWidget):
         self.status.setText(f"{n}곳을 바꿨습니다")
 
 
+EDGE = 5          # 크기 조절 띠 (보이지 않음)
+RADIUS = 7        # Breeze 창과 비슷한 둥근 모서리
+
+
+class CircleButton(QAbstractButton):
+    """창 단추: 작은 동그라미. 마우스를 올리면 안에 표시(— □ ×). 닫기는 강조색."""
+
+    def __init__(self, kind, tip, parent=None):
+        super().__init__(parent)
+        self.kind = kind
+        self.setToolTip(tip)
+        self.setFixedSize(22, 22)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAttribute(Qt.WA_Hover)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        pal = self.palette()
+        d = 12
+        r = QRectF((self.width() - d) / 2, (self.height() - d) / 2, d, d)
+        hover = self.underMouse()
+        if self.kind == "close":
+            c = QColor(pal.highlight().color())
+            mark = QColor(pal.highlightedText().color())
+        else:
+            c = QColor(pal.windowText().color())
+            c.setAlphaF(0.3 if hover else 0.18)
+            mark = QColor(pal.windowText().color())
+        if not self.window().isActiveWindow() and not hover:
+            c.setAlphaF(c.alphaF() * 0.55)
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        p.drawEllipse(r)
+        if hover:
+            p.setPen(QPen(mark, 1.3, Qt.SolidLine, Qt.RoundCap))
+            p.setBrush(Qt.NoBrush)
+            cx, cy, k = r.center().x(), r.center().y(), 2.6
+            if self.kind == "min":
+                p.drawLine(QPointF(cx - k, cy), QPointF(cx + k, cy))
+            elif self.kind == "max":
+                p.drawRect(QRectF(cx - k, cy - k, 2 * k, 2 * k))
+            else:
+                p.drawLine(QPointF(cx - k, cy - k), QPointF(cx + k, cy + k))
+                p.drawLine(QPointF(cx - k, cy + k), QPointF(cx + k, cy - k))
+
+
+class TitleBar(QWidget):
+    """한 줄 머리: 메뉴 · (가운데) 파일 이름 + "메모장" · 동그라미 셋. 빈 곳을 끌면 창 이동, 두 번 누르면 최대화."""
+
+    def __init__(self, win, menubar):
+        super().__init__(win)
+        self.win = win
+        self.press = None
+        h = QHBoxLayout(self)
+        h.setContentsMargins(6, 4, 10, 4)
+        h.setSpacing(6)
+        menubar.setNativeMenuBar(False)
+        menubar.setStyleSheet("QMenuBar { background: transparent; }")
+        h.addWidget(menubar)
+        h.addStretch(1)
+        self.name = QLabel()
+        f = self.name.font()
+        f.setWeight(QFont.DemiBold)
+        self.name.setFont(f)
+        self.app = QLabel("메모장")
+        dim = self.app.palette().windowText().color()
+        self.app.setStyleSheet(f"color: rgba({dim.red()}, {dim.green()}, {dim.blue()}, 140);")
+        h.addWidget(self.name)
+        h.addWidget(self.app)
+        h.addStretch(1)
+        for kind, tip, slot in (("min", "내리기", win.showMinimized), ("max", "최대화", win.toggle_max), ("close", "닫기", win.close)):
+            b = CircleButton(kind, tip, self)
+            b.clicked.connect(slot)
+            h.addWidget(b)
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.press = e.position()
+
+    def mouseMoveEvent(self, e):
+        if self.press is not None and (e.position() - self.press).manhattanLength() > 6:
+            self.press = None
+            self.win.windowHandle().startSystemMove()
+
+    def mouseReleaseEvent(self, _):
+        self.press = None
+
+    def mouseDoubleClickEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.win.toggle_max()
+
+
 class Window(QMainWindow):
     def __init__(self, path=None):
         super().__init__()
+        self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setMouseTracking(True)
+        self.menu_bar = QMenuBar()
+        self.titlebar = TitleBar(self, self.menu_bar)
+        self.setMenuWidget(self.titlebar)
+        self.apply_frame()
         self.settings = QSettings("Hiyori", "notepad")
         self.path = None
         self.encoding = "utf-8"
@@ -255,7 +360,7 @@ class Window(QMainWindow):
         return a
 
     def build_menus(self):
-        mb = self.menuBar()
+        mb = self.menu_bar
         f = mb.addMenu("파일(&F)")
         self.act(f, "새로 만들기", lambda: new_window(), QKeySequence.New, "document-new")
         self.act(f, "열기…", self.open_dialog, QKeySequence.Open, "document-open")
@@ -534,7 +639,75 @@ class Window(QMainWindow):
         mark = "● " if self.edit.document().isModified() else ""
         ro = " (읽기 전용)" if self.readonly else ""
         self.setWindowTitle(f"{mark}{name}{ro}")
+        self.titlebar.name.setText(f"{mark}{name}{ro}")
         self.setWindowFilePath(self.path or "")
+
+    # ---------- 창 테두리 ----------
+    def maxed(self):
+        return bool(self.windowState() & (Qt.WindowMaximized | Qt.WindowFullScreen))
+
+    def toggle_max(self):
+        self.showNormal() if self.maxed() else self.showMaximized()
+
+    def apply_frame(self):
+        m = 0 if self.maxed() else EDGE
+        self.setContentsMargins(m, m, m, m + (0 if self.maxed() else 2))
+        self.update()
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.Type.WindowStateChange:
+            self.apply_frame()
+        elif e.type() == QEvent.Type.ActivationChange:
+            self.titlebar.update()
+            self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        pal = self.palette()
+        if self.maxed():
+            p.fillRect(self.rect(), pal.window())
+            return
+        r = QRectF(self.rect()).adjusted(EDGE + 0.5, EDGE + 0.5, -EDGE - 0.5, -EDGE - 0.5)
+        path = QPainterPath()
+        path.addRoundedRect(r, RADIUS, RADIUS)
+        p.fillPath(path, pal.window())
+        line = QColor(pal.windowText().color())
+        line.setAlphaF(0.16 if self.isActiveWindow() else 0.1)
+        p.setPen(QPen(line, 1))
+        p.drawPath(path)
+
+    def edges_at(self, pos):
+        if self.maxed():
+            return Qt.Edge(0)
+        x, y, w, h, g = pos.x(), pos.y(), self.width(), self.height(), EDGE + 4
+        e = Qt.Edge(0)
+        if x < g: e |= Qt.LeftEdge
+        if x > w - g: e |= Qt.RightEdge
+        if y < g: e |= Qt.TopEdge
+        if y > h - g: e |= Qt.BottomEdge
+        return e
+
+    def mouseMoveEvent(self, ev):
+        e = self.edges_at(ev.position())
+        shapes = {Qt.LeftEdge: Qt.SizeHorCursor, Qt.RightEdge: Qt.SizeHorCursor, Qt.TopEdge: Qt.SizeVerCursor,
+                  Qt.BottomEdge: Qt.SizeVerCursor, Qt.LeftEdge | Qt.TopEdge: Qt.SizeFDiagCursor,
+                  Qt.RightEdge | Qt.BottomEdge: Qt.SizeFDiagCursor, Qt.RightEdge | Qt.TopEdge: Qt.SizeBDiagCursor,
+                  Qt.LeftEdge | Qt.BottomEdge: Qt.SizeBDiagCursor}
+        shape = next((v for k, v in shapes.items() if k == e), None)
+        if shape is None:
+            self.unsetCursor()
+        else:
+            self.setCursor(shape)
+        super().mouseMoveEvent(ev)
+
+    def mousePressEvent(self, ev):
+        e = self.edges_at(ev.position())
+        if ev.button() == Qt.LeftButton and e:
+            self.windowHandle().startSystemResize(e)
+            return
+        super().mousePressEvent(ev)
 
     def update_status(self):
         c = self.edit.textCursor()

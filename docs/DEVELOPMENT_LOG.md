@@ -541,3 +541,9 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - 새 위젯: `org.hiyori.tasks`(열린 창 글자 탭, 지금 창 밑줄, 같은 앱 여러 창은 누를 때마다 다음 창), `org.hiyori.launcher`(Hiyori 시작 메뉴, `apps-list` + `gio launch`, Meta 키로 열림), `org.hiyori.deskclock` · `org.hiyori.wordmark`(위쪽 막대 배치의 바탕화면).
 - Hiyori 관리: 설정 `statusIcons`가 켜지면(위쪽 막대) 버튼 옆에 와이파이 · 소리 · 배터리 알약. 누르면 관리와 같은 모양의 "네트워크"(KDE 네트워크 모듈, `Network.qml`을 Loader로 따로) · "소리"(`cc-sound`, pactl) · "배터리" 쪽만 열림. KDE 트레이의 네트워크 · 소리 · 배터리는 숨김 칸으로(단축키 · 암호 요청은 그대로 동작).
 - 아이콘 3판: 타일 없이 그림만, 앱마다 고유 색(`gen-app-icons.py` COLORS), 폴더는 고정 파랑.
+
+## 2026-12-09 탐색기 · 메모장 창 머리 (코카게 첫 시안 4번)
+
+- 탐색기(QML)와 메모장(PySide6)을 제목 표시줄 없는 창으로. 도구 줄 / 메뉴 줄이 곧 창 머리: 빈 곳 끌기 = 이동, 두 번 누르기 = 최대화, 오른쪽 끝 동그라미 셋(내리기 · 최대화 · 닫기, 닫기는 강조색).
+- 둘레 5px의 보이지 않는 띠로 크기 조절(startSystemResize), 둥근 모서리 7px + 1px 옅은 테두리. 최대화하면 띠 · 모서리 없음.
+- KWin 그림자는 없음(제목 없는 창). 다른 앱(Firefox · 설정 등)은 Breeze 테두리 그대로.

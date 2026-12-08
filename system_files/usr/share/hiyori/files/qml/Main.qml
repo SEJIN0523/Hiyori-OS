@@ -5,6 +5,9 @@
  * 첫 화면은 "내 컴퓨터"(폴더 · 즐겨찾기 · 드라이브). 폴더 안은 격자 또는 목록.
  * 파일 읽기와 작업은 main.py의 fs 객체가 맡습니다.
  * 모양 규칙은 Hiyori 관리 패널과 같음: 둥근 사각형, 옅은 바탕(tint), 강조색 하나.
+ * 창 테두리(2026-12-09, 코카게 첫 시안): 제목 표시줄 없이 도구 줄이 곧 창 머리.
+ *   도구 줄 · 왼쪽 목록의 빈 곳을 끌면 창 이동, 두 번 누르면 최대화, 오른쪽 끝 동그라미 셋 = 내리기 · 최대화 · 닫기.
+ *   창 둘레 5px의 보이지 않는 띠로 크기 조절 (최대화하면 띠 · 둥근 모서리 없음).
  */
 import QtCore
 import QtQuick
@@ -27,7 +30,14 @@ QQC2.ApplicationWindow {
     visible: true
     title: placeName(tab.path) + " — Hiyori 탐색기"
     onClosing: fs.closeWindow(win)
-    color: Kirigami.Theme.backgroundColor
+    flags: Qt.Window | Qt.FramelessWindowHint
+    color: "transparent"
+
+    // ---------- 창 테두리 (제목 표시줄 없음) ----------
+    readonly property bool maxed: win.visibility === Window.Maximized || win.visibility === Window.FullScreen
+    readonly property real edge: maxed ? 0 : 5          // 크기 조절 띠 (보이지 않음)
+    readonly property real corner: maxed ? 0 : 7         // Breeze 창과 비슷한 둥근 모서리
+    function toggleMax() { if (maxed) win.showNormal(); else win.showMaximized() }
 
     // ---------- 설정 (다음에 열 때도 그대로) ----------
     Settings {
@@ -550,15 +560,69 @@ QQC2.ApplicationWindow {
     }
 
     // ---------- 화면 ----------
+    Rectangle {
+        id: frame
+        anchors { fill: parent; margins: win.edge }
+        radius: win.corner
+        color: Kirigami.Theme.backgroundColor
+        border.width: win.maxed ? 0 : 1
+        border.color: win.tint(win.active ? 0.16 : 0.1)
+    }
+    // 크기 조절 띠: 네 변 + 네 모서리
+    Repeater {
+        model: win.maxed ? [] : [
+            [Qt.LeftEdge, Qt.SizeHorCursor], [Qt.RightEdge, Qt.SizeHorCursor],
+            [Qt.TopEdge, Qt.SizeVerCursor], [Qt.BottomEdge, Qt.SizeVerCursor],
+            [Qt.LeftEdge | Qt.TopEdge, Qt.SizeFDiagCursor], [Qt.RightEdge | Qt.BottomEdge, Qt.SizeFDiagCursor],
+            [Qt.RightEdge | Qt.TopEdge, Qt.SizeBDiagCursor], [Qt.LeftEdge | Qt.BottomEdge, Qt.SizeBDiagCursor]]
+        delegate: MouseArea {
+            required property var modelData
+            readonly property int e: modelData[0]
+            readonly property real g: win.edge + 4
+            z: 100
+            cursorShape: modelData[1]
+            x: (e & Qt.RightEdge) ? win.width - g : 0
+            y: (e & Qt.BottomEdge) ? win.height - g : 0
+            width: (e & (Qt.LeftEdge | Qt.RightEdge)) ? g : win.width
+            height: (e & (Qt.TopEdge | Qt.BottomEdge)) ? g : win.height
+            onPressed: win.startSystemResize(e)
+        }
+    }
+
+    // 창 머리(탭 줄 + 도구 줄)의 빈 곳: 끌면 창 이동, 두 번 누르면 최대화. 단추들은 이 위에 있어 먼저 눌림
+    MouseArea {
+        x: win.edge + 1 + sidebar.width
+        y: win.edge
+        width: Math.max(0, win.width - x - win.edge)
+        height: 1 + toolRow.y + toolRow.height + win.unit * 2
+        property point p
+        onPressed: m => p = Qt.point(m.x, m.y)
+        onPositionChanged: m => { if (pressed && Math.abs(m.x - p.x) + Math.abs(m.y - p.y) > 6) win.startSystemMove() }
+        onDoubleClicked: win.toggleMax()
+    }
+    // 왼쪽 목록 맨 위의 빈 곳도 같은 일
+    MouseArea {
+        x: win.edge; y: win.edge
+        width: sidebar.width
+        height: win.unit * 2
+        property point p
+        onPressed: m => p = Qt.point(m.x, m.y)
+        onPositionChanged: m => { if (pressed && Math.abs(m.x - p.x) + Math.abs(m.y - p.y) > 6) win.startSystemMove() }
+        onDoubleClicked: win.toggleMax()
+    }
+
     RowLayout {
-        anchors.fill: parent
+        anchors { fill: parent; margins: win.edge + (win.maxed ? 0 : 1) }
         spacing: 0
 
         // ===== 왼쪽 목록 =====
         Rectangle {
+            id: sidebar
             Layout.fillHeight: true
             Layout.preferredWidth: Kirigami.Units.gridUnit * 12
             color: win.tint(0.035)
+            topLeftRadius: Math.max(0, win.corner - 1)
+            bottomLeftRadius: Math.max(0, win.corner - 1)
             ColumnLayout {
                 anchors { fill: parent; margins: win.unit * 2 }
                 spacing: 1
@@ -721,8 +785,9 @@ QQC2.ApplicationWindow {
                 Item { Layout.fillWidth: true }
             }
 
-            // --- 도구 줄 ---
+            // --- 도구 줄 (= 창 머리: 빈 곳을 끌면 이동, 두 번 누르면 최대화) ---
             RowLayout {
+                id: toolRow
                 Layout.fillWidth: true
                 Layout.margins: win.unit * 2
                 Layout.leftMargin: win.unit * 3
@@ -842,6 +907,46 @@ QQC2.ApplicationWindow {
                     icon.name: "view-list-tree"
                     tip: win.deep ? "하위 폴더까지 찾는 중 (누르면 이 폴더만)" : "하위 폴더까지 찾기"
                     onToggled: { win.deep = checked; win.deepResults = []; if (checked) deepTimer.restart() }
+                }
+                Item { Layout.fillWidth: !win.inFolder }
+                // 창 단추: 내리기 · 최대화 · 닫기 (작은 동그라미, 닫기는 강조색)
+                Row {
+                    Layout.leftMargin: win.unit * 2
+                    spacing: win.unit * 2
+                    Repeater {
+                        model: [["min", "내리기", "window-minimize-symbolic"], ["max", "최대화", "window-maximize-symbolic"], ["close", "닫기", "window-close-symbolic"]]
+                        delegate: Rectangle {
+                            id: wb
+                            required property var modelData
+                            width: Kirigami.Units.gridUnit * 0.8
+                            height: width
+                            radius: width / 2
+                            color: modelData[0] === "close" ? Kirigami.Theme.highlightColor
+                                 : win.tint(wbMouse.containsMouse ? 0.3 : 0.18)
+                            opacity: win.active || wbMouse.containsMouse ? 1 : 0.55
+                            Kirigami.Icon {
+                                anchors.centerIn: parent
+                                width: parent.width * 0.75; height: width
+                                visible: wbMouse.containsMouse
+                                source: wb.modelData[2]
+                                isMask: true
+                                color: wb.modelData[0] === "close" ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                            }
+                            MouseArea {
+                                id: wbMouse
+                                anchors { fill: parent; margins: -4 }
+                                hoverEnabled: true
+                                onClicked: {
+                                    if (wb.modelData[0] === "min") win.showMinimized()
+                                    else if (wb.modelData[0] === "max") win.toggleMax()
+                                    else win.close()
+                                }
+                            }
+                            QQC2.ToolTip.text: modelData[1]
+                            QQC2.ToolTip.visible: wbMouse.containsMouse
+                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        }
+                    }
                 }
             }
 
