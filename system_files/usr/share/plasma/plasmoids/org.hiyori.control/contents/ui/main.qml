@@ -1547,6 +1547,19 @@ PlasmoidItem {
                         onToggled: root.setLayout(checked ? "topbar" : "dock")
                     }
                 }
+                RowSep {}
+                ListRow {
+                    icon: "clock"
+                    title: "바탕화면 시계"
+                    subtitle: "왼쪽 아래 큰 시각 + 배터리 한 줄 · 1분에 한 번만 깨어남"
+                    PlasmaComponents3.Switch {
+                        checked: root.st.deskclock === "on"
+                        onToggled: {
+                            root.patch({ deskclock: checked ? "on" : "off" })
+                            root.run("/usr/bin/hiyori-layout deskclock " + (checked ? "on" : "off"))
+                        }
+                    }
+                }
             }
 
             // 전원: 고르기 막대 + 한 줄 설명. 노트북이면 배터리 보호 줄

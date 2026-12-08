@@ -1,6 +1,8 @@
 /*
  * Hiyori 큰 시계 (바탕화면 왼쪽 아래, 위쪽 막대 배치에서 놓임)
  * 큰 시간 한 줄 + 아래 한 줄: 노트북이면 배터리(남은 시간 · 지금 전력), 아니면 날짜
+ * 켜고 끄기: Hiyori 관리 → 모양 → "바탕화면 시계" (hiyori-layout deskclock on|off)
+ * 가볍게: 1분에 한 번만 깨어남 (분이 바뀌는 순간에 맞춰), 그때 배터리도 같이 읽음 (/sys만 읽는 cc-pill)
  */
 import QtQuick
 import QtQuick.Layouts
@@ -19,13 +21,19 @@ PlasmoidItem {
     property var pill: ({})
     readonly property var korean: Qt.locale("ko_KR")
 
-    Timer {
-        interval: 1000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: {
-            const d = new Date()
-            if (d.getMinutes() !== root.now.getMinutes() || d.getDate() !== root.now.getDate()) root.now = d
-        }
+    // 다음 분이 시작되는 순간까지 기다렸다가 깨어남 (1분에 한 번)
+    function tick() {
+        root.now = new Date()
+        exec.connectSource("/usr/libexec/hiyori/cc-pill #" + Date.now())
+        minute.interval = 60000 - (root.now.getSeconds() * 1000 + root.now.getMilliseconds()) + 50
+        minute.restart()
     }
+    Timer {
+        id: minute
+        repeat: false
+        onTriggered: root.tick()
+    }
+    Component.onCompleted: tick()
     P5Support.DataSource {
         id: exec
         engine: "executable"
@@ -34,10 +42,6 @@ PlasmoidItem {
             disconnectSource(source)
             try { root.pill = JSON.parse(data["stdout"]) } catch (e) { }
         }
-    }
-    Timer {
-        interval: 60000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: exec.connectSource("/usr/libexec/hiyori/cc-pill #" + Date.now())
     }
     function minutesText(m) {
         const h = Math.floor(m / 60), r = m % 60

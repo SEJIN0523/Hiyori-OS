@@ -4,12 +4,35 @@
 #   hiyori-layout dock      아래 가운데에 떠 있는 독 (기본)
 #   hiyori-layout topbar    맥처럼 위쪽에 글자로 된 얇은 막대 한 줄 (독 없음)
 #   hiyori-layout status    지금 배치 이름만 출력
+#   hiyori-layout deskclock on|off|status
+#                           바탕화면 왼쪽 아래 큰 시계(+ 배터리 한 줄) 켜기 / 끄기. 배치를 바꿔도 이 설정은 유지
 # 패널을 모두 지우고 다시 만듭니다. 테마(분위기 · 밝기)와 배경화면은 그대로입니다.
 # 고른 배치는 ~/.config/hiyori/layout에 기억합니다 (Hiyori 관리 패널이 읽음).
 set -euo pipefail
 
 DIR=/usr/share/hiyori/layouts
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/layout"
+CLOCK_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/deskclock"
+
+plasma_eval() {
+    dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell \
+        org.kde.PlasmaShell.evaluateScript "string:$1" >/dev/null
+}
+# 큰 시계: 있던 것을 지우고, 켜져 있으면 왼쪽 아래에 다시 놓음
+apply_clock() {
+    local on=false
+    [[ "$(cat "$CLOCK_CONF" 2>/dev/null)" == on ]] && on=true
+    plasma_eval "
+var ds = desktops();
+for (var i = 0; i < ds.length; i++) {
+    var ws = ds[i].widgets('org.hiyori.deskclock');
+    for (var j = 0; j < ws.length; j++) ws[j].remove();
+    if ($on) {
+        var g = screenGeometry(ds[i].screen), u = gridUnit;
+        ds[i].addWidget('org.hiyori.deskclock', Math.round(u * 4), Math.round(g.height - u * 10), Math.round(u * 26), Math.round(u * 6));
+    }
+}"
+}
 current=$(cat "$CONF" 2>/dev/null || echo dock)
 [[ "$current" == dock || "$current" == topbar ]] || current=dock
 
@@ -19,14 +42,24 @@ case "${1:-}" in
             dock "독 (아래 가운데)" topbar "위쪽 막대 (맥 스타일, 독 없음)") || exit 0 ;;
     dock|topbar) choice=$1 ;;
     status) echo "$current"; exit 0 ;;
-    *) echo "사용법: hiyori-layout [dock|topbar|status]" >&2; exit 2 ;;
+    deskclock)
+        case "${2:-status}" in
+            on|off)
+                mkdir -p "$(dirname "$CLOCK_CONF")"
+                echo "$2" > "$CLOCK_CONF"
+                apply_clock
+                echo "바탕화면 시계: $2"; exit 0 ;;
+            status) cat "$CLOCK_CONF" 2>/dev/null || echo off; exit 0 ;;
+            *) echo "사용법: hiyori-layout deskclock on|off|status" >&2; exit 2 ;;
+        esac ;;
+    *) echo "사용법: hiyori-layout [dock|topbar|status|deskclock on|off]" >&2; exit 2 ;;
 esac
 
 script="$DIR/$choice.js"
 [[ -f "$script" ]] || { echo "배치 파일이 없습니다: $script" >&2; exit 1; }
 
-dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell \
-    org.kde.PlasmaShell.evaluateScript "string:$(cat "$script")" >/dev/null
+plasma_eval "$(cat "$script")"
+apply_clock          # 배치를 바꿔도 큰 시계 설정은 그대로
 
 mkdir -p "$(dirname "$CONF")"
 echo "$choice" > "$CONF"
