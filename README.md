@@ -2,6 +2,7 @@
 
 Fedora Kinoite(KDE Plasma) 기반의 개인용 데스크탑 OS 이미지. Universal Blue의 `kinoite-main` 위에 만듭니다.
 대상 기기: Ryzen 7 8700G · Ryzen 5 8600G(ASRock X600) 데스크톱, Ryzen 5 8640HS 노트북. 두 기기가 같은 이미지를 씁니다.
+추가로 맥북 프로 13인치 Early 2015(MacBookPro12,1)에 쓸 수 있도록 무선 랜(Broadcom BCM43602)을 준비해 두었습니다 (실물 확인 전).
 
 OS 전체가 하나의 이미지로 빌드되고, 업데이트는 이미지 단위로 교체됩니다.
 업데이트 후 문제가 생기면 부팅할 때 Esc를 눌러 메뉴를 띄우고 이전 버전을 고르면 됩니다.

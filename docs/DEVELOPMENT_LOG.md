@@ -529,3 +529,14 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - **Hiyori 메모 위젯 (`hiyori-notes`, org.hiyori.notes)**: 바탕화면 포스트잇. 메모 하나 = 문서/메모 폴더의 txt 하나(0.8초 뒤 자동 저장,
   다른 편집기에서 고치면 반영). 색 5가지 · 항상 위 · 끌어 옮기기 · 모서리로 크기 · 삭제(휴지통) · 닫기(파일은 남음) · 닫아 둔 메모 다시 보기.
   위치 · 크기는 KWin 스크립트가 옮김 끝(interactiveMoveResizeFinished)마다 D-Bus로 알려 줘서 기억, 로그인 때 열어 둔 메모를 다시 띄움(자동 시작 파일).
+
+### 맥북 프로 2015 무선 랜 준비 (2026-12-08)
+
+맥북 프로 13인치 Early 2015(MacBookPro12,1, A1502)에도 Hiyori를 쓸 수 있도록 무선 랜을 미리 넣었습니다.
+이 맥북의 무선 랜은 Broadcom BCM43602(14e4:43ba)로, 비공개 `wl` 드라이버가 아니라 커널 기본 드라이버(brcmfmac)로 동작합니다.
+- 펌웨어 `brcmfmac-firmware`를 패키지 목록에 명시하고, 빌드 때 `brcmfmac43602-pcie.bin`이 들어갔는지 확인.
+- 드라이버 옵션 `brcmfmac feature_disable=0x82000`(`/usr/lib/modprobe.d/hiyori-brcmfmac.conf`): 이 칩에서 연결 실패 · 불안정을 막는 값(Arch Wiki).
+  brcmfmac가 올라올 때만 쓰이므로 Broadcom 무선 랜이 없는 데스크톱 · 슬림 3에는 영향이 없습니다.
+- 설치 USB(ISO)에도 같은 이미지가 들어가므로, 이미지를 새로 빌드한 뒤 ISO도 다시 만들면 설치 화면부터 Wi-Fi가 잡힐 것으로 예상합니다. 실물 확인 전.
+- 그대로는 맞지 않는 노트북 설정(참고): 배터리 보호(IdeaPad · 충전 한도)는 인텔 맥에서 지원되지 않아 배터리 탭에 "지원 안 함"으로 나오고,
+  강력 절전 · 가볍게의 부스트 끄기 · 그래픽 저전력은 AMD 기준이라 인텔(브로드웰)에서는 일부만 적용됩니다. `hiyori-check`의 amd-pstate 항목은 인텔에서 경고로 보입니다.
