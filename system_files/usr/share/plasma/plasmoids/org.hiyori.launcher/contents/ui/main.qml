@@ -26,6 +26,7 @@ PlasmoidItem {
     property int nonce: 0
 
     readonly property real unit: Kirigami.Units.smallSpacing
+    // 얇은 막대(위쪽 막대)에서는 작은 日 로고 + 누를 때 옅은 바탕. 글자는 없음 (2026-12-09 사용자 요청)
     readonly property bool thin: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
                                  && Plasmoid.configuration.showLabel
 
@@ -125,7 +126,7 @@ PlasmoidItem {
     }
     Component.onCompleted: run("/usr/bin/python3 /usr/libexec/hiyori/apps-list")
 
-    // ---------- 막대의 버튼: 日 (+ 위쪽 막대에서는 "히요리" 글자) ----------
+    // ---------- 막대의 버튼: 日 로고 ----------
     compactRepresentation: MouseArea {
         id: compact
         hoverEnabled: true
@@ -137,7 +138,7 @@ PlasmoidItem {
             visible: root.thin
             anchors { fill: parent; topMargin: 3; bottomMargin: 3 }
             radius: 6
-            color: root.tint(root.expanded ? 0.12 : compact.containsMouse ? 0.08 : 0.05)
+            color: root.tint(root.expanded ? 0.12 : compact.containsMouse ? 0.08 : 0)
         }
         Row {
             id: compactRow
@@ -149,12 +150,6 @@ PlasmoidItem {
                 height: width
                 source: "hiyori-symbolic"
                 active: compact.containsMouse
-            }
-            PlasmaComponents3.Label {
-                visible: root.thin
-                anchors.verticalCenter: parent.verticalCenter
-                text: "히요리"
-                font.weight: Font.DemiBold
             }
         }
     }

@@ -8,7 +8,7 @@
     <entry name="favorites" type="StringList">
       <default>@BROWSER@,org.hiyori.files.desktop,org.hiyori.notepad.desktop,org.kde.haruna.desktop,org.kde.discover.desktop,systemsettings.desktop,org.kde.konsole.desktop</default>
     </entry>
-    <!-- 버튼에 "히요리" 글자도 보이기 (위쪽 막대 배치에서 켬) -->
+    <!-- 얇은 막대용 작은 버튼 모양 (위쪽 막대 배치에서 켬). 글자는 넣지 않음 -->
     <entry name="showLabel" type="Bool">
       <default>false</default>
     </entry>
