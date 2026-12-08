@@ -28,6 +28,9 @@ PACKAGES=(
     # 무선 랜 펌웨어: Intel 7265 등(iwlwifi). 기반 이미지에 보통 들어 있지만 확실히 해 둠
     #  (8600G PC의 DERAPID PCE-AC1200 = Intel Wireless 7265, 8086:095a)
     iwlwifi-mvm-firmware
+    # 무선 랜 펌웨어: Broadcom(brcmfmac). 맥북 프로 13인치 Early 2015(MacBookPro12,1)의 BCM43602 등
+    #  드라이버는 커널에 들어 있고 펌웨어만 필요 (비공개 wl 드라이버 필요 없음). 드라이버 옵션은 /usr/lib/modprobe.d/hiyori-brcmfmac.conf
+    brcmfmac-firmware
     # Hiyori 탐색기 (화면 QML + 동작 파이썬). 시스템 Qt를 그대로 쓰는 페도라 PySide6
     python3-pyside6
     # 게임 화면 위 성능 표시 (Flatpak이 아닌 게임용. Steam은 Flatpak 확장을 따로 씀)
@@ -44,6 +47,9 @@ if (( ${#missing[@]} )); then
     exit 1
 fi
 dnf5 install -y "${PACKAGES[@]}"
+
+# 맥북 프로 2015(BCM43602) 무선 랜 펌웨어가 실제로 들어갔는지 확인 (압축 형식은 페도라 버전에 따라 다름)
+ls /usr/lib/firmware/brcm/brcmfmac43602-pcie.bin* >/dev/null
 
 # 빌드 중에만 필요한 도구 (기반 이미지에 없던 것만 설치했다가 마지막에 제거)
 TEMP_PKGS=()
