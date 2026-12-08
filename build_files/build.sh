@@ -367,7 +367,7 @@ done
 if firewall-offline-cmd --zone=public --list-services | tr ' ' '\n' | grep -qx ssh; then
     firewall-offline-cmd --zone=public --remove-service-from-zone=ssh
 fi
-! firewall-offline-cmd --zone=public --list-services | tr ' ' '\n' | grep -qx ssh
+if firewall-offline-cmd --zone=public --list-services | tr ' ' '\n' | grep -qx ssh; then echo "ssh가 아직 열려 있음"; exit 1; fi
 test "$(firewall-offline-cmd --get-default-zone)" = public
 echo "방화벽 기본 영역 public: $(firewall-offline-cmd --zone=public --list-services)"
 
