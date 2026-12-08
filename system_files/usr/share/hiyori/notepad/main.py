@@ -656,11 +656,15 @@ class Window(QMainWindow):
 
     def changeEvent(self, e):
         super().changeEvent(e)
-        if e.type() == QEvent.Type.WindowStateChange:
-            self.apply_frame()
-        elif e.type() == QEvent.Type.ActivationChange:
-            self.titlebar.update()
-            self.update()
+        # 창을 만드는 중이거나 닫는 중에도 불리므로 머리가 아직 없거나 이미 지워졌을 수 있음
+        try:
+            if e.type() == QEvent.Type.WindowStateChange:
+                self.apply_frame()
+            elif e.type() == QEvent.Type.ActivationChange and getattr(self, "titlebar", None) is not None:
+                self.titlebar.update()
+                self.update()
+        except RuntimeError:
+            pass
 
     def paintEvent(self, _):
         p = QPainter(self)
