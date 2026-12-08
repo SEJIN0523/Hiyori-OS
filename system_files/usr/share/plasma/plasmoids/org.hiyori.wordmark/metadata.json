@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "SEJIN0523"
+            }
+        ],
+        "Category": "Miscellaneous",
+        "Description": "Small HIYORI wordmark for the desktop corner",
+        "Description[ko]": "바탕화면 구석의 작은 HIYORI 글자",
+        "Icon": "hiyori",
+        "Id": "org.hiyori.wordmark",
+        "License": "GPL-2.0-or-later",
+        "Name": "Hiyori Wordmark",
+        "Name[ko]": "Hiyori 글자",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

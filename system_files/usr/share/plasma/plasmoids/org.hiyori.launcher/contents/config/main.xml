@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- 즐겨찾기 앱 (.desktop ID). @BROWSER@는 빌드 때 기본 브라우저로 바뀜 -->
+    <entry name="favorites" type="StringList">
+      <default>@BROWSER@,org.hiyori.files.desktop,org.hiyori.notepad.desktop,org.kde.haruna.desktop,org.kde.discover.desktop,systemsettings.desktop,org.kde.konsole.desktop</default>
+    </entry>
+    <!-- 버튼에 "히요리" 글자도 보이기 (위쪽 막대 배치에서 켬) -->
+    <entry name="showLabel" type="Bool">
+      <default>false</default>
+    </entry>
+  </group>
+</kcfg>

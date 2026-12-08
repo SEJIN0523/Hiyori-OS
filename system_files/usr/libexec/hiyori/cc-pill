@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# 위쪽 막대의 배터리 알약 (JSON 한 줄): 잔량 · 상태 · 소모 전력(W) · 남은 시간(분). 배터리가 없으면 {}
+# 30초마다 불리므로 가볍게: /sys만 읽음
+set -uo pipefail
+shopt -s nullglob
+bat=(/sys/class/power_supply/BAT*)
+(( ${#bat[@]} )) || { echo '{}'; exit 0; }
+b=${bat[0]}
+cap=$(cat "$b/capacity" 2>/dev/null || echo "")
+st=$(cat "$b/status" 2>/dev/null || echo "")
+pw=0
+if [ -r "$b/power_now" ]; then
+    pw=$(cat "$b/power_now")
+elif [ -r "$b/current_now" ] && [ -r "$b/voltage_now" ]; then
+    pw=$(( $(cat "$b/current_now") / 1000 * $(cat "$b/voltage_now") / 1000 ))
+fi
+if [ -r "$b/energy_now" ]; then
+    en=$(cat "$b/energy_now"); ef=$(cat "$b/energy_full")
+elif [ -r "$b/charge_now" ] && [ -r "$b/voltage_now" ]; then
+    v=$(cat "$b/voltage_now")
+    en=$(( $(cat "$b/charge_now") / 1000 * v / 1000 )); ef=$(( $(cat "$b/charge_full") / 1000 * v / 1000 ))
+else
+    en=0; ef=0
+fi
+watts=""; minutes=""
+if (( pw > 0 )); then
+    watts=$(awk -v p="$pw" 'BEGIN { printf "%.1f", p / 1000000 }')
+    if [ "$st" = Discharging ]; then minutes=$(( en * 60 / pw ))
+    elif [ "$st" = Charging ] && (( ef > en )); then minutes=$(( (ef - en) * 60 / pw )); fi
+fi
+printf '{"capacity":"%s","status":"%s","watts":"%s","minutes":"%s"}\n' "$cap" "$st" "$watts" "$minutes"

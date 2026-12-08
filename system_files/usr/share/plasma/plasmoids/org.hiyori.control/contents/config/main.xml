@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- 버튼 옆에 와이파이 · 소리 · 배터리 알약도 보이기 (위쪽 막대 배치에서 켬) -->
+    <entry name="statusIcons" type="Bool">
+      <default>false</default>
+    </entry>
+  </group>
+</kcfg>

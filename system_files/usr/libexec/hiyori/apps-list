@@ -1,0 +1,107 @@
+#!/usr/bin/python3
+"""Hiyori 시작 메뉴용 앱 목록 (JSON 한 줄): {"user": {...}, "apps": [{id, name, generic, keywords, icon, path}]}
+
+XDG 경로의 .desktop 파일을 읽습니다 (Flatpak 앱 포함). 같은 ID는 앞쪽 경로(내 계정)가 이깁니다.
+메뉴에 숨긴 앱(NoDisplay, Hidden, KDE에서 안 보이게 한 앱)은 뺍니다. 시작 메뉴를 열 때마다 불립니다.
+"""
+import configparser
+import json
+import os
+import pwd
+import shutil
+
+LANG = "ko"
+
+
+def data_dirs():
+    home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    dirs = [home, os.path.expanduser("~/.local/share/flatpak/exports/share")]
+    dirs += [d for d in os.environ.get("XDG_DATA_DIRS", "").split(":") if d]
+    dirs += ["/var/lib/flatpak/exports/share", "/usr/local/share", "/usr/share"]
+    seen, out = set(), []
+    for d in dirs:
+        d = os.path.realpath(d)
+        if d not in seen:
+            seen.add(d)
+            out.append(d)
+    return out
+
+
+def localized(sec, key):
+    for k in (f"{key}[{LANG}_KR]", f"{key}[{LANG}]", key):
+        if k in sec and sec[k].strip():
+            return sec[k].strip()
+    return ""
+
+
+def listed(value):
+    return [v for v in value.replace(",", ";").split(";") if v]
+
+
+def read_app(path):
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    cp.optionxform = str
+    try:
+        cp.read(path, encoding="utf-8")
+    except (configparser.Error, UnicodeDecodeError, OSError):
+        return None
+    if "Desktop Entry" not in cp:
+        return None
+    e = cp["Desktop Entry"]
+    if e.get("Type", "Application") != "Application":
+        return None
+    if e.get("NoDisplay", "").lower() == "true" or e.get("Hidden", "").lower() == "true":
+        return None
+    only = listed(e.get("OnlyShowIn", ""))
+    if only and "KDE" not in only:
+        return None
+    if "KDE" in listed(e.get("NotShowIn", "")):
+        return None
+    tryexec = e.get("TryExec", "").strip()
+    if tryexec and not (os.path.isabs(tryexec) and os.path.exists(tryexec)) and not shutil.which(tryexec):
+        return None
+    name = localized(e, "Name")
+    if not name:
+        return None
+    return {
+        "name": name,
+        "generic": localized(e, "GenericName"),
+        "keywords": " ".join(listed(localized(e, "Keywords"))),
+        "icon": e.get("Icon", "").strip() or "application-x-executable",
+        "path": path,
+    }
+
+
+def apps():
+    found = {}
+    for d in data_dirs():
+        base = os.path.join(d, "applications")
+        if not os.path.isdir(base):
+            continue
+        for top, _dirs, files in os.walk(base):
+            for f in files:
+                if not f.endswith(".desktop"):
+                    continue
+                path = os.path.join(top, f)
+                app_id = os.path.relpath(path, base).replace(os.sep, "-")
+                if app_id in found:
+                    continue
+                found[app_id] = read_app(path)   # 숨긴 앱도 자리를 차지해, 뒤쪽 경로의 같은 앱이 살아나지 않게
+    out = [dict(id=k, **v) for k, v in found.items() if v]
+    out.sort(key=lambda a: a["name"].lower())
+    return out
+
+
+def user():
+    login = pwd.getpwuid(os.getuid()).pw_name
+    full = pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0].strip()
+    avatar = ""
+    for p in (os.path.expanduser("~/.face.icon"), os.path.expanduser("~/.face"), f"/var/lib/AccountsService/icons/{login}"):
+        if os.path.isfile(p):
+            avatar = p
+            break
+    return {"login": login, "name": full or login, "avatar": avatar}
+
+
+if __name__ == "__main__":
+    print(json.dumps({"user": user(), "apps": apps()}, ensure_ascii=False))

@@ -1,0 +1,23 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "SEJIN0523"
+            }
+        ],
+        "Category": "Application Launchers",
+        "Description": "Hiyori start menu: search, favourites, all apps and power",
+        "Description[ko]": "Hiyori 시작 메뉴: 검색, 즐겨찾기, 모든 앱, 잠금·잠자기·끄기",
+        "Icon": "hiyori-symbolic",
+        "Id": "org.hiyori.launcher",
+        "License": "GPL-2.0-or-later",
+        "Name": "Hiyori Start",
+        "Name[ko]": "Hiyori 시작",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.launchermenu"
+    ]
+}

@@ -1,0 +1,57 @@
+#!/usr/bin/python3
+"""Hiyori 관리의 "소리" (PipeWire의 pactl 사용)
+
+  cc-sound            지금 상태 JSON: {"volume": 45, "muted": false, "sink": "...", "sinks": [{"name", "desc"}]}
+  cc-sound set 45     기본 출력의 크기 (0~150)
+  cc-sound step +5    크기 올리기 / 내리기 (-5)
+  cc-sound mute       음소거 켜기 / 끄기
+  cc-sound sink NAME  기본 출력 장치 바꾸기
+"""
+import json
+import subprocess
+import sys
+
+
+def pactl(*args):
+    return subprocess.run(["pactl", *args], capture_output=True, text=True, timeout=5).stdout
+
+
+def status():
+    out = {"volume": 0, "muted": False, "sink": "", "sinks": []}
+    try:
+        default = pactl("get-default-sink").strip()
+        sinks = json.loads(pactl("-f", "json", "list", "sinks") or "[]")
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+        return out
+    out["sink"] = default
+    for s in sinks:
+        name = s.get("name", "")
+        out["sinks"].append({"name": name, "desc": s.get("description", name)})
+        if name == default:
+            vols = [int(str(v.get("value_percent", "0")).rstrip("%") or 0) for v in (s.get("volume") or {}).values()]
+            out["volume"] = round(sum(vols) / len(vols)) if vols else 0
+            out["muted"] = bool(s.get("mute"))
+    return out
+
+
+def main(argv):
+    if not argv:
+        print(json.dumps(status(), ensure_ascii=False))
+        return
+    cmd = argv[0]
+    if cmd == "set" and len(argv) > 1:
+        v = max(0, min(150, int(float(argv[1]))))
+        pactl("set-sink-volume", "@DEFAULT_SINK@", f"{v}%")
+    elif cmd == "step" and len(argv) > 1:
+        cur = status()["volume"]
+        v = max(0, min(150, cur + int(argv[1])))
+        pactl("set-sink-volume", "@DEFAULT_SINK@", f"{v}%")
+    elif cmd == "mute":
+        pactl("set-sink-mute", "@DEFAULT_SINK@", "toggle")
+    elif cmd == "sink" and len(argv) > 1:
+        pactl("set-default-sink", argv[1])
+    print(json.dumps(status(), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

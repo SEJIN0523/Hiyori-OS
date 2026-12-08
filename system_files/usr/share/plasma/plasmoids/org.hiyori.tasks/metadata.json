@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "SEJIN0523"
+            }
+        ],
+        "Category": "Windows and Tasks",
+        "Description": "Open windows as text tabs in a thin top bar",
+        "Description[ko]": "열린 창을 앱 이름 글자 탭으로 보여 주는 얇은 막대용 작업 표시줄",
+        "Icon": "preferences-system-windows",
+        "Id": "org.hiyori.tasks",
+        "License": "GPL-2.0-or-later",
+        "Name": "Hiyori Tasks",
+        "Name[ko]": "Hiyori 글자 탭",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

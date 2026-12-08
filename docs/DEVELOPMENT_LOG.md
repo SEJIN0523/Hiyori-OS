@@ -535,3 +535,9 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - 창 장식: 소수 배율(165% 등)에서 Aurorae 조각 사이에 선이 보여, 모든 전역 테마의 기본 창 장식을 Breeze로. Hiyori Aurorae 테마는 그대로 설치됨. 메모 곡률 12px → 6px.
 - 기본 브라우저: Firefox (Fedora 기본 포함). Chrome은 계속 설치됨. 기존 계정은 `browser-firefox-once`가 한 번 기본 앱과 독의 Chrome 버튼을 Firefox로 바꿈.
 - 화면 배치 2가지: `build_files/layouts/`(common + dock | topbar). `hiyori-layout dock|topbar`, Hiyori 관리 → 모양 → "위쪽 막대". 위쪽 막대 = 시작 · 창 목록(지금 창 이름) · 앱 메뉴 · 트레이 · 관리 · 날짜와 시간 한 줄, 독 없음.
+
+## 2026-12-08 위쪽 막대를 코카게 첫 시안 모양으로 · 시작 메뉴 · 와이파이/소리 창 통일
+
+- 새 위젯: `org.hiyori.tasks`(열린 창 글자 탭, 지금 창 밑줄, 같은 앱 여러 창은 누를 때마다 다음 창), `org.hiyori.launcher`(Hiyori 시작 메뉴, `apps-list` + `gio launch`, Meta 키로 열림), `org.hiyori.deskclock` · `org.hiyori.wordmark`(위쪽 막대 배치의 바탕화면).
+- Hiyori 관리: 설정 `statusIcons`가 켜지면(위쪽 막대) 버튼 옆에 와이파이 · 소리 · 배터리 알약. 누르면 관리와 같은 모양의 "네트워크"(KDE 네트워크 모듈, `Network.qml`을 Loader로 따로) · "소리"(`cc-sound`, pactl) · "배터리" 쪽만 열림. KDE 트레이의 네트워크 · 소리 · 배터리는 숨김 칸으로(단축키 · 암호 요청은 그대로 동작).
+- 아이콘 3판: 타일 없이 그림만, 앱마다 고유 색(`gen-app-icons.py` COLORS), 폴더는 고정 파랑.

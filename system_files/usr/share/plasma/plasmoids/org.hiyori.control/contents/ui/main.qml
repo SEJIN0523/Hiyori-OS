@@ -53,8 +53,15 @@ PlasmoidItem {
     readonly property int histLen: 150
     readonly property int sparkLen: 60
     property var hist: ({ cpu: [], mem: [], gpu: [], temp: [], gpuTemp: [] })
-    // 탭: manage(관리) · res(자원) · bat(배터리, 노트북만)
+    // 탭: manage(관리) · res(자원) · bat(배터리, 노트북만) · sys(시스템) · net(네트워크) · sound(소리)
     property string tab: "manage"
+    // 위쪽 막대의 와이파이 · 소리 · 배터리를 눌러 열면 그 쪽 하나만 보여 줌 (탭 막대 없이). ""이면 보통의 관리 창
+    property string page: ""
+    readonly property bool statusIcons: Plasmoid.configuration.statusIcons
+    // 소리 (cc-sound) · 배터리 알약 (cc-pill)
+    property var snd: ({ volume: 0, muted: false, sink: "", sinks: [] })
+    property var pill: ({})
+    readonly property var pageTitles: ({ net: "네트워크", sound: "소리", bat: "배터리" })
     // 배터리 탭 (cc-battery): 지금 상태 · 건강 · 충전 한도 · 최근 24시간 기록
     property var bat: ({ present: false, limit: { kind: "unsupported" }, charge: [], rate: [] })
     // 방금 고른 충전 한도: 암호 확인 · 적용이 끝나기 전에 읽은 예전 값이 화면을 되돌리지 않게 붙잡아 둠
@@ -110,6 +117,10 @@ PlasmoidItem {
                                    : "받지 못했습니다 · 인터넷 연결을 확인하세요"
                     root.refresh()
                 }
+            } else if (sourceName.indexOf("cc-sound") !== -1) {
+                try { root.snd = JSON.parse(data["stdout"]) } catch (e) { console.warn("hiyori-control: sound parse failed:", e) }
+            } else if (sourceName.indexOf("cc-pill") !== -1) {
+                try { root.pill = JSON.parse(data["stdout"]) } catch (e) { console.warn("hiyori-control: pill parse failed:", e) }
             } else if (sourceName.indexOf("cc-status") !== -1) {
                 try {
                     root.st = JSON.parse(data["stdout"])
@@ -139,6 +150,29 @@ PlasmoidItem {
         run(helpers + "cc-update start")
     }
     function collapse() { if (!pinned) expanded = false }
+    function sound(args) { run("/usr/bin/python3 " + helpers + "cc-sound " + args) }
+    function volumeIcon() {
+        if (snd.muted || snd.volume === 0) return "audio-volume-muted"
+        return snd.volume < 34 ? "audio-volume-low" : snd.volume < 67 ? "audio-volume-medium" : "audio-volume-high"
+    }
+    function pillText() {
+        if (!pill.capacity) return ""
+        const parts = [pill.capacity + "%"]
+        if (pill.status === "Discharging") {
+            if (pill.watts) parts.push(pill.watts + "W")
+            if (pill.minutes) parts.push(minutesText(parseInt(pill.minutes)))
+        } else if (pill.status === "Charging") {
+            parts.push("충전 중")
+        } else {
+            parts.push("전원 연결")
+        }
+        return parts.join("  ")
+    }
+    function pillIcon() {
+        const c = Math.max(0, Math.min(100, Math.round(parseInt(pill.capacity || "0") / 10) * 10))
+        const n = (c < 10 ? "00" : c < 100 ? "0" : "") + c
+        return "battery-" + n + (pill.status === "Charging" || pill.status === "Full" || pill.status === "Not charging" ? "-charging" : "")
+    }
     function pushHist() {
         const add = (arr, v) => {
             const n = parseFloat(v)
@@ -240,6 +274,19 @@ PlasmoidItem {
         onTriggered: root.run(root.helpers + "cc-stats")
     }
 
+    // 위쪽 막대의 소리 아이콘 · 배터리 알약 (막대에 보일 때만). 소리 쪽이 열려 있으면 더 자주
+    Timer {
+        interval: root.expanded && root.tab === "sound" ? 1500 : 5000
+        repeat: true; triggeredOnStart: true
+        running: root.statusIcons
+        onTriggered: root.run("/usr/bin/python3 " + root.helpers + "cc-sound")
+    }
+    Timer {
+        interval: 30000; repeat: true; triggeredOnStart: true
+        running: root.statusIcons
+        onTriggered: root.run(root.helpers + "cc-pill")
+    }
+
     // 배터리 탭이 열려 있을 때만 5초마다
     Timer {
         id: batTimer
@@ -260,6 +307,10 @@ PlasmoidItem {
     }
 
     onExpandedChanged: {
+        if (!root.expanded) {
+            // 다음에 관리 버튼으로 열면 보통의 관리 창
+            root.page = ""
+        }
         if (root.expanded) {
             // 패널을 닫았다 열어도 받는 중이던 업데이트의 진행 상황을 이어서 보여 줌
             root.run(root.helpers + "cc-update status")
@@ -269,28 +320,144 @@ PlasmoidItem {
     }
     Component.onCompleted: refresh()
 
-    // ---------- 독의 버튼 ----------
-    compactRepresentation: MouseArea {
-        id: compact
-        hoverEnabled: true
-        onClicked: root.expanded = !root.expanded
+    // ---------- 막대의 버튼 ----------
+    // 독: 관리 아이콘 하나. 위쪽 막대(statusIcons): 와이파이 · 소리 · 배터리 알약 · 관리 아이콘을 나란히, 누르면 각자의 쪽이 열림
+    property bool wasOpenOn: false     // 누르기 직전에 이미 그 쪽이 열려 있었는지 (누르면 닫히도록)
+    function pressed(p) { wasOpenOn = expanded && page === p }
+    function clicked(p) {
+        if (wasOpenOn) { expanded = false; return }
+        page = p
+        tab = p === "" ? "manage" : p
+        expanded = true
+        if (p === "sound") run("/usr/bin/python3 " + helpers + "cc-sound")
+    }
 
-        Kirigami.Icon {
-            anchors.fill: parent
-            source: "hiyori-control-symbolic"
-            active: compact.containsMouse
-        }
-        // 업데이트가 준비되면 작은 둥근 사각형 표시
+    component BarButton: MouseArea {
+        id: bb
+        property string page: ""
+        default property alias content: bbRow.data
+        hoverEnabled: true
+        Layout.fillHeight: true
+        Layout.preferredWidth: bbRow.implicitWidth + Kirigami.Units.smallSpacing * 3
+        onPressed: root.pressed(bb.page)
+        onClicked: root.clicked(bb.page)
         Rectangle {
-            visible: root.st.update === "ready"
-            width: Math.max(6, Math.round(parent.width * 0.26))
-            height: width
-            radius: width * 0.3
-            anchors.right: parent.right
-            anchors.top: parent.top
-            color: Kirigami.Theme.highlightColor
-            border.width: 1
-            border.color: Kirigami.Theme.backgroundColor
+            anchors { fill: parent; topMargin: 3; bottomMargin: 3 }
+            radius: 6
+            color: Kirigami.Theme.textColor
+            opacity: (root.expanded && root.page === bb.page) ? 0.12 : bb.containsMouse ? 0.07 : 0
+        }
+        Row {
+            id: bbRow
+            anchors.centerIn: parent
+            spacing: Kirigami.Units.smallSpacing * 1.5
+        }
+    }
+
+    compactRepresentation: Item {
+        Layout.minimumWidth: root.statusIcons ? bar.implicitWidth : Kirigami.Units.iconSizes.small
+        Layout.preferredWidth: Layout.minimumWidth
+
+        // 독: 예전처럼 아이콘 하나
+        MouseArea {
+            id: compact
+            visible: !root.statusIcons
+            anchors.fill: parent
+            hoverEnabled: true
+            onPressed: root.pressed("")
+            onClicked: root.clicked("")
+            Kirigami.Icon {
+                anchors.fill: parent
+                source: "hiyori-control-symbolic"
+                active: compact.containsMouse
+            }
+            Rectangle {
+                visible: root.st.update === "ready"
+                width: Math.max(6, Math.round(parent.width * 0.26))
+                height: width
+                radius: width * 0.3
+                anchors.right: parent.right
+                anchors.top: parent.top
+                color: Kirigami.Theme.highlightColor
+                border.width: 1
+                border.color: Kirigami.Theme.backgroundColor
+            }
+        }
+
+        // 위쪽 막대: 와이파이 · 소리 · 배터리 알약 · 관리
+        RowLayout {
+            id: bar
+            visible: root.statusIcons
+            anchors.fill: parent
+            spacing: 0
+            readonly property real icon: Kirigami.Units.iconSizes.small
+
+            BarButton {
+                page: "net"
+                Loader {
+                    id: netIcon
+                    width: bar.icon; height: bar.icon
+                    source: "NetIcon.qml"
+                    onLoaded: item.hovered = Qt.binding(() => parent.parent.containsMouse)
+                }
+                Kirigami.Icon {
+                    visible: netIcon.status === Loader.Error
+                    width: bar.icon; height: bar.icon
+                    source: "network-wireless"
+                }
+            }
+            BarButton {
+                page: "sound"
+                onWheel: wheel => root.sound("step " + (wheel.angleDelta.y > 0 ? "+5" : "-5"))
+                Kirigami.Icon {
+                    width: bar.icon; height: bar.icon
+                    source: root.volumeIcon()
+                }
+            }
+            // 배터리 알약: 노트북에서만 (잔량 · 소모 전력 · 남은 시간)
+            BarButton {
+                page: "bat"
+                visible: root.pillText() !== ""
+                Rectangle {
+                    width: pillRow.implicitWidth + Kirigami.Units.gridUnit * 0.9
+                    height: Kirigami.Units.gridUnit * 1.15
+                    radius: height / 2
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.22)
+                    Row {
+                        id: pillRow
+                        anchors.centerIn: parent
+                        spacing: Kirigami.Units.smallSpacing * 1.5
+                        Kirigami.Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: bar.icon; height: bar.icon
+                            source: root.pillIcon()
+                        }
+                        PlasmaComponents3.Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.pillText()
+                            font.weight: Font.Medium
+                        }
+                    }
+                }
+            }
+            BarButton {
+                page: ""
+                Item {
+                    width: bar.icon; height: bar.icon
+                    Kirigami.Icon {
+                        anchors.fill: parent
+                        source: "hiyori-control-symbolic"
+                    }
+                    Rectangle {
+                        visible: root.st.update === "ready"
+                        width: 6; height: 6; radius: 2
+                        anchors { right: parent.right; top: parent.top }
+                        color: Kirigami.Theme.highlightColor
+                    }
+                }
+            }
         }
     }
 
@@ -900,9 +1067,18 @@ PlasmoidItem {
                 spacing: 2
                 RowLayout {
                     Layout.fillWidth: true
+                    // 와이파이 · 소리 · 배터리 쪽에서는 "‹" 로 관리 전체로 갈 수 있음
+                    PlasmaComponents3.ToolButton {
+                        visible: root.page !== ""
+                        icon.name: "go-previous"
+                        display: QQC2.AbstractButton.IconOnly
+                        text: "Hiyori 관리"
+                        onClicked: { root.page = ""; root.tab = "manage" }
+                        PlasmaComponents3.ToolTip { text: "Hiyori 관리 전체" }
+                    }
                     PlasmaComponents3.Label {
                         Layout.fillWidth: true
-                        text: "Hiyori 관리"
+                        text: root.page !== "" ? root.pageTitles[root.page] : "Hiyori 관리"
                         font.weight: Font.Bold
                         font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.6
                     }
@@ -929,8 +1105,9 @@ PlasmoidItem {
                 }
             }
 
-            // 탭: 관리 · 자원
+            // 탭: 관리 · 자원 (와이파이 · 소리 · 배터리 쪽으로 열었을 때는 숨김)
             Segmented {
+                visible: root.page === ""
                 options: {
                     const sys = ["sys", root.st.update === "ready" ? "시스템 •" : "시스템"]
                     return root.hasBattery ? [["manage", "관리"], ["res", "자원"], ["bat", "배터리"], sys]
@@ -960,6 +1137,102 @@ PlasmoidItem {
             ColumnLayout {
                 width: tabScroll.availableWidth
                 spacing: 0
+
+            // ===== 네트워크 (위쪽 막대의 와이파이 아이콘) =====
+            Loader {
+                id: netPage
+                Layout.fillWidth: true
+                visible: root.tab === "net"
+                active: root.tab === "net" || item !== null
+                source: "Network.qml"
+                onLoaded: {
+                    item.ui = root
+                    item.shown = Qt.binding(() => root.expanded && root.tab === "net")
+                }
+            }
+            Group {
+                visible: root.tab === "net" && netPage.status === Loader.Error
+                ListRow {
+                    icon: "network-wireless"
+                    title: "네트워크 설정"
+                    subtitle: "목록을 불러오지 못했어요"
+                    clickable: true
+                    onActivated: { root.collapse(); root.run("systemsettings kcm_networkmanagement") }
+                }
+            }
+
+            // ===== 소리 (위쪽 막대의 소리 아이콘) =====
+            ColumnLayout {
+                visible: root.tab === "sound"
+                Layout.fillWidth: true
+                spacing: root.unit * 2
+                Group {
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.margins: root.unit * 3
+                        spacing: root.unit * 2
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: root.unit * 3
+                            // 아이콘 칸을 누르면 음소거
+                            Rectangle {
+                                implicitWidth: root.iconBox
+                                implicitHeight: root.iconBox
+                                radius: width * 0.3
+                                color: root.snd.muted ? root.tint(0.12) : Kirigami.Theme.highlightColor
+                                Kirigami.Icon {
+                                    anchors.centerIn: parent
+                                    width: Math.round(root.iconBox * 0.58); height: width
+                                    source: root.volumeIcon()
+                                    isMask: true
+                                    color: root.snd.muted ? Kirigami.Theme.textColor : Kirigami.Theme.highlightedTextColor
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: { root.snd = Object.assign({}, root.snd, { muted: !root.snd.muted }); root.sound("mute") }
+                                }
+                            }
+                            PlasmaComponents3.Label { Layout.fillWidth: true; text: root.snd.muted ? "소리 꺼짐" : "소리 크기"; font.weight: Font.Medium }
+                            PlasmaComponents3.Label { text: root.snd.volume + "%"; opacity: 0.6 }
+                        }
+                        PlasmaComponents3.Slider {
+                            id: volSlider
+                            Layout.fillWidth: true
+                            from: 0; to: 100; stepSize: 1
+                            value: root.snd.volume
+                            onMoved: {
+                                root.snd = Object.assign({}, root.snd, { volume: Math.round(value) })
+                                volApply.restart()
+                            }
+                            Timer { id: volApply; interval: 120; onTriggered: root.sound("set " + Math.round(volSlider.value)) }
+                        }
+                    }
+                }
+                SectionLabel { text: "출력 장치"; visible: root.snd.sinks.length > 1 }
+                Group {
+                    visible: root.snd.sinks.length > 1
+                    Repeater {
+                        model: root.snd.sinks
+                        delegate: ListRow {
+                            required property var modelData
+                            required property int index
+                            icon: modelData.name === root.snd.sink ? "checkmark" : "audio-speakers-symbolic"
+                            title: modelData.desc
+                            clickable: modelData.name !== root.snd.sink
+                            onActivated: { root.snd = Object.assign({}, root.snd, { sink: modelData.name }); root.sound("sink '" + String(modelData.name).replace(/'/g, "") + "'") }
+                        }
+                    }
+                }
+                Group {
+                    ListRow {
+                        icon: "configure"
+                        title: "소리 설정 열기"
+                        clickable: true
+                        onActivated: { root.collapse(); root.run("systemsettings kcm_pulseaudio") }
+                    }
+                }
+            }
 
             // ===== 자원 탭: 큰 그래프 네 칸 =====
             ColumnLayout {

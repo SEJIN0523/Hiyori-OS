@@ -18,8 +18,8 @@ PACKAGES=(
     aurorae
     # 기본 브라우저 (기반 이미지에 들어 있지만 확실히 해 둠)
     firefox
-    # 위쪽 막대 배치의 "창 목록" 위젯
-    kdeplasma-addons
+    # 위쪽 막대의 소리 조절 (pactl, PipeWire와 함께 동작)
+    pulseaudio-utils
     # 휴대폰 연동 (파일 전송, 알림, 클립보드 공유)
     kde-connect
     # 작업 관리자 (Ctrl+Shift+Esc)
@@ -142,8 +142,12 @@ for l in dock topbar; do
     cat /ctx/layouts/common.js "/ctx/layouts/$l.js" | sed "s/@BROWSER@/$HIYORI_BROWSER/g" > "/usr/share/hiyori/layouts/$l.js"
     if grep -q '@BROWSER@' "/usr/share/hiyori/layouts/$l.js"; then echo "브라우저 이름이 채워지지 않음: $l"; exit 1; fi
 done
+# 시작 메뉴의 기본 즐겨찾기에도 기본 브라우저
+LAUNCHER_CFG=/usr/share/plasma/plasmoids/org.hiyori.launcher/contents/config/main.xml
+sed -i "s/@BROWSER@/$HIYORI_BROWSER/g" "$LAUNCHER_CFG"
+if grep -q '@BROWSER@' "$LAUNCHER_CFG"; then echo "시작 메뉴 즐겨찾기에 브라우저 이름이 채워지지 않음"; exit 1; fi
 # 독이 쓰는 위젯이 이미지에 있는지 확인
-for w in org.hiyori.clock org.hiyori.control; do
+for w in org.hiyori.clock org.hiyori.control org.hiyori.tasks org.hiyori.launcher org.hiyori.deskclock org.hiyori.wordmark; do
     test -f "/usr/share/plasma/plasmoids/$w/contents/ui/main.qml"
     jq -e .KPlugin.Id "/usr/share/plasma/plasmoids/$w/metadata.json" >/dev/null
 done

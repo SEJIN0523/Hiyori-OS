@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "SEJIN0523"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "Large desktop clock with a battery line",
+        "Description[ko]": "바탕화면의 큰 시계와 배터리 한 줄",
+        "Icon": "preferences-system-time",
+        "Id": "org.hiyori.deskclock",
+        "License": "GPL-2.0-or-later",
+        "Name": "Hiyori Desktop Clock",
+        "Name[ko]": "Hiyori 큰 시계",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
