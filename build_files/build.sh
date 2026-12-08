@@ -350,14 +350,22 @@ test -f "$USER_DIRS"
 sed -i -E '/^(TEMPLATES|PUBLICSHARE)=/d' "$USER_DIRS"
 cat "$USER_DIRS"
 
-# KDE Connect: 같은 Wi-Fi의 휴대폰이 PC를 찾을 수 있도록 방화벽에서 해당 서비스만 허용
-if command -v firewall-offline-cmd >/dev/null; then
-    if firewall-offline-cmd --get-services | tr ' ' '\n' | grep -qx kdeconnect; then
-        firewall-offline-cmd --add-service=kdeconnect
+# 방화벽: Fedora 데스크톱 기본 영역(FedoraWorkstation)은 1025~65535 포트로 들어오는 연결을
+# 모두 허용합니다. 카페 · 공용 Wi-Fi에서도 안전하도록 닫힌 "public" 영역을 기본으로 쓰고,
+# 필요한 것만 엽니다: KDE Connect(휴대폰 연결), mDNS(프린터 · 기기 찾기), DHCPv6.
+# SSH 서버는 켜져 있지 않으므로 ssh 구멍도 닫습니다.
+command -v firewall-offline-cmd >/dev/null || { echo "firewall-offline-cmd 없음"; exit 1; }
+firewall-offline-cmd --set-default-zone=public
+for service in kdeconnect mdns dhcpv6-client; do
+    if firewall-offline-cmd --get-services | tr ' ' '\n' | grep -qx "$service"; then
+        firewall-offline-cmd --zone=public --add-service="$service"
     else
-        echo "firewalld에 kdeconnect 서비스 정의 없음"
+        echo "firewalld에 $service 서비스 정의 없음"
     fi
-fi
+done
+firewall-offline-cmd --zone=public --remove-service=ssh || true
+test "$(firewall-offline-cmd --get-default-zone)" = public
+echo "방화벽 기본 영역 public: $(firewall-offline-cmd --zone=public --list-services)"
 
 ### 9. 노트북 전용: 강력 절전 모드 (데스크톱에서는 쓰이지 않음) -----------
 # KDE 전원 프로필 "절전"을 고르면 hiyori-powersave가 적용되도록 연결.
@@ -472,6 +480,27 @@ grep -qx 'AutomaticUpdatePolicy=stage' /etc/rpm-ostreed.conf || printf '[Daemon]
 grep -qx 'AutomaticUpdatePolicy=stage' /etc/rpm-ostreed.conf
 systemctl enable rpm-ostreed-automatic.timer
 systemctl enable hiyori-battery-init.service     # 노트북이면 배터리 보호 모드, 아니면 아무 일도 안 함
+
+# 서명된 OS 이미지만 받기 (빌드에 서명 키가 있을 때만 — CI가 공개 키를 이미지에 넣음)
+if [ -f /etc/pki/containers/hiyori.pub ]; then
+    python3 - <<'PY'
+import json
+path = "/etc/containers/policy.json"
+policy = json.load(open(path))
+policy.setdefault("transports", {}).setdefault("docker", {})["ghcr.io/sejin0523/hiyori"] = [{
+    "type": "sigstoreSigned",
+    "keyPath": "/etc/pki/containers/hiyori.pub",
+    "signedIdentity": {"type": "matchRepository"},
+}]
+json.dump(policy, open(path, "w"), indent=2)
+print("policy.json: ghcr.io/sejin0523/hiyori → 서명 필수")
+PY
+    mkdir -p /etc/containers/registries.d
+    printf 'docker:\n  ghcr.io/sejin0523/hiyori:\n    use-sigstore-attachments: true\n' > /etc/containers/registries.d/hiyori.yaml
+    systemctl enable hiyori-signed-switch.service
+else
+    echo "서명 공개 키 없음: 이 빌드는 서명 확인 설정 없이 만들어짐"
+fi
 systemctl enable hiyori-battery-limit.timer       # 정한 충전 한도를 다시 켤 때 · 1분마다 다시 적용
 # 사용자 세션: 업데이트가 준비되면 "다시 시작하면 적용됩니다" 알림 (모든 사용자)
 systemctl --global enable hiyori-update-notify.timer

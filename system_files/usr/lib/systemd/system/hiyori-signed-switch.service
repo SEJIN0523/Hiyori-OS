@@ -1,0 +1,17 @@
+[Unit]
+Description=Hiyori OS: follow only signed OS images from now on
+Documentation=https://github.com/SEJIN0523/Hiyori-OS
+ConditionPathExists=/etc/pki/containers/hiyori.pub
+ConditionPathExists=/run/ostree-booted
+# 가상 PC(시험용)에서는 이미지를 다시 받지 않음
+ConditionVirtualization=no
+Wants=network-online.target
+After=network-online.target rpm-ostreed.service
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=/usr/libexec/hiyori/signed-switch
+
+[Install]
+WantedBy=multi-user.target

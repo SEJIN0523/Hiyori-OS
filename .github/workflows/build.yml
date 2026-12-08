@@ -26,6 +26,25 @@ jobs:
       - name: Image name
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/hiyori" >> "$GITHUB_ENV"
 
+      # 서명 키(GitHub Secret HIYORI_SIGNING_KEY, EC P-256 PEM)가 있으면 공개 키를 이미지에 넣어
+      # 설치본이 서명된 이미지만 받게 합니다. 비밀 키는 이미지에 들어가지 않습니다.
+      - name: Signing public key
+        env:
+          SIGNING_KEY: ${{ secrets.HIYORI_SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::warning::HIYORI_SIGNING_KEY 없음 — 서명 없이 빌드합니다"
+            exit 0
+          fi
+          umask 077
+          printf '%s\n' "$SIGNING_KEY" > /tmp/hiyori-signing.pem
+          openssl pkey -in /tmp/hiyori-signing.pem -noout
+          mkdir -p system_files/etc/pki/containers
+          openssl pkey -in /tmp/hiyori-signing.pem -pubout > system_files/etc/pki/containers/hiyori.pub
+          chmod 0644 system_files/etc/pki/containers/hiyori.pub
+          cat system_files/etc/pki/containers/hiyori.pub
+          echo "SIGN=1" >> "$GITHUB_ENV"
+
       - name: Build
         run: podman build --pull=newer -t "$IMAGE:latest" .
 
@@ -43,4 +62,29 @@ jobs:
       - name: Push
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
-          podman push "$IMAGE:latest"
+          podman push --digestfile /tmp/digest "$IMAGE:latest"
+          echo "DIGEST=$(cat /tmp/digest)" >> "$GITHUB_ENV"
+          cat /tmp/digest
+
+      - name: Install cosign
+        if: env.SIGN == '1'
+        uses: sigstore/cosign-installer@v3
+
+      # 올린 이미지(정확한 digest)에 서명. 서명은 같은 저장소의 sha256-<digest>.sig 태그로 붙고,
+      # 설치본은 /etc/containers/policy.json의 공개 키로 확인합니다. 공개 투명성 로그(Rekor)에는 올리지 않습니다.
+      - name: Sign and verify
+        if: env.SIGN == '1'
+        env:
+          COSIGN_PASSWORD: ""
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          umask 077
+          cd /tmp
+          openssl pkcs8 -topk8 -nocrypt -in hiyori-signing.pem -out hiyori-pkcs8.pem
+          cosign import-key-pair --key hiyori-pkcs8.pem --output-key-prefix hiyori-cosign
+          echo "$REGISTRY_TOKEN" | cosign login ghcr.io -u "${{ github.actor }}" --password-stdin
+          cosign sign --yes --key hiyori-cosign.key --tlog-upload=false "$IMAGE@$DIGEST"
+          cosign verify --key "$GITHUB_WORKSPACE/system_files/etc/pki/containers/hiyori.pub" \
+            --insecure-ignore-tlog=true "$IMAGE@$DIGEST" > /dev/null
+          echo "서명 확인 완료: $IMAGE@$DIGEST"
+          rm -f hiyori-signing.pem hiyori-pkcs8.pem hiyori-cosign.key

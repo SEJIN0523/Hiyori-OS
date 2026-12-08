@@ -1,0 +1,22 @@
+#!/usr/bin/bash
+# Hiyori OS: 서명 확인 없이 설치된 시스템을 "서명된 이미지만 받기"로 한 번 옮김.
+# 이미지에 서명 공개 키(/etc/pki/containers/hiyori.pub)와 정책이 들어 있고, 지금 부팅한 이미지가
+# ghcr.io/sejin0523/hiyori를 서명 확인 없이(ostree-unverified-*) 따르고 있을 때만 rebase 합니다.
+# 서명이 맞지 않으면 rebase가 실패하고 시스템은 그대로 — 다음 부팅 때 다시 시도합니다.
+set -euo pipefail
+[ -f /etc/pki/containers/hiyori.pub ] || exit 0
+read -r booted staged < <(rpm-ostree status --json | python3 -c '
+import json, sys
+deps = json.load(sys.stdin)["deployments"]
+ref = lambda d: d.get("container-image-reference", "") or "-"
+booted = next((ref(d) for d in deps if d.get("booted")), "-")
+staged = next((ref(d) for d in deps if d.get("staged")), "-")
+print(booted, staged)')
+case "$staged" in ostree-image-signed:*) echo "이미 서명 확인으로 옮기는 중: $staged"; exit 0 ;; esac
+case "$booted" in
+    ostree-unverified-registry:ghcr.io/sejin0523/hiyori:*) tag=${booted##*:} ;;
+    ostree-unverified-image:docker://ghcr.io/sejin0523/hiyori:*) tag=${booted##*:} ;;
+    *) echo "옮길 필요 없음: $booted"; exit 0 ;;
+esac
+[[ "$tag" =~ ^[A-Za-z0-9._-]+$ ]] || exit 1
+exec rpm-ostree rebase "ostree-image-signed:docker://ghcr.io/sejin0523/hiyori:${tag}"
