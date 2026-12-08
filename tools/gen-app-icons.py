@@ -1,18 +1,17 @@
-"""Hiyori 앱 아이콘 (2판: 두 가지 색 + 입체감).
+"""Hiyori 앱 아이콘 (3판: 타일 없이 그림만, 앱마다 고유 색 — 2026-12-08 사용자 선택 "B").
 
 실행: python3 tools/gen-app-icons.py            → apps/scalable 앱 아이콘을 다시 씀
       python3 tools/gen-app-icons.py --preview  → /tmp/hiyori-icons-preview/ 에 테마별 미리보기 SVG
 
 원칙
-- 꼴은 하나: 로고(日)와 같은 둥근 사각형 타일. 위는 살짝 밝고 아래는 살짝 그늘진 타일 + 머리카락 같은 테두리.
-- 그림 = 가는 선(글자색) + 핵심 부분 하나만 강조색으로 채움. 강조색 면에는 위에서 비치는 옅은 광택.
-- 색을 파일에 박지 않음: KDE가 ColorScheme-* 클래스를 현재 색 구성표로 칠하므로
-  다섯 분위기(맑은 날 · 벚꽃 · 새벽 안개 · 말차 · 노을) × 밝게/어둡게에 그대로 맞춰짐.
-- 고정 색은 흰색(강조색 면 위의 표시)과 검정 그늘(투명도만)뿐.
+- 타일(네모 바탕) 없음. 그림이 곧 아이콘.
+- 그림 = 가는 선(글자색) + 핵심 부분 하나만 그 앱의 고유 색으로 채움. 고유 색 면에는 옅은 광택.
+- 고유 색(COLORS)은 분위기(테마)와 상관없이 늘 같음. 선만 KDE의 ColorScheme-Text를 따라
+  밝게/어둡게에서 모두 보임.
 
 그림 좌표는 24×24. 조각 종류:
-  line  글자색 선            acc   강조색 면(+광택)        tint  강조색 옅은 면
-  aline 강조색 선            wline 흰 선(강조색 면 위)    wfill 흰 면(강조색 면 위)
+  line  글자색 선            acc   고유 색 면(+광택)       tint  고유 색 옅은 면
+  aline 고유 색 선           wline 흰 선(고유 색 면 위)   wfill 흰 면(고유 색 면 위)
   ink   글자색 면            bline 바탕색 선(ink 면 위)   dark  늘 어두운 면
 """
 import re
@@ -24,8 +23,7 @@ OUT = ROOT / "system_files" / "usr" / "share" / "icons" / "hiyori" / "apps" / "s
 
 STYLE = ('<style id="current-color-scheme" type="text/css">'
          '.ColorScheme-Text { color: #232629; } '
-         '.ColorScheme-Background { color: #ffffff; } '
-         '.ColorScheme-Highlight { color: #2f7fe0; }'
+         '.ColorScheme-Background { color: #ffffff; }'
          '</style>')
 
 DEFS = (
@@ -43,7 +41,8 @@ DEFS = (
     '</linearGradient>'
 )
 
-TILE = ('<rect class="ColorScheme-Background" x="2" y="2" width="60" height="60" rx="17" fill="currentColor"/>'
+# (2판의 타일. 3판에서는 쓰지 않음)
+_OLD_TILE = ('<rect class="ColorScheme-Background" x="2" y="2" width="60" height="60" rx="17" fill="currentColor"/>'
         '<rect x="2" y="2" width="60" height="60" rx="17" fill="url(#shade)"/>'
         '<rect x="3.25" y="3.25" width="57.5" height="57.5" rx="15.8" fill="none" stroke="url(#rim)" stroke-width="1.2"/>'
         '<rect class="ColorScheme-Text" x="2.5" y="2.5" width="59" height="59" rx="16.5" fill="none" '
@@ -52,15 +51,15 @@ TILE = ('<rect class="ColorScheme-Background" x="2" y="2" width="60" height="60"
 SW = 1.5   # 선 굵기 (그림 좌표)
 
 
-def el(kind, shape):
-    """shape: SVG 요소 문자열(속성 없이 모양만). kind에 맞는 칠/선을 붙임."""
+def el(kind, shape, color="#3E8CE6"):
+    """shape: SVG 요소 문자열(속성 없이 모양만). kind에 맞는 칠/선을 붙임. color = 그 앱의 고유 색."""
     def put(attrs):
         return re.sub(r"^<(\w+)", lambda m: f"<{m.group(1)} {attrs}", shape)
     line = f'fill="none" stroke="currentColor" stroke-width="{SW}" stroke-linecap="round" stroke-linejoin="round"'
     if kind == "line":
         return put(f'class="ColorScheme-Text" {line}')
     if kind == "aline":
-        return put(f'class="ColorScheme-Highlight" {line.replace(str(SW), "1.9")}')
+        return put(line.replace('stroke="currentColor"', f'stroke="{color}"').replace(str(SW), "1.9"))
     if kind == "bline":
         return put(f'class="ColorScheme-Background" {line.replace(str(SW), "1.7")}')
     if kind == "wline":
@@ -68,21 +67,22 @@ def el(kind, shape):
     if kind == "wfill":
         return put('fill="#fff"')
     if kind == "tint":
-        return put('class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.2"')
+        return put(f'fill="{color}" fill-opacity="0.22"')
     if kind == "ink":
         return put('class="ColorScheme-Text" fill="currentColor"')
     if kind == "dark":   # 밝기와 상관없이 늘 어두운 면 (터미널 화면) + 어두운 테마에서 보이게 옅은 테두리
         return put('fill="#1f2329"') + put('class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="0.8"')
     if kind == "acc":
-        return put('class="ColorScheme-Highlight" fill="currentColor"') + put('fill="url(#gloss)"')
+        return put(f'fill="{color}"') + put('fill="url(#gloss)"')
     raise ValueError(kind)
 
 
-def icon(parts):
-    body = "".join(el(k, s) for k, s in parts)
+def icon(parts, color="#3E8CE6"):
+    body = "".join(el(k, s, color) for k, s in parts)
+    # 그림(24×24)을 64칸의 거의 전체(58)로 키움
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">\n'
-            f'  <defs>{STYLE}{DEFS}</defs>\n  {TILE}\n'
-            f'  <g transform="translate(12 12) scale(1.6667)">{body}</g>\n</svg>\n')
+            f'  <defs>{STYLE}{DEFS}</defs>\n'
+            f'  <g transform="translate(3 3) scale(2.4167)">{body}</g>\n</svg>\n')
 
 
 G = {
@@ -168,6 +168,15 @@ G = {
             ("line", '<path d="M8.5 11.5h7M8.5 14.5h7M8.5 17.5h4.5"/>')],
 }
 
+# 앱마다 고유 색 (테마와 상관없이 늘 같음)
+COLORS = {
+    "folder": "#3E8CE6", "computer": "#5B6B7F", "control": "#8A63D2", "theme": "#E9A23B",
+    "gauge": "#22A06B", "notepad": "#E9A23B", "sticky": "#F0BE32", "archive": "#B07C4A",
+    "bag": "#E0497A", "globe": "#F26B2A", "image": "#1FA9A0", "video": "#E5484D",
+    "terminal": "#22A06B", "pulse": "#22A06B", "sun": "#6B7BD9", "camera": "#5B6B7F",
+    "shield": "#2F9E62", "phone": "#3E8CE6", "docsearch": "#D9534F", "sheet": "#2F9E62",
+    "slides": "#E8743D", "doc": "#3E8CE6",
+}
 NAMES = {
     "folder": ["hiyori-files", "org.kde.dolphin", "system-file-manager"],
     "computer": ["hiyori-computer"],
@@ -178,7 +187,8 @@ NAMES = {
     "sticky": ["hiyori-notes"],
     "archive": ["ark", "org.kde.ark", "utilities-file-archiver"],
     "bag": ["org.kde.discover", "plasmadiscover"],
-    "globe": ["com.google.Chrome", "google-chrome", "web-browser"],
+    # 기본 브라우저(Firefox)만. Chrome은 자기 아이콘을 씀 (같은 지구 그림이 둘이면 헷갈림)
+    "globe": ["org.mozilla.firefox", "firefox", "web-browser"],
     "image": ["gwenview", "org.kde.gwenview"],
     "video": ["org.kde.haruna", "org.videolan.VLC", "vlc"],
     "terminal": ["org.kde.konsole", "utilities-terminal"],
@@ -207,16 +217,17 @@ def main():
         out.mkdir(exist_ok=True)
         for theme, (text, bg, hl) in PREVIEW.items():
             for key, parts in G.items():
-                s = icon(parts).replace("#232629", text).replace("#ffffff", bg).replace("#2f7fe0", hl)
+                s = icon(parts, COLORS[key]).replace("#232629", text).replace("#ffffff", bg)
                 (out / f"{theme}--{key}.svg").write_text(s, encoding="utf-8")
         print(out)
         return
     n = 0
     for key, names in NAMES.items():
         for name in names:
-            (OUT / f"{name}.svg").write_text(icon(G[key]), encoding="utf-8", newline="\n")
+            (OUT / f"{name}.svg").write_text(icon(G[key], COLORS[key]), encoding="utf-8", newline="\n")
             n += 1
     print(f"앱 아이콘 {n}개를 다시 그림 → {OUT.relative_to(ROOT)}")
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -41,15 +41,15 @@ def app_icon(glyph):
 
 
 def folder_icon(emblem):
-    """강조색 폴더. 뒤판은 같은 색을 조금 어둡게, 안의 표시는 흰 선."""
+    """고정 색(파랑) 폴더 — 2026-12-08부터 테마와 상관없이 늘 같은 색. 뒤판은 같은 색을 조금 어둡게, 안의 표시는 흰 선."""
     back = "M6 14a4 4 0 0 1 4-4h14l5 5h25a4 4 0 0 1 4 4v29a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z"
     front = "M6 22a3 3 0 0 1 3-3h46a3 3 0 0 1 3 3v25a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z"
     mark = (f'  <g fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="2.2" stroke-linecap="round" '
             f'stroke-linejoin="round">{emblem}</g>\n') if emblem else ""
     return (HEAD +
-            f'  <path class="ColorScheme-Highlight" fill="currentColor" d="{back}"/>\n'
+            f'  <path fill="#3E8CE6" d="{back}"/>\n'
             f'  <path fill="#000000" fill-opacity="0.2" d="{back}"/>\n'
-            f'  <path class="ColorScheme-Highlight" fill="currentColor" d="{front}"/>\n'
+            f'  <path fill="#3E8CE6" d="{front}"/>\n'
             f'{mark}</svg>\n')
 
 
