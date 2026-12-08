@@ -363,7 +363,11 @@ for service in kdeconnect mdns dhcpv6-client; do
         echo "firewalld에 $service 서비스 정의 없음"
     fi
 done
-firewall-offline-cmd --zone=public --remove-service=ssh || true
+# (firewall-offline-cmd에서 --remove-service는 옛 lokkit 옵션과 겹쳐 영역용 이름을 씀)
+if firewall-offline-cmd --zone=public --list-services | tr ' ' '\n' | grep -qx ssh; then
+    firewall-offline-cmd --zone=public --remove-service-from-zone=ssh
+fi
+! firewall-offline-cmd --zone=public --list-services | tr ' ' '\n' | grep -qx ssh
 test "$(firewall-offline-cmd --get-default-zone)" = public
 echo "방화벽 기본 영역 public: $(firewall-offline-cmd --zone=public --list-services)"
 
