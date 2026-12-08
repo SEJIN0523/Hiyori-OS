@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Hiyori OS: 이미 쓰던 계정을 한 번만 Firefox 기본 브라우저로 옮김 (2026-12-08, hiyori-setup이 로그인 때 뒤에서 띄움)
+#  1) 내 계정의 기본 브라우저(웹 주소 · HTML)를 Firefox로
+#  2) 독에 고정된 Chrome 버튼을 Firefox 버튼으로 (Firefox 버튼이 이미 있으면 그대로)
+# 독(plasmashell)이 뜰 때까지 최대 2분 기다립니다. 독을 못 고쳤으면 다음 로그인 때 다시 시도.
+# 기록: ~/.local/state/hiyori/dock.log
+set -uo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/hiyori"
+MARK="$STATE_DIR/browser-firefox-v1"
+LOG="$STATE_DIR/dock.log"
+[ -e "$MARK" ] && exit 0
+mkdir -p "$STATE_DIR"
+
+FX=""
+for d in org.mozilla.firefox.desktop firefox.desktop; do
+    if [ -f "/usr/share/applications/$d" ]; then FX=$d; break; fi
+done
+[ -n "$FX" ] || { echo "$(date '+%F %T') Firefox 없음" >> "$LOG"; exit 0; }
+
+MIME="${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list"
+for key in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do
+    kwriteconfig6 --file "$MIME" --group "Default Applications" --key "$key" "$FX"
+done
+kwriteconfig6 --file kdeglobals --group General --key BrowserApplication "$FX"
+
+JS='
+var from = "applications:com.google.Chrome.desktop";
+var to = "applications:'"$FX"'";
+var ps = panels();
+for (var i = 0; i < ps.length; i++) {
+    var ws = ps[i].widgets("org.kde.plasma.icontasks").concat(ps[i].widgets("org.kde.plasma.taskmanager"));
+    for (var j = 0; j < ws.length; j++) {
+        var w = ws[j];
+        w.currentConfigGroup = ["General"];
+        var l = w.readConfig("launchers");
+        if (typeof l === "string") l = l ? l.split(",") : [];
+        l = l || [];
+        var k = l.indexOf(from);
+        var changed = false;
+        if (k !== -1 && l.indexOf(to) === -1) { l[k] = to; changed = true; }
+        if (changed) {
+            w.writeConfig("launchers", l);
+            try { w.reloadConfig(); } catch (e) { }
+        }
+        print("browser " + w.id + " " + (changed ? "changed" : "kept"));
+    }
+}
+print("done");
+'
+for _ in $(seq 60); do
+    sleep 2
+    out=$(dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$JS" 2>&1 \
+          | sed -n 's/^ *string "\(.*\)"$/\1/p') || continue
+    if grep -q 'done' <<<"$out"; then
+        echo "$(date '+%F %T') $(tr '\n' ' ' <<<"$out")" >> "$LOG"
+        touch "$MARK"
+        exit 0
+    fi
+done
+echo "$(date '+%F %T') 2분 안에 독을 고치지 못함 (다음 로그인 때 다시 시도)" >> "$LOG"

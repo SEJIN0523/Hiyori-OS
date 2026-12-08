@@ -12,6 +12,10 @@ if [[ "$lnf" =~ ^org\.hiyori\.([a-z]+)\.(light|dark)$ ]]; then
     mode=${BASH_REMATCH[2]}
 fi
 
+# 화면 배치: dock(독) | topbar(위쪽 막대). hiyori-layout이 기억한 값
+layout=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/layout" 2>/dev/null || echo dock)
+[ "$layout" = topbar ] || layout=dock
+
 # 전원 프로필 (KDE 전원 위젯과 같은 시스템 기능)
 prof=$(busctl get-property net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile 2>/dev/null | sed -E 's/^s "(.*)"$/\1/')
 case "$prof" in power-saver) power=save ;; performance) power=perf ;; *) power=balanced ;; esac
@@ -44,10 +48,10 @@ if [ -n "$line" ]; then
         org.kde.kdeconnect.device.battery charge 2>/dev/null | awk '{ print $2 }' || true)
 fi
 
-jq -cn --arg mood "$mood" --arg mode "$mode" --arg power "$power" --arg battery "$battery" \
+jq -cn --arg mood "$mood" --arg mode "$mode" --arg layout "$layout" --arg power "$power" --arg battery "$battery" \
        --arg cap "$cap" --arg bstat "$bstat" \
        --arg phone "$phone" --arg phoneId "$phone_id" --arg phoneBattery "$phone_batt" \
        --arg update "$update" --arg booted "$booted" --arg staged "$staged" --arg rollback "$rollback" \
-   '{mood:$mood, mode:$mode, power:$power, battery:$battery, capacity:$cap, batteryStatus:$bstat,
+   '{mood:$mood, mode:$mode, layout:$layout, power:$power, battery:$battery, capacity:$cap, batteryStatus:$bstat,
      phone:$phone, phoneId:$phoneId, phoneBattery:$phoneBattery,
      update:$update, version:$booted, stagedVersion:$staged, rollbackVersion:$rollback}'

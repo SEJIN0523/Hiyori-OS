@@ -161,6 +161,12 @@ PlasmoidItem {
         patch({ mode: m })
         run("hiyori-theme " + m)
     }
+    function setLayout(l) {
+        if (st.layout === l) return
+        patch({ layout: l })
+        // 패널을 다시 만들면 이 위젯도 사라지므로, 명령은 따로 떼어 실행
+        run("setsid -f /usr/bin/hiyori-layout " + l)
+    }
     function setPower(p) {
         patch({ power: p })
         run(helpers + "cc-power " + p)
@@ -1255,6 +1261,16 @@ PlasmoidItem {
                     PlasmaComponents3.Switch {
                         checked: root.st.mode === "dark"
                         onToggled: root.setMode(checked ? "dark" : "light")
+                    }
+                }
+                RowSep {}
+                ListRow {
+                    icon: "view-split-top-bottom"
+                    title: "위쪽 막대"
+                    subtitle: "맥처럼 위에 얇은 막대 한 줄 · 끄면 독"
+                    PlasmaComponents3.Switch {
+                        checked: root.st.layout === "topbar"
+                        onToggled: root.setLayout(checked ? "topbar" : "dock")
                     }
                 }
             }

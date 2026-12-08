@@ -139,7 +139,9 @@ theme=Breeze
 [KSplash]
 Theme=org.kde.breeze.desktop
 EOF
-    cp /ctx/layout.js "$dir/contents/layouts/org.kde.plasma.desktop-layout.js"
+    # 새 사용자의 기본 배치는 "독" (위쪽 막대는 hiyori-layout으로 바꿈)
+    cat /ctx/layouts/common.js /ctx/layouts/dock.js /ctx/layouts/desktop.js \
+        | sed "s/@BROWSER@/${HIYORI_BROWSER:?}/g" > "$dir/contents/layouts/org.kde.plasma.desktop-layout.js"
 }
 
 for f in BreezeLight BreezeDark; do

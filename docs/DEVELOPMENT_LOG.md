@@ -529,3 +529,9 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - **Hiyori 메모 위젯 (`hiyori-notes`, org.hiyori.notes)**: 바탕화면 포스트잇. 메모 하나 = 문서/메모 폴더의 txt 하나(0.8초 뒤 자동 저장,
   다른 편집기에서 고치면 반영). 색 5가지 · 항상 위 · 끌어 옮기기 · 모서리로 크기 · 삭제(휴지통) · 닫기(파일은 남음) · 닫아 둔 메모 다시 보기.
   위치 · 크기는 KWin 스크립트가 옮김 끝(interactiveMoveResizeFinished)마다 D-Bus로 알려 줘서 기억, 로그인 때 열어 둔 메모를 다시 띄움(자동 시작 파일).
+
+## 2026-12-08 창 장식 · 기본 브라우저 · 위쪽 막대
+
+- 창 장식: 소수 배율(165% 등)에서 Aurorae 조각 사이에 선이 보여, 모든 전역 테마의 기본 창 장식을 Breeze로. Hiyori Aurorae 테마는 그대로 설치됨. 메모 곡률 12px → 6px.
+- 기본 브라우저: Firefox (Fedora 기본 포함). Chrome은 계속 설치됨. 기존 계정은 `browser-firefox-once`가 한 번 기본 앱과 독의 Chrome 버튼을 Firefox로 바꿈.
+- 화면 배치 2가지: `build_files/layouts/`(common + dock | topbar). `hiyori-layout dock|topbar`, Hiyori 관리 → 모양 → "위쪽 막대". 위쪽 막대 = 시작 · 창 목록(지금 창 이름) · 앱 메뉴 · 트레이 · 관리 · 날짜와 시간 한 줄, 독 없음.

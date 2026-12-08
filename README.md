@@ -18,8 +18,9 @@ OS 전체가 하나의 이미지로 빌드되고, 업데이트는 이미지 단�
 - **테마 5종 × 밝게/어둡게**: 맑은 날(기본), 벚꽃, 새벽 안개, 말차, 노을.
 - **글꼴**: Pretendard(화면), D2Coding(터미널)
 - **화면 흐름**: 부팅 화면 → 로그인 → 바탕화면. 중간의 KDE 로딩 화면은 껐습니다.
-- **앱**: Chrome(기본 브라우저), 동영상 보기(Haruna), Steam, 그림 보기(Gwenview), 문서 보기(Okular), 압축 관리(Ark).
-  첫 로그인 때 알림과 함께 자동 설치됩니다. Firefox는 처음부터 들어 있습니다.
+- **앱**: Firefox(기본 브라우저, 처음부터 들어 있음), Chrome, 동영상 보기(Haruna), Steam, 그림 보기(Gwenview), 문서 보기(Okular), 압축 관리(Ark).
+  Firefox 말고는 첫 로그인 때 알림과 함께 자동 설치됩니다.
+- **화면 배치**: 아래 가운데의 독(기본) 또는 맥처럼 위쪽에 글자로 된 얇은 막대 한 줄. Hiyori 관리 → 모양 → "위쪽 막대" 스위치, 또는 `hiyori-layout topbar` / `hiyori-layout dock`.
 - **Chrome 한글 입력**: 한글이 입력되도록 필요한 Chrome 실행 옵션을 자동으로 넣습니다.
 - **업데이트 알림**: 새 버전이 준비되면 "다시 시작하면 적용됩니다" 알림이 한 번 뜹니다.
 - **점검 도구**: 터미널에서 `hiyori-check`를 실행하면 그래픽 가속, 메모리, 전원 상태를 한 화면에 보여 줍니다.
@@ -42,7 +43,7 @@ OS 전체가 하나의 이미지로 빌드되고, 업데이트는 이미지 단�
 | `Containerfile` | 기반 이미지 |
 | `build_files/build.sh` | 설치할 패키지, 기본 설정 |
 | `build_files/themes.sh` | 테마 5종의 색과 배경화면 정의. 표 한 줄이 테마 하나 |
-| `build_files/layout.js` | 독 배치와 독에 고정할 앱 |
+| `build_files/layouts/` | 화면 배치(독 · 위쪽 막대)와 독에 고정할 앱 |
 | `build_files/plymouth/` | 부팅 화면 |
 | `system_files/` | 이미지의 `/`에 그대로 복사되는 파일 |
 | `system_files/usr/share/hiyori/flatpaks.list` | 첫 로그인 때 자동 설치할 앱 |

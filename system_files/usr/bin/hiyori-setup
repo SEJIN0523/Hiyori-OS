@@ -64,6 +64,11 @@ if [ ! -e "$STATE_DIR/dock-computer-v2" ]; then
     systemd-run --user --collect --quiet --unit="hiyori-dock-computer-$$" /usr/bin/bash /usr/libexec/hiyori/dock-computer-once \
         || setsid -f /usr/bin/bash /usr/libexec/hiyori/dock-computer-once >/dev/null 2>&1 || true
 fi
+# 2-1b) 기본 브라우저를 Firefox로 (2026-12-08, 한 번만, 뒤에서. 독의 Chrome 버튼도 Firefox로)
+if [ ! -e "$STATE_DIR/browser-firefox-v1" ]; then
+    systemd-run --user --collect --quiet --unit="hiyori-browser-firefox-$$" /usr/bin/bash /usr/libexec/hiyori/browser-firefox-once \
+        || setsid -f /usr/bin/bash /usr/libexec/hiyori/browser-firefox-once >/dev/null 2>&1 || true
+fi
 # 2-2) "폴더에서 보기"는 이미지에서 Hiyori 탐색기로 연결됨 (/usr/share/dbus-1/services). 예전에 둔 사용자 쪽 파일은 정리
 rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.freedesktop.FileManager1.service"
 

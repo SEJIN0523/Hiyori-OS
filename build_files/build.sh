@@ -16,6 +16,10 @@ PACKAGES=(
     plymouth-plugin-script
     # 동그란 창 버튼 (SVG 창 장식 엔진)
     aurorae
+    # 기본 브라우저 (기반 이미지에 들어 있지만 확실히 해 둠)
+    firefox
+    # 위쪽 막대 배치의 "창 목록" 위젯
+    kdeplasma-addons
     # 휴대폰 연동 (파일 전송, 알림, 클립보드 공유)
     kde-connect
     # 작업 관리자 (Ctrl+Shift+Esc)
@@ -121,7 +125,23 @@ for size in 16 22; do
 done
 test -f /usr/share/icons/hiyori/places/16/folder-documents.svg
 gtk-update-icon-cache -f /usr/share/icons/hiyori 2>/dev/null || true
+# 기본 브라우저: Fedora에 들어 있는 Firefox (2026-12-08 사용자 결정, 전에는 Chrome)
+HIYORI_BROWSER=""
+for d in org.mozilla.firefox.desktop firefox.desktop; do
+    if [ -f "/usr/share/applications/$d" ]; then HIYORI_BROWSER=$d; break; fi
+done
+[ -n "$HIYORI_BROWSER" ] || { echo "Firefox 바로가기(.desktop)가 없습니다"; exit 1; }
+export HIYORI_BROWSER
+echo "기본 브라우저: $HIYORI_BROWSER"
+
 bash /ctx/themes.sh
+
+# 화면 배치 2가지 (hiyori-layout dock|topbar). 공통 부분을 앞에 붙이고 브라우저 이름을 채워 둠
+for l in dock topbar; do
+    mkdir -p /usr/share/hiyori/layouts
+    cat /ctx/layouts/common.js "/ctx/layouts/$l.js" | sed "s/@BROWSER@/$HIYORI_BROWSER/g" > "/usr/share/hiyori/layouts/$l.js"
+    if grep -q '@BROWSER@' "/usr/share/hiyori/layouts/$l.js"; then echo "브라우저 이름이 채워지지 않음: $l"; exit 1; fi
+done
 # 독이 쓰는 위젯이 이미지에 있는지 확인
 for w in org.hiyori.clock org.hiyori.control; do
     test -f "/usr/share/plasma/plasmoids/$w/contents/ui/main.qml"
@@ -206,19 +226,18 @@ set_default plasma-welcomerc General ShowUpdatePage  false
 test -f /etc/locale.conf
 ln -sf ../usr/share/zoneinfo/Asia/Seoul /etc/localtime
 
-### 6. 기본 브라우저: Chrome (Chrome은 첫 로그인 때 설치됨) ---------------
-# Firefox는 지우지 않고 함께 둡니다. 기본 앱 지정만 Chrome으로 바꿉니다.
-CHROME=com.google.Chrome.desktop
+### 6. 기본 브라우저: Firefox (2026-12-08부터. Chrome은 그대로 설치되고 기본 앱 지정만 Firefox) ---------------
+BROWSER=$HIYORI_BROWSER
 MIME_FILES=(/etc/xdg/mimeapps.list)
 for f in /etc/xdg/kde-mimeapps.list /usr/share/applications/mimeapps.list /usr/share/applications/kde-mimeapps.list; do
     [ -f "$f" ] && MIME_FILES+=("$f")
 done
 for f in "${MIME_FILES[@]}"; do
     for key in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do
-        kwriteconfig6 --file "$f" --group "Default Applications" --key "$key" "$CHROME"
+        kwriteconfig6 --file "$f" --group "Default Applications" --key "$key" "$BROWSER"
     done
 done
-set_default kdeglobals General BrowserApplication "$CHROME"
+set_default kdeglobals General BrowserApplication "$BROWSER"
 
 # 글 파일은 Hiyori 메모장으로
 for f in "${MIME_FILES[@]}"; do
