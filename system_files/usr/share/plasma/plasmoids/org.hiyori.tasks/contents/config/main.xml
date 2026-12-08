@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- 고정한 앱 (안 열려 있어도 글자 탭으로 보임). @BROWSER@는 빌드 때 기본 브라우저로 바뀜 -->
+    <entry name="launchers" type="StringList">
+      <default>applications:org.hiyori.files.desktop,applications:org.kde.konsole.desktop,applications:@BROWSER@</default>
+    </entry>
+    <!-- 탭에 보일 이름: "앱ID=이름" (오른쪽 버튼 → 이름 바꾸기). 없으면 앱 이름 그대로 -->
+    <entry name="names" type="StringList">
+      <default>org.hiyori.files=파일,org.kde.konsole=콘솔,@BROWSERID@=브라우저</default>
+    </entry>
+  </group>
+</kcfg>

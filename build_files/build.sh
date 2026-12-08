@@ -146,6 +146,10 @@ done
 LAUNCHER_CFG=/usr/share/plasma/plasmoids/org.hiyori.launcher/contents/config/main.xml
 sed -i "s/@BROWSER@/$HIYORI_BROWSER/g" "$LAUNCHER_CFG"
 if grep -q '@BROWSER@' "$LAUNCHER_CFG"; then echo "시작 메뉴 즐겨찾기에 브라우저 이름이 채워지지 않음"; exit 1; fi
+# 글자 탭의 기본 고정 앱 · 이름에도 기본 브라우저 (파일 · 콘솔 · 브라우저)
+TASKS_CFG=/usr/share/plasma/plasmoids/org.hiyori.tasks/contents/config/main.xml
+sed -i "s/@BROWSERID@/${HIYORI_BROWSER%.desktop}/g; s/@BROWSER@/$HIYORI_BROWSER/g" "$TASKS_CFG"
+if grep -q '@BROWSER' "$TASKS_CFG"; then echo "글자 탭 설정에 브라우저 이름이 채워지지 않음"; exit 1; fi
 # 독이 쓰는 위젯이 이미지에 있는지 확인
 for w in org.hiyori.clock org.hiyori.control org.hiyori.tasks org.hiyori.launcher org.hiyori.deskclock org.hiyori.wordmark; do
     test -f "/usr/share/plasma/plasmoids/$w/contents/ui/main.qml"
