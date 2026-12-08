@@ -11,7 +11,8 @@
 설정: ~/.config/Hiyori/notepad.conf
 
 창 테두리(2026-12-09, 코카게 첫 시안): 제목 표시줄 없이 한 줄 머리 = 메뉴(파일 · 편집 · 보기) · 파일 이름 · 동그라미 셋.
-머리의 빈 곳을 끌면 이동, 두 번 누르면 최대화. 창 둘레 5px의 보이지 않는 띠로 크기 조절.
+머리의 빈 곳을 끌면 이동, 두 번 누르면 최대화. 창 둘레 4px 띠로 크기 조절.
+(투명 창 + 둥근 모서리는 Plasma Wayland에서 머리가 사라져서 쓰지 않음: 불투명한 네모 창 + 1px 테두리)
 """
 import datetime
 import os
@@ -19,7 +20,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSettings, Qt, QTimer, QUrl
-from PySide6.QtGui import (QAction, QColor, QFont, QFontDatabase, QIcon, QKeySequence, QPainter, QPainterPath, QPen,
+from PySide6.QtGui import (QAction, QColor, QFont, QFontDatabase, QIcon, QKeySequence, QPainter, QPen,
                            QTextCursor, QTextDocument)
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel,
                                QLineEdit, QMainWindow, QMenuBar, QMessageBox, QPlainTextEdit, QPushButton, QToolButton,
@@ -199,8 +200,7 @@ class FindBar(QWidget):
         self.status.setText(f"{n}곳을 바꿨습니다")
 
 
-EDGE = 5          # 크기 조절 띠 (보이지 않음)
-RADIUS = 7        # Breeze 창과 비슷한 둥근 모서리
+EDGE = 4          # 크기 조절 띠 (창 바탕색)
 
 
 class CircleButton(QAbstractButton):
@@ -296,11 +296,9 @@ class Window(QMainWindow):
     def __init__(self, path=None):
         super().__init__()
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
-        self.setAttribute(Qt.WA_TranslucentBackground)
         self.setMouseTracking(True)
         self.menu_bar = QMenuBar()
         self.titlebar = TitleBar(self, self.menu_bar)
-        self.setMenuWidget(self.titlebar)
         self.apply_frame()
         self.settings = QSettings("Hiyori", "notepad")
         self.path = None
@@ -319,6 +317,7 @@ class Window(QMainWindow):
         v = QVBoxLayout(central)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
+        v.addWidget(self.titlebar)          # 창 머리는 본문 맨 위에 (메뉴 위젯 자리를 쓰지 않음)
         v.addWidget(self.edit, 1)
         v.addWidget(self.findbar)
         self.setCentralWidget(central)
@@ -651,7 +650,7 @@ class Window(QMainWindow):
 
     def apply_frame(self):
         m = 0 if self.maxed() else EDGE
-        self.setContentsMargins(m, m, m, m + (0 if self.maxed() else 2))
+        self.setContentsMargins(m, m, m, m)
         self.update()
 
     def changeEvent(self, e):
@@ -668,19 +667,14 @@ class Window(QMainWindow):
 
     def paintEvent(self, _):
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
         pal = self.palette()
+        p.fillRect(self.rect(), pal.window())
         if self.maxed():
-            p.fillRect(self.rect(), pal.window())
             return
-        r = QRectF(self.rect()).adjusted(EDGE + 0.5, EDGE + 0.5, -EDGE - 0.5, -EDGE - 0.5)
-        path = QPainterPath()
-        path.addRoundedRect(r, RADIUS, RADIUS)
-        p.fillPath(path, pal.window())
         line = QColor(pal.windowText().color())
         line.setAlphaF(0.16 if self.isActiveWindow() else 0.1)
         p.setPen(QPen(line, 1))
-        p.drawPath(path)
+        p.drawRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5))
 
     def edges_at(self, pos):
         if self.maxed():

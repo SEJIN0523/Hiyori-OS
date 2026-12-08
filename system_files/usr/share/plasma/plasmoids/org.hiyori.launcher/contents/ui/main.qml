@@ -117,7 +117,7 @@ PlasmoidItem {
     }
 
     onExpandedChanged: {
-        if (expanded) {
+        if (root.expanded) {
             query = ""
             page = "fav"
             confirm = ""
