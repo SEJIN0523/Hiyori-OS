@@ -62,6 +62,8 @@ PlasmoidItem {
     property var snd: ({ volume: 0, muted: false, sink: "", sinks: [] })
     property var pill: ({})
     readonly property var pageTitles: ({ net: "네트워크", sound: "소리", bat: "배터리" })
+    // 위쪽 막대 배치의 아래 큰 아이콘 줄 이름 (사용자가 이름을 정하면 여기만 바꿈)
+    readonly property string dockName: "독"
     // 배터리 탭 (cc-battery): 지금 상태 · 건강 · 충전 한도 · 최근 24시간 기록
     property var bat: ({ present: false, limit: { kind: "unsupported" }, charge: [], rate: [] })
     // 방금 고른 충전 한도: 암호 확인 · 적용이 끝나기 전에 읽은 예전 값이 화면을 되돌리지 않게 붙잡아 둠
@@ -1579,6 +1581,38 @@ PlasmoidItem {
                             root.patch({ wordmark: checked ? "on" : "off" })
                             root.run("/usr/bin/hiyori-layout wordmark " + (checked ? "on" : "off"))
                         }
+                    }
+                }
+            }
+
+            // 아래 독 (위쪽 막대 배치에서만): 끄기 · 창 피하기(켤 때 기본) · 숨김 · 항상
+            SectionLabel { text: root.dockName; visible: root.st.layout === "topbar" }
+            Group {
+                visible: root.st.layout === "topbar"
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: root.unit * 3
+                    spacing: root.unit * 2
+                    Segmented {
+                        options: [["off", "끄기"], ["dodge", "창 피하기"], ["autohide", "숨김"], ["always", "항상"]]
+                        current: root.st.bottomdock || "off"
+                        onPicked: key => {
+                            root.patch({ bottomdock: key })
+                            root.run("/usr/bin/hiyori-layout bottomdock " + key)
+                        }
+                    }
+                    PlasmaComponents3.Label {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: root.unit * 0.5
+                        wrapMode: Text.Wrap
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                        opacity: 0.6
+                        text: ({
+                            off: "화면 아래에 큰 아이콘 줄을 두지 않아요",
+                            dodge: "평소엔 보이고, 창이 " + root.dockName + " 자리까지 오면 숨어요",
+                            autohide: "마우스를 화면 맨 아래로 내리면 올라오고, " + root.dockName + " 밖으로 나가면 내려가요",
+                            always: "늘 보이고, 창은 " + root.dockName + " 위까지만 커져요"
+                        })[root.st.bottomdock || "off"]
                     }
                 }
             }

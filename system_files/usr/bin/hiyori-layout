@@ -8,6 +8,9 @@
 #                           바탕화면 왼쪽 아래 큰 시계(+ 배터리 한 줄) 켜기 / 끄기. 배치를 바꿔도 이 설정은 유지
 #   hiyori-layout wordmark on|off|status
 #                           위쪽 막대 배치의 오른쪽 아래 "HIYORI · 日和" 글자 켜기(기본) / 끄기
+#   hiyori-layout bottomdock off|dodge|autohide|always|status
+#                           위쪽 막대 배치에 아래 독(큰 아이콘 줄)을 더함 (기본 끔, 켜면 창 피하기)
+#                           dodge: 창이 독 자리에 오면 숨음 · autohide: 마우스를 맨 아래로 내리면 나옴 · always: 늘 보임
 # 패널을 모두 지우고 다시 만듭니다. 테마(분위기 · 밝기)와 배경화면은 그대로입니다.
 # 고른 배치는 ~/.config/hiyori/layout에 기억합니다 (Hiyori 관리 패널이 읽음).
 set -euo pipefail
@@ -16,6 +19,44 @@ DIR=/usr/share/hiyori/layouts
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/layout"
 CLOCK_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/deskclock"
 WORD_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/wordmark"
+BDOCK_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/bottomdock"
+
+# 위쪽 막대 배치의 아래 독: 있던 것을 지우고, 켜져 있으면 다시 만듦 (고정 앱 목록은 지우기 전에 읽어 두었다가 그대로 씀)
+apply_bottomdock() {
+    local layout="${1:-$(cat "$CONF" 2>/dev/null || echo dock)}" mode hiding fx=""
+    # 독 배치에서는 아래 패널이 곧 기본 독이므로 건드리지 않음
+    [[ "$layout" == topbar ]] || return 0
+    mode=$(cat "$BDOCK_CONF" 2>/dev/null || echo off)
+    case "$mode" in dodge) hiding=dodgewindows ;; autohide) hiding=autohide ;; always) hiding=none ;; *) mode=off; hiding=none ;; esac
+    for d in org.mozilla.firefox.desktop firefox.desktop; do
+        [[ -f "/usr/share/applications/$d" ]] && { fx=$d; break; }
+    done
+    plasma_eval "
+var keep = null;
+var ps = panels();
+for (var i = 0; i < ps.length; i++) {
+    if (ps[i].location !== 'bottom') continue;
+    var t = ps[i].widgets('org.kde.plasma.icontasks');
+    if (t.length) { t[0].currentConfigGroup = ['General']; keep = t[0].readConfig('launchers'); }
+    ps[i].remove();
+}
+if ('$mode' !== 'off') {
+    var dock = new Panel;
+    dock.location = 'bottom';
+    dock.height = Math.round(gridUnit * 3.2);
+    dock.hiding = '$hiding';
+    dock.floating = true;
+    dock.alignment = 'center';
+    try { dock.lengthMode = 'fit'; } catch (e) {}
+    var tasks = dock.addWidget('org.kde.plasma.icontasks');
+    tasks.currentConfigGroup = ['General'];
+    if (typeof keep === 'string') keep = keep ? keep.split(',') : null;
+    tasks.writeConfig('launchers', (keep && keep.length) ? keep : [
+        'applications:org.hiyori.files.desktop', 'applications:org.kde.konsole.desktop'${fx:+, 'applications:$fx'}]);
+    tasks.writeConfig('iconSpacing', 1);
+    tasks.writeConfig('maxStripes', 1);
+}"
+}
 
 plasma_eval() {
     dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell \
@@ -65,6 +106,21 @@ case "${1:-}" in
             status) cat "$CLOCK_CONF" 2>/dev/null || echo off; exit 0 ;;
             *) echo "사용법: hiyori-layout deskclock on|off|status" >&2; exit 2 ;;
         esac ;;
+    bottomdock)
+        case "${2:-status}" in
+            off|dodge|autohide|always)
+                mkdir -p "$(dirname "$BDOCK_CONF")"
+                echo "$2" > "$BDOCK_CONF"
+                apply_bottomdock
+                echo "아래 독: $2"; exit 0 ;;
+            on)
+                mkdir -p "$(dirname "$BDOCK_CONF")"
+                echo dodge > "$BDOCK_CONF"
+                apply_bottomdock
+                echo "아래 독: dodge"; exit 0 ;;
+            status) cat "$BDOCK_CONF" 2>/dev/null || echo off; exit 0 ;;
+            *) echo "사용법: hiyori-layout bottomdock off|dodge|autohide|always|status" >&2; exit 2 ;;
+        esac ;;
     wordmark)
         case "${2:-status}" in
             on|off)
@@ -75,7 +131,7 @@ case "${1:-}" in
             status) cat "$WORD_CONF" 2>/dev/null || echo on; exit 0 ;;
             *) echo "사용법: hiyori-layout wordmark on|off|status" >&2; exit 2 ;;
         esac ;;
-    *) echo "사용법: hiyori-layout [dock|topbar|status|deskclock on|off]" >&2; exit 2 ;;
+    *) echo "사용법: hiyori-layout [dock|topbar|status|deskclock on|off|wordmark on|off|bottomdock off|dodge|autohide|always]" >&2; exit 2 ;;
 esac
 
 script="$DIR/$choice.js"
@@ -83,6 +139,7 @@ script="$DIR/$choice.js"
 
 plasma_eval "$(cat "$script")"
 apply_clock "$choice"   # 배치를 바꿔도 큰 시계 · HIYORI 글자 설정은 그대로
+apply_bottomdock "$choice"
 
 mkdir -p "$(dirname "$CONF")"
 echo "$choice" > "$CONF"

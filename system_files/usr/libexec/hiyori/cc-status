@@ -19,6 +19,8 @@ deskclock=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/deskclock" 2>/dev/null
 [ "$deskclock" = on ] || deskclock=off
 wordmark=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/wordmark" 2>/dev/null || echo on)
 [ "$wordmark" = off ] || wordmark=on
+bottomdock=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/bottomdock" 2>/dev/null || echo off)
+case "$bottomdock" in dodge|autohide|always) ;; *) bottomdock=off ;; esac
 
 # 전원 프로필 (KDE 전원 위젯과 같은 시스템 기능)
 prof=$(busctl get-property net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile 2>/dev/null | sed -E 's/^s "(.*)"$/\1/')
@@ -52,10 +54,10 @@ if [ -n "$line" ]; then
         org.kde.kdeconnect.device.battery charge 2>/dev/null | awk '{ print $2 }' || true)
 fi
 
-jq -cn --arg mood "$mood" --arg mode "$mode" --arg layout "$layout" --arg deskclock "$deskclock" --arg wordmark "$wordmark" --arg power "$power" --arg battery "$battery" \
+jq -cn --arg mood "$mood" --arg mode "$mode" --arg layout "$layout" --arg deskclock "$deskclock" --arg wordmark "$wordmark" --arg bottomdock "$bottomdock" --arg power "$power" --arg battery "$battery" \
        --arg cap "$cap" --arg bstat "$bstat" \
        --arg phone "$phone" --arg phoneId "$phone_id" --arg phoneBattery "$phone_batt" \
        --arg update "$update" --arg booted "$booted" --arg staged "$staged" --arg rollback "$rollback" \
-   '{mood:$mood, mode:$mode, layout:$layout, deskclock:$deskclock, wordmark:$wordmark, power:$power, battery:$battery, capacity:$cap, batteryStatus:$bstat,
+   '{mood:$mood, mode:$mode, layout:$layout, deskclock:$deskclock, wordmark:$wordmark, bottomdock:$bottomdock, power:$power, battery:$battery, capacity:$cap, batteryStatus:$bstat,
      phone:$phone, phoneId:$phoneId, phoneBattery:$phoneBattery,
      update:$update, version:$booted, stagedVersion:$staged, rollbackVersion:$rollback}'
