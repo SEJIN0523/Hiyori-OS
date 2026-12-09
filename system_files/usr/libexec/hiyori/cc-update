@@ -2,7 +2,7 @@
 # Hiyori 관리 패널의 업데이트 "지금 확인" 버튼
 #   cc-update start    뒤에서 rpm-ostree upgrade 시작 (사용자 작업 hiyori-update, 패널을 닫아도 계속됨)
 #   cc-update status   진행 상황 JSON 한 줄: {state, percent, text, elapsed}
-#                      state: idle · running · staged(받아 둠) · latest(이미 최신) · error
+#                      state: idle · running · staged(받아 둠) · latest(이미 최신) · clock(시계가 틀려 실패) · error
 # 진행률은 rpm-ostree가 찍는 줄에서 계산합니다:
 #   "ostree chunk layers needed: 14 (412.3 MB)", "custom layers needed: 1 (97.6 MB)"  → 받아야 할 조각 수와 크기
 #   "Fetching ostree chunk sha256:... (52.1 MB)...done", "Fetching layer ...done"     → 받은 조각
@@ -47,11 +47,12 @@ status)
         /^Fetching / && !/done/ { fetching = 1 }
         /Staging deployment/ { staging = 1 }
         /No upgrade available|No change/ { latest = 1 }
+        /certificate has expired or is not yet valid/ { clock = 1 }   # 컴퓨터 시계가 틀리면 인증서 확인 실패
         /^EXIT / { code = $2 + 0; ended = 1 }
         END {
             el = start ? now - start : 0
             if (ended || running == 0) {
-                if (ended && code != 0) state = "error"
+                if (ended && code != 0) state = clock ? "clock" : "error"
                 else if (latest) state = "latest"
                 else if (ended) state = "staged"
                 else state = "error"

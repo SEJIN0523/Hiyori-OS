@@ -114,6 +114,7 @@ PlasmoidItem {
                     root.updating = false
                     root.updateMsg = u.state === "latest" ? "이미 최신 버전입니다"
                                    : u.state === "staged" ? ""
+                                   : u.state === "clock" ? "받지 못했습니다 · 컴퓨터 시계가 맞지 않아요 (설정 → 날짜와 시간에서 자동 설정)"
                                    : "받지 못했습니다 · 인터넷 연결을 확인하세요"
                     root.refresh()
                 }
