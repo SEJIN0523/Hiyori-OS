@@ -1561,6 +1561,20 @@ PlasmoidItem {
                         }
                     }
                 }
+                RowSep { visible: root.st.layout === "topbar" }
+                ListRow {
+                    visible: root.st.layout === "topbar"
+                    icon: "format-text-bold"
+                    title: "HIYORI 글자"
+                    subtitle: "오른쪽 아래 작은 이름 · 멈춰 있는 글자라 자원은 거의 안 씀"
+                    PlasmaComponents3.Switch {
+                        checked: root.st.wordmark !== "off"
+                        onToggled: {
+                            root.patch({ wordmark: checked ? "on" : "off" })
+                            root.run("/usr/bin/hiyori-layout wordmark " + (checked ? "on" : "off"))
+                        }
+                    }
+                }
             }
 
             // 전원: 고르기 막대 + 한 줄 설명. 노트북이면 배터리 보호 줄

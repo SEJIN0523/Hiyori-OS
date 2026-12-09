@@ -6,6 +6,8 @@
 #   hiyori-layout status    지금 배치 이름만 출력
 #   hiyori-layout deskclock on|off|status
 #                           바탕화면 왼쪽 아래 큰 시계(+ 배터리 한 줄) 켜기 / 끄기. 배치를 바꿔도 이 설정은 유지
+#   hiyori-layout wordmark on|off|status
+#                           위쪽 막대 배치의 오른쪽 아래 "HIYORI · 日和" 글자 켜기(기본) / 끄기
 # 패널을 모두 지우고 다시 만듭니다. 테마(분위기 · 밝기)와 배경화면은 그대로입니다.
 # 고른 배치는 ~/.config/hiyori/layout에 기억합니다 (Hiyori 관리 패널이 읽음).
 set -euo pipefail
@@ -13,15 +15,18 @@ set -euo pipefail
 DIR=/usr/share/hiyori/layouts
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/layout"
 CLOCK_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/deskclock"
+WORD_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hiyori/wordmark"
 
 plasma_eval() {
     dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell \
         org.kde.PlasmaShell.evaluateScript "string:$1" >/dev/null
 }
-# 큰 시계: 있던 것을 지우고, 켜져 있으면 왼쪽 아래에 다시 놓음
+# 바탕화면 위젯: 있던 것을 지우고, 켜져 있으면 다시 놓음
+#   큰 시계(기본 꺼짐) · HIYORI 글자(기본 켜짐, 위쪽 막대 배치에서만). $1 = 지금 배치
 apply_clock() {
-    local on=false
+    local on=false word=false layout="${1:-$(cat "$CONF" 2>/dev/null || echo dock)}"
     [[ "$(cat "$CLOCK_CONF" 2>/dev/null)" == on ]] && on=true
+    [[ "$layout" == topbar && "$(cat "$WORD_CONF" 2>/dev/null || echo on)" != off ]] && word=true
     plasma_eval "
 var ds = desktops();
 for (var i = 0; i < ds.length; i++) {
@@ -33,10 +38,10 @@ for (var i = 0; i < ds.length; i++) {
     if ($on) {
         ds[i].addWidget('org.hiyori.deskclock', Math.round(g.width * 0.08), bottom - Math.round(u * 6), Math.round(u * 26), Math.round(u * 6));
     }
-    // HIYORI 글자(위쪽 막대 배치)도 같은 높이 · 오른쪽 5.5% 자리로
+    // HIYORI 글자(위쪽 막대 배치): 같은 높이 · 오른쪽 5.5% 자리
     var wm = ds[i].widgets('org.hiyori.wordmark');
-    for (var k = 0; k < wm.length; k++) {
-        wm[k].remove();
+    for (var k = 0; k < wm.length; k++) wm[k].remove();
+    if ($word) {
         ds[i].addWidget('org.hiyori.wordmark', Math.round(g.width * 0.945 - u * 10), bottom - Math.round(u * 2), Math.round(u * 10), Math.round(u * 2));
     }
 }"
@@ -60,6 +65,16 @@ case "${1:-}" in
             status) cat "$CLOCK_CONF" 2>/dev/null || echo off; exit 0 ;;
             *) echo "사용법: hiyori-layout deskclock on|off|status" >&2; exit 2 ;;
         esac ;;
+    wordmark)
+        case "${2:-status}" in
+            on|off)
+                mkdir -p "$(dirname "$WORD_CONF")"
+                echo "$2" > "$WORD_CONF"
+                apply_clock
+                echo "HIYORI 글자: $2"; exit 0 ;;
+            status) cat "$WORD_CONF" 2>/dev/null || echo on; exit 0 ;;
+            *) echo "사용법: hiyori-layout wordmark on|off|status" >&2; exit 2 ;;
+        esac ;;
     *) echo "사용법: hiyori-layout [dock|topbar|status|deskclock on|off]" >&2; exit 2 ;;
 esac
 
@@ -67,7 +82,7 @@ script="$DIR/$choice.js"
 [[ -f "$script" ]] || { echo "배치 파일이 없습니다: $script" >&2; exit 1; }
 
 plasma_eval "$(cat "$script")"
-apply_clock          # 배치를 바꿔도 큰 시계 설정은 그대로
+apply_clock "$choice"   # 배치를 바꿔도 큰 시계 · HIYORI 글자 설정은 그대로
 
 mkdir -p "$(dirname "$CONF")"
 echo "$choice" > "$CONF"
