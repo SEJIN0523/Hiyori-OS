@@ -134,6 +134,25 @@ done
 export HIYORI_BROWSER
 echo "기본 브라우저: $HIYORI_BROWSER"
 
+# Firefox 확장: 가운데 버튼으로 잡아 끌기 스크롤 (2026-12-09)
+# Fedora의 Firefox는 프로그램 폴더(browser/extensions)에 둔 확장은 서명 없이도 받아들임 (Fedora 버그 1988841).
+# 그 자리의 확장이 처음부터 켜져 있도록 기본 설정을 하나 둠 (내 계정의 확장 폴더 등은 그대로 꺼진 채 시작).
+FFDIR=/usr/lib64/firefox
+[ -d "$FFDIR/browser" ] || { echo "Firefox 폴더가 없습니다: $FFDIR"; exit 1; }
+mkdir -p "$FFDIR/browser/extensions" "$FFDIR/browser/defaults/preferences"
+python3 - <<'PY'
+import os, zipfile
+src = "/usr/share/hiyori/firefox/grab-scroll"
+dst = "/usr/lib64/firefox/browser/extensions/grab-scroll@hiyori.xpi"
+with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:
+    for f in sorted(os.listdir(src)):
+        z.write(os.path.join(src, f), f)
+PY
+cat > "$FFDIR/browser/defaults/preferences/hiyori.js" <<'PREF'
+// Hiyori OS: 프로그램 폴더(APPLICATION 범위, 4)의 확장은 켜진 채로 시작
+pref("extensions.autoDisableScopes", 11);
+PREF
+
 bash /ctx/themes.sh
 
 # 화면 배치 2가지 (hiyori-layout dock|topbar). 공통 부분을 앞에 붙이고 브라우저 이름을 채워 둠

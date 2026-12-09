@@ -1,0 +1,20 @@
+{
+  "manifest_version": 2,
+  "name": "Hiyori 잡아 끌기 스크롤",
+  "version": "1.0",
+  "description": "마우스 가운데 버튼을 누른 채 끌면 페이지를 손으로 잡은 것처럼 움직입니다. 그냥 누르면(끌지 않으면) 원래대로 링크를 새 탭으로 엽니다.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "grab-scroll@hiyori",
+      "strict_min_version": "115.0"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["grab.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}

@@ -547,3 +547,8 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 - 탐색기(QML)와 메모장(PySide6)을 제목 표시줄 없는 창으로. 도구 줄 / 메뉴 줄이 곧 창 머리: 빈 곳 끌기 = 이동, 두 번 누르기 = 최대화, 오른쪽 끝 동그라미 셋(내리기 · 최대화 · 닫기, 닫기는 강조색).
 - 크기 조절은 둘레 띠(startSystemResize). 탐색기: 둥근 모서리 7px + 투명한 5px 띠. 메모장: 불투명한 네모 창 + 1px 테두리 + 4px 띠 (Plasma Wayland에서 투명 QMainWindow는 머리가 사라짐).
 - KWin 그림자는 없음(제목 없는 창). 다른 앱(Firefox · 설정 등)은 Breeze 테두리 그대로.
+
+## 2026-12-09 Firefox 확장: 가운데 버튼 잡아 끌기 스크롤
+
+- `system_files/usr/share/hiyori/firefox/grab-scroll/` (MV2, 내용 스크립트 하나). 가운데 버튼을 누른 채 끌면 마우스 아래의 스크롤 칸(없으면 페이지)을 손으로 잡은 듯 움직이고, 던지면 조금 미끄러짐. 5px 안 움직이고 놓으면 원래 가운데 클릭(새 탭). 입력 칸과 Ctrl/Shift/Alt 조합은 건드리지 않음.
+- 빌드 때 `/usr/lib64/firefox/browser/extensions/grab-scroll@hiyori.xpi`로 묶음. Fedora Firefox는 이 자리의 서명 없는 확장을 허용(Fedora 버그 1988841). `extensions.autoDisableScopes=11`로 이 자리 확장만 처음부터 켜짐.

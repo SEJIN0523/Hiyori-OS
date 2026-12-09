@@ -330,6 +330,14 @@ type_text("xdg-mime query default x-scheme-handler/https; journalctl --user -b -
 keys("ret")
 time.sleep(5)
 shot("79h-browser-qmlerrors")
+# Firefox 확장(잡아 끌기 스크롤)이 켜져 들어갔는지: 머리 없는 Firefox를 한 번 띄운 뒤 프로필의 확장 목록 확인
+type_text("clear; timeout 40 firefox --headless about:blank >/dev/null 2>&1; "
+          "f=$(find $HOME/.mozilla $HOME/.config/mozilla -name extensions.json 2>/dev/null | head -1); echo \"$f\"; "
+          "python3 -c \"import json,sys; [print(a['id'], 'active=', a['active'], 'scope=', a['location'], 'signed=', a.get('signedState')) "
+          "for a in json.load(open(sys.argv[1]))['addons'] if 'hiyori' in a['id']]\" \"$f\"")
+keys("ret")
+time.sleep(48)
+shot("79h3-firefox-ext")
 type_text("hiyori-layout deskclock on")
 keys("ret")
 time.sleep(8)
