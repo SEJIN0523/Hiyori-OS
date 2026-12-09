@@ -52,6 +52,18 @@ if [ ! -e "$STATE_DIR/altf4-v1" ]; then
         touch "$STATE_DIR/altf4-v1"
     fi
 fi
+# 1b) 아이콘 테마가 breeze 등으로 남아 있으면 Hiyori 아이콘으로 (한 번만, 2026-12-09)
+#     관리 버튼 등 Hiyori 아이콘을 이름으로 찾지 못해 로고로 보이던 문제. 사용자가 나중에 다른 아이콘을 골라도 다시 바꾸지 않음
+if [ ! -e "$STATE_DIR/icons-hiyori-v1" ]; then
+    if [ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme)" != hiyori ]; then
+        if [ -x /usr/libexec/plasma-changeicons ]; then
+            /usr/libexec/plasma-changeicons hiyori >/dev/null 2>&1 || kwriteconfig6 --file kdeglobals --group Icons --key Theme hiyori
+        else
+            kwriteconfig6 --file kdeglobals --group Icons --key Theme hiyori
+        fi
+    fi
+    touch "$STATE_DIR/icons-hiyori-v1"
+fi
 # 2) 독의 시스템 트레이를 Wi-Fi · 소리(노트북이면 배터리도)만 보이게 (나머지는 ^ 버튼 안으로). 독을 잠깐 내렸다 올리므로 뒤에서 실행
 #    기다리는 동안 이 스크립트가 끝나도 이어지도록 별도 사용자 작업으로 띄움 (자세한 건 tray-tidy-once)
 if [ ! -e "$STATE_DIR/tray-tidy-v2" ]; then

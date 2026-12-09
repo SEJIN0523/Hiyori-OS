@@ -49,6 +49,12 @@ wallpaper="/usr/share/wallpapers/Hiyori-${mood^}"
 [[ -d "/usr/share/plasma/look-and-feel/$package" ]] || { echo "테마가 없습니다: $package" >&2; exit 1; }
 
 plasma-apply-lookandfeel -a "$package"
+# 아이콘 테마는 전역 테마만으로는 바뀌지 않는 경우가 있어(실기기에서 breeze로 남음, 2026-12-09) 직접 지정
+if [[ -x /usr/libexec/plasma-changeicons ]]; then
+    /usr/libexec/plasma-changeicons hiyori >/dev/null 2>&1 || kwriteconfig6 --file kdeglobals --group Icons --key Theme hiyori
+else
+    kwriteconfig6 --file kdeglobals --group Icons --key Theme hiyori
+fi
 # 전역 테마를 적용해도 배경화면은 바뀌지 않으므로 따로 바꿉니다.
 # 배경화면 묶음에는 밝은 그림과 어두운 그림이 함께 들어 있어 밝기에 맞는 쪽이 쓰입니다.
 plasma-apply-wallpaperimage "$wallpaper" || true
