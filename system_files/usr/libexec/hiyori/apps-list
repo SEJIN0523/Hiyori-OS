@@ -9,6 +9,11 @@ import json
 import os
 import pwd
 import shutil
+import fcntl
+import re
+import subprocess
+import sys
+from pathlib import Path
 
 LANG = "ko"
 
@@ -38,7 +43,20 @@ def listed(value):
     return [v for v in value.replace(",", ";").split(";") if v]
 
 
-def read_app(path):
+APP_ID = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+){2,}")
+
+def state_dir():
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "hiyori"
+
+def user_flatpaks():
+    try:
+        p = subprocess.run(["flatpak", "list", "--user", "--app", "--columns=application"],
+                           check=True, capture_output=True, text=True, timeout=10)
+        return {x.strip() for x in p.stdout.splitlines() if APP_ID.fullmatch(x.strip())}
+    except (OSError, subprocess.SubprocessError):
+        return set()
+
+def read_app(path, installed=None):
     cp = configparser.ConfigParser(interpolation=None, strict=False)
     cp.optionxform = str
     try:
@@ -63,7 +81,9 @@ def read_app(path):
     name = localized(e, "Name")
     if not name:
         return None
+    flatpak_id = e.get("X-Flatpak", "").strip()
     return {
+        "flatpak": flatpak_id if installed is not None and flatpak_id in installed else "",
         "name": name,
         "generic": localized(e, "GenericName"),
         "keywords": " ".join(listed(localized(e, "Keywords"))),
@@ -74,6 +94,7 @@ def read_app(path):
 
 def apps():
     found = {}
+    installed = user_flatpaks()
     for d in data_dirs():
         base = os.path.join(d, "applications")
         if not os.path.isdir(base):
@@ -86,7 +107,7 @@ def apps():
                 app_id = os.path.relpath(path, base).replace(os.sep, "-")
                 if app_id in found:
                     continue
-                found[app_id] = read_app(path)   # 숨긴 앱도 자리를 차지해, 뒤쪽 경로의 같은 앱이 살아나지 않게
+                found[app_id] = read_app(path, installed)   # 숨긴 앱도 자리를 차지해, 뒤쪽 경로의 같은 앱이 살아나지 않게
     out = [dict(id=k, **v) for k, v in found.items() if v]
     out.sort(key=lambda a: a["name"].lower())
     return out
@@ -103,5 +124,63 @@ def user():
     return {"login": login, "name": full or login, "avatar": avatar}
 
 
+def remove_app(app_id):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    qt = QApplication(["hiyori-app-remove"])
+    qt.setApplicationName("Hiyori OS")
+    if not APP_ID.fullmatch(app_id) or app_id not in user_flatpaks():
+        QMessageBox.warning(None, "앱 제거", "사용자 계정에 설치된 Flatpak 앱만 제거할 수 있어요.")
+        return 1
+
+    name = next((a["name"] for a in apps() if a["flatpak"] == app_id), app_id)
+    box = QMessageBox()
+    box.setWindowTitle("앱 제거")
+    box.setTextFormat(Qt.TextFormat.PlainText)
+    box.setText(f"{name} 앱을 제거할까요?")
+    box.setInformativeText("앱 데이터는 지우지 않아요. 나중에 앱 스토어에서 다시 설치할 수 있어요.")
+    cancel = box.addButton("취소", QMessageBox.ButtonRole.RejectRole)
+    remove = box.addButton("제거", QMessageBox.ButtonRole.DestructiveRole)
+    box.setDefaultButton(cancel)
+    box.setEscapeButton(cancel)
+    box.exec()
+    if box.clickedButton() != remove:
+        return 2
+
+    try:
+        state = state_dir()
+        state.mkdir(parents=True, exist_ok=True)
+        with (state / "flatpaks.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if app_id not in user_flatpaks():
+                raise RuntimeError("이미 제거됐거나 설치 상태를 확인할 수 없어요.")
+            seen = state / "flatpaks-seen"
+            seen.mkdir(exist_ok=True)
+            # 제거가 중단되더라도 명시적 선택을 잊지 않음. 설치된 앱에는 영향 없음.
+            (seen / app_id).touch()
+            p = subprocess.run(["flatpak", "uninstall", "--user", "--app", "--noninteractive",
+                                "-y", app_id], capture_output=True, text=True)
+            if p.returncode != 0:
+                raise RuntimeError(p.stderr.strip() or "Flatpak 제거에 실패했어요.")
+    except BlockingIOError:
+        QMessageBox.warning(None, "앱 제거", "기본 앱 설치 또는 다른 제거 작업이 진행 중이에요. 다시 시도해 주세요.")
+        return 1
+    except (OSError, RuntimeError) as exc:
+        err = QMessageBox()
+        err.setIcon(QMessageBox.Icon.Warning)
+        err.setWindowTitle("앱 제거 실패")
+        err.setTextFormat(Qt.TextFormat.PlainText)
+        err.setText(str(exc))
+        err.exec()
+        return 1
+    QMessageBox.information(None, "앱 제거", "앱을 제거했어요.")
+    return 0
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--remove":
+        sys.exit(remove_app(sys.argv[2]))
+    if len(sys.argv) != 1:
+        sys.exit(2)
     print(json.dumps({"user": user(), "apps": apps()}, ensure_ascii=False))
