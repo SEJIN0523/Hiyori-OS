@@ -369,7 +369,10 @@ PlasmoidItem {
             onClicked: root.clicked("")
             Kirigami.Icon {
                 anchors.fill: parent
-                source: "hiyori-control-symbolic"
+                // 이름으로 찾다가 못 찾으면 KDE가 "hiyori"(로고)까지 거슬러 올라가므로 파일을 바로 씀 (2026-12-09 실기기)
+                source: "file:///usr/share/icons/hiyori/apps/scalable/hiyori-control-symbolic.svg"
+                isMask: true
+                color: Kirigami.Theme.textColor
                 active: compact.containsMouse
             }
             Rectangle {
@@ -449,7 +452,10 @@ PlasmoidItem {
                     width: bar.icon; height: bar.icon
                     Kirigami.Icon {
                         anchors.fill: parent
-                        source: "hiyori-control-symbolic"
+                        // 이름으로 찾다가 못 찾으면 KDE가 "hiyori"(로고)까지 거슬러 올라가므로 파일을 바로 씀 (2026-12-09 실기기)
+                source: "file:///usr/share/icons/hiyori/apps/scalable/hiyori-control-symbolic.svg"
+                isMask: true
+                color: Kirigami.Theme.textColor
                     }
                     Rectangle {
                         visible: root.st.update === "ready"
