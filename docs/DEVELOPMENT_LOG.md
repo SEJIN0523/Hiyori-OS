@@ -552,3 +552,11 @@ KDE의 글자 다듬기 설정은 Flatpak 안으로 전달되지 않기 때문�
 
 - `system_files/usr/share/hiyori/firefox/grab-scroll/` (MV2, 내용 스크립트 하나). 가운데 버튼을 누른 채 끌면 마우스 아래의 스크롤 칸(없으면 페이지)을 손으로 잡은 듯 움직이고, 던지면 조금 미끄러짐. 5px 안 움직이고 놓으면 원래 가운데 클릭(새 탭). 입력 칸과 Ctrl/Shift/Alt 조합은 건드리지 않음.
 - 빌드 때 `/usr/lib64/firefox/browser/extensions/grab-scroll@hiyori.xpi`로 묶음. Fedora Firefox는 이 자리의 서명 없는 확장을 허용(Fedora 버그 1988841). `extensions.autoDisableScopes=11`로 이 자리 확장만 처음부터 켜짐.
+
+## 2026-12-09 Firefox 배치: 세로 탭 + 컴팩트
+
+- 상단 바 아래 빈 공간이 크다는 사용자 의견. 이미지의 Firefox 기본 설정(`/usr/lib64/firefox/browser/defaults/preferences/hiyori.js`, build.sh)에 세로 탭(`sidebar.revamp` · `sidebar.verticalTabs`, 사이드바 도구는 기록 · 북마크만), 컴팩트 밀도(`browser.uidensity`=1), 탭을 제목 줄 자리로(`browser.tabs.inTitlebar`=1), 북마크 줄은 새 탭에서만.
+- 모두 `pref()` 기본값이라 기존 프로필에도 적용되고, 사용자가 Firefox에서 바꾸면 그 선택이 우선. 되돌리기: 탭 칸 오른쪽 클릭 → "가로 탭 켜기".
+- userChrome.css(탭 · 주소창 한 줄 합치기)는 업데이트마다 깨질 수 있어 쓰지 않음. 코카게 OS 1.0.5와 같은 값.
+- 다음 이미지 빌드(주간 예약 또는 수동 실행)부터 반영.
+

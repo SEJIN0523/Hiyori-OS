@@ -151,6 +151,17 @@ PY
 cat > "$FFDIR/browser/defaults/preferences/hiyori.js" <<'PREF'
 // Hiyori OS: 프로그램 폴더(APPLICATION 범위, 4)의 확장은 켜진 채로 시작
 pref("extensions.autoDisableScopes", 11);
+// 2026-12-09 상단 빈 공간 줄이기 (모두 기본값 — Firefox에서 바꾸면 그쪽이 우선):
+// 탭을 제목 줄 자리로(창 버튼은 Firefox가 직접 그림), 세로 탭(136+ 정식 기능)으로 가로 탭 줄 없앰,
+// 주소창 한 줄만 남김. 되돌리기: 탭 칸 오른쪽 클릭 → "가로 탭 켜기".
+pref("browser.tabs.inTitlebar", 1);
+pref("sidebar.revamp", true);
+pref("sidebar.verticalTabs", true);
+pref("sidebar.main.tools", "history,bookmarks");
+pref("browser.toolbars.bookmarks.visibility", "newtab");
+// 컴팩트 밀도: 도구 줄 여백만 줄임(Mozilla 공식 지원 대상 아님 — 깨지면 이 두 줄만 뺌)
+pref("browser.compactmode.show", true);
+pref("browser.uidensity", 1);
 PREF
 
 bash /ctx/themes.sh
