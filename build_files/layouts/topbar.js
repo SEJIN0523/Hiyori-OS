@@ -23,6 +23,7 @@ for (var i = 0; i < ds.length; i++) {
     var g = screenGeometry(ds[i].screen)
     var u = gridUnit
     try {
-        ds[i].addWidget("org.hiyori.wordmark", Math.round(g.width - u * 14), Math.round(g.height - u * 4.5), Math.round(u * 10), Math.round(u * 2))
+        // 화면 가장자리에서 오른쪽 5.5% · 아래 10% (큰 시계를 켜면 그 둘째 줄과 같은 높이)
+        ds[i].addWidget("org.hiyori.wordmark", Math.round(g.width * 0.945 - u * 10), Math.round(g.height * 0.90 - u * 2), Math.round(u * 10), Math.round(u * 2))
     } catch (e) { print("Hiyori: desktop widgets failed: " + e) }
 }

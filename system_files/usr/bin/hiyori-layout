@@ -27,9 +27,17 @@ var ds = desktops();
 for (var i = 0; i < ds.length; i++) {
     var ws = ds[i].widgets('org.hiyori.deskclock');
     for (var j = 0; j < ws.length; j++) ws[j].remove();
+    var g = screenGeometry(ds[i].screen), u = gridUnit;
+    // 시안처럼 화면 가장자리에서 넉넉히 떨어뜨림: 왼쪽 8%, 아래 10% (2026-12-09 사용자: 너무 구석에 붙음)
+    var bottom = Math.round(g.height * 0.90);
     if ($on) {
-        var g = screenGeometry(ds[i].screen), u = gridUnit;
-        ds[i].addWidget('org.hiyori.deskclock', Math.round(u * 4), Math.round(g.height - u * 10), Math.round(u * 26), Math.round(u * 6));
+        ds[i].addWidget('org.hiyori.deskclock', Math.round(g.width * 0.08), bottom - Math.round(u * 6), Math.round(u * 26), Math.round(u * 6));
+    }
+    // HIYORI 글자(위쪽 막대 배치)도 같은 높이 · 오른쪽 5.5% 자리로
+    var wm = ds[i].widgets('org.hiyori.wordmark');
+    for (var k = 0; k < wm.length; k++) {
+        wm[k].remove();
+        ds[i].addWidget('org.hiyori.wordmark', Math.round(g.width * 0.945 - u * 10), bottom - Math.round(u * 2), Math.round(u * 10), Math.round(u * 2));
     }
 }"
 }
