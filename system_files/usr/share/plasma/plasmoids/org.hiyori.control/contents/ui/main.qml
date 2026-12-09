@@ -63,7 +63,7 @@ PlasmoidItem {
     property var pill: ({})
     readonly property var pageTitles: ({ net: "네트워크", sound: "소리", bat: "배터리" })
     // 위쪽 막대 배치의 아래 큰 아이콘 줄 이름 (사용자가 이름을 정하면 여기만 바꿈)
-    readonly property string dockName: "독"
+    readonly property string dockName: "마루"   // 2026-12-09 사용자가 고른 이름 (볕 드는 마루 · 日和)
     // 배터리 탭 (cc-battery): 지금 상태 · 건강 · 충전 한도 · 최근 24시간 기록
     property var bat: ({ present: false, limit: { kind: "unsupported" }, charge: [], rate: [] })
     // 방금 고른 충전 한도: 암호 확인 · 적용이 끝나기 전에 읽은 예전 값이 화면을 되돌리지 않게 붙잡아 둠
