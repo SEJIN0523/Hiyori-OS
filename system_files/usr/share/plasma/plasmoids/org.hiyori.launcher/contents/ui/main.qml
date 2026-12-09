@@ -24,6 +24,7 @@ PlasmoidItem {
     property string page: "fav"          // fav | all
     property string confirm: ""          // 한 번 더 눌러야 하는 전원 동작
     property int nonce: 0
+    property bool removing: false
 
     readonly property real unit: Kirigami.Units.smallSpacing
     // 얇은 막대(위쪽 막대)에서는 작은 日 로고 + 누를 때 옅은 바탕. 글자는 없음 (2026-12-09 사용자 요청)
@@ -40,6 +41,11 @@ PlasmoidItem {
         connectedSources: []
         onNewData: (source, data) => {
             disconnectSource(source)
+            if (source.indexOf("apps-list --remove ") !== -1) {
+                root.removing = false
+                root.run("/usr/bin/python3 /usr/libexec/hiyori/apps-list")
+                return
+            }
             if (source.indexOf("apps-list") === -1) return
             try {
                 const j = JSON.parse(data["stdout"])
@@ -95,6 +101,12 @@ PlasmoidItem {
         if (!app) return
         run("gio launch " + sh(app.path))
         root.expanded = false
+    }
+    function removeApp(app) {
+        if (!app || !app.flatpak || removing) return
+        removing = true
+        root.expanded = false
+        run("/usr/bin/python3 /usr/libexec/hiyori/apps-list --remove " + sh(app.flatpak))
     }
     function isFavorite(id) { return Plasmoid.configuration.favorites.indexOf(id) !== -1 }
     function toggleFavorite(id) {
@@ -378,6 +390,13 @@ PlasmoidItem {
                                 text: root.isFavorite(cell.modelData.id) ? "즐겨찾기에서 빼기" : "즐겨찾기에 넣기"
                                 icon: root.isFavorite(cell.modelData.id) ? "bookmark-remove" : "bookmark-new"
                                 onClicked: root.toggleFavorite(cell.modelData.id)
+                            }
+                            PlasmaExtras.MenuItem {
+                                text: "앱 제거…"
+                                icon: "edit-delete"
+                                visible: !!cell.modelData.flatpak
+                                enabled: !root.removing
+                                onClicked: root.removeApp(cell.modelData)
                             }
                         }
                     }
