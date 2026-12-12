@@ -355,6 +355,7 @@ PlasmoidItem {
                                 Layout.alignment: Qt.AlignHCenter
                                 implicitWidth: root.appIconSize
                                 implicitHeight: implicitWidth
+                                roundToIconSize: false
                                 source: cell.modelData.icon
                             }
                             PlasmaComponents3.Label {
