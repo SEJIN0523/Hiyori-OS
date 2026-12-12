@@ -360,6 +360,7 @@ class Window(QMainWindow):
         self.update_title()
         self.update_status()
         self.update_count()
+        self.edit.setFocus(Qt.OtherFocusReason)
 
     # ---------- 메뉴 ----------
     def act(self, menu, text, slot, keys=None, icon=None, checkable=False):
