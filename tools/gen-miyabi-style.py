@@ -71,12 +71,13 @@ def surface_svg(surfaces, palette, opaque):
 
 
 def generate_themes(tokens, output):
-    radius, opacity = tokens["radius"], tokens["opacity"]
-    panel = (("", radius["dock"], opacity["dock"], 6), ("north", 0, opacity["bar"], 2),
-             ("floating", radius["dock"], opacity["dock"], 8))
-    dialog = (("", radius["panel"], opacity["popup"], 6),)
+    radius = tokens["radius"]
     tooltip = (("", radius["control"], 1, 7),)
     for scheme, palette in tokens["palette"].items():
+        opacity = tokens["opacity"] | tokens.get("opacityByScheme", {}).get(scheme, {})
+        panel = (("", radius["dock"], opacity["dock"], 6), ("north", 0, opacity["bar"], 2),
+                 ("floating", radius["dock"], opacity["dock"], 8))
+        dialog = (("", radius["panel"], opacity["popup"], 6),)
         for mode in tokens["transparencyModes"]:
             name = f"hiyori-miyabi-{scheme}" + ("-opaque" if mode == "off" else "")
             target = output / name

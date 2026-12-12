@@ -123,7 +123,7 @@ QQC2.ApplicationWindow {
 
     function tint(a) { const c = Kirigami.Theme.textColor; return Qt.rgba(c.r, c.g, c.b, a) }
     function listIcon(entry) {
-        if (entry.dir) return entry.icon || "folder"
+        if (entry.dir) return entry.icon && entry.icon !== "folder" ? entry.icon : "hiyori-files"
         if ((entry.ext || "").toLowerCase() === "pdf") return "hiyori-file-pdf-symbolic"
         if (/^(application-x-(executable|desktop|shellscript)|application-vnd\.appimage)/.test(entry.icon || "")) {
             return "hiyori-file-code-symbolic"

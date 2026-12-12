@@ -40,7 +40,7 @@ THEMES = {
     "hiyori-color-dark": ("Hiyori Color Dark", "bright"),
 }
 DOCUMENT = "M6 3h8l4 4v14H6zM14 3v5h4"
-FILE_SYMBOLS = {
+SYMBOLS = {
     "hiyori-file-text": DOCUMENT + "M9 12h6M9 15h6M9 18h4",
     "hiyori-file-pdf": DOCUMENT + "M9 17c3-6 3-8 4-5 1 3 3 4 2 5-1 1-3-1-6 0Z",
     "hiyori-file-image": "M3 5h18v14H3zM4 16l5-5 3 3 3-4 5 6M8 8h.1",
@@ -51,6 +51,8 @@ FILE_SYMBOLS = {
     "hiyori-file-office": DOCUMENT + "M9 11h6v6H9zM9 14h6M12 11v6",
     "hiyori-file-code": DOCUMENT + "M10 12l-2 2 2 2M14 12l2 2-2 2",
     "hiyori-file-unknown": DOCUMENT + "M10 12a2 2 0 1 1 3 2l-1 1v1M12 18h.1",
+    "hiyori-transparency": "M3 8l9-4 9 4-9 4zM3 12l9 4 9-4M3 16l9 4 9-4",
+    "hiyori-icon-mode": "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14l3 6h-6z",
 }
 
 
@@ -61,7 +63,7 @@ def fill_for(mode, light):
         return "#101C2C"
     if mode == "bright":
         rgb = (int(light[i:i + 2], 16) for i in (1, 3, 5))
-        return "#" + "".join(f"{round(value * 0.60 + 255 * 0.40):02X}" for value in rgb)
+        return "#" + "".join(f"{round(value * 0.45 + 255 * 0.55):02X}" for value in rgb)
     return light
 
 
@@ -77,7 +79,7 @@ def write(path, content):
 
 
 def generate_symbols(output):
-    for name, path in FILE_SYMBOLS.items():
+    for name, path in SYMBOLS.items():
         write(output / "hiyori/apps/scalable" / f"{name}-symbolic.svg",
               '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">\n'
               '  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color: #101C2C; }</style>\n'

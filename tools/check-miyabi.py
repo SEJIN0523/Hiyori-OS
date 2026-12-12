@@ -36,6 +36,36 @@ def path_attributes(icon):
     return path.attrib
 
 
+def rgb(color):
+    return tuple(int(color[index:index + 2], 16) / 255 for index in (1, 3, 5))
+
+
+def luminance(rgb_value):
+    linear = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb_value)
+    return sum(c * weight for c, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+
+def contrast(first, second):
+    low, high = sorted((luminance(first), luminance(second)))
+    return (high + 0.05) / (low + 0.05)
+
+
+def check_contrast(work, variants, form):
+    tokens = json.loads((ROOT / "assets/miyabi/tokens.json").read_text(encoding="utf-8"))
+    for theme in variants:
+        scheme = "dark" if theme.endswith("-dark") else "light"
+        palette = tokens["palette"][scheme]
+        opacity = tokens["opacity"] | tokens.get("opacityByScheme", {}).get(scheme, {})
+        colors = [rgb(path_attributes(work / "icons" / theme / "apps/scalable" /
+                                     (item["aliases"][0] + ".svg"))["fill"]) for item in form.values()]
+        for surface in ("bar", "dock", "popup"):
+            alpha = opacity[surface]
+            for level in (0, 1):
+                mixed = tuple(alpha * c + (1 - alpha) * level for c in rgb(palette["glass"]))
+                assert contrast(rgb(palette["text"]), mixed) >= tokens["targets"]["body"], (theme, surface, level)
+                assert min(contrast(c, mixed) for c in colors) >= tokens["targets"]["nonText"], (theme, surface, level)
+
+
 def run(work):
     shutil.copytree(SOURCE, work / "icons/hiyori")
     generate(work)
@@ -77,6 +107,7 @@ def run(work):
     for name in ("hiyori-blank", "hiyori-blank-full", "start-here", "distributor-logo"):
         rel = f"apps/scalable/{name}.svg"
         assert (SOURCE / rel).read_bytes() == (work / "icons/hiyori" / rel).read_bytes()
+    check_contrast(work, variants, form)
 
     surfaces = {"widgets/panel-background.svg": ("center", "north-center", "floating-center"),
                 "dialogs/background.svg": ("center",)}
@@ -98,6 +129,7 @@ def run(work):
 
     print("22 approved paths, 41 original aliases, 9 sizes, 4 icon themes, 4 Plasma styles")
     print("SVG masks, effect-off frames, branding, external icon exceptions and repeatability passed")
+    print("Token contrast over white and black backdrops: body >= 4.5:1 and app icons >= 3:1")
 
 
 if __name__ == "__main__":

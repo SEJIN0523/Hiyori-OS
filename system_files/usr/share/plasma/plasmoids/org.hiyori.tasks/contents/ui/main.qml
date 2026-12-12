@@ -164,14 +164,14 @@ PlasmoidItem {
                             text: tab.name
                             elide: Text.ElideRight
                             font.weight: tab.active ? Font.DemiBold : Font.Normal
-                            opacity: tab.active ? 1 : (tab.minimized || tab.launcher) ? 0.45 : 0.72
+                            opacity: tab.active ? 1 : 0.82
                         }
                         PlasmaComponents3.Label {
                             id: countLabel
                             visible: tab.count > 1
                             text: tab.count
                             font.pointSize: Kirigami.Theme.smallFont.pointSize
-                            opacity: 0.5
+                            opacity: 0.82
                             anchors.verticalCenter: label.verticalCenter
                         }
                     }

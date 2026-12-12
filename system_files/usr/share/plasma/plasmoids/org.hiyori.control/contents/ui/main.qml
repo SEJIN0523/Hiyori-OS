@@ -1458,7 +1458,7 @@ PlasmoidItem {
                 }
                 RowSep {}
                 ListRow {
-                    icon: "preferences-desktop-effects"
+                    icon: "hiyori-transparency-symbolic"
                     title: "투명 효과"
                     subtitle: !root.st.styleManaged ? "현재 Plasma 스타일에서 설정"
                         : root.st.transparency === "off" ? "불투명"
@@ -1474,7 +1474,7 @@ PlasmoidItem {
                 }
                 RowSep {}
                 ListRow {
-                    icon: "preferences-desktop-icons"
+                    icon: "hiyori-icon-mode-symbolic"
                     title: "앱 아이콘"
                     subtitle: root.st.iconsManaged ? "" : "현재 아이콘 테마 사용 중"
                     QQC2.ComboBox {
