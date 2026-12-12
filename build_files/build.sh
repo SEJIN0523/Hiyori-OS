@@ -29,9 +29,10 @@ PACKAGES=(
     # 점검 도구(hiyori-check)와 업데이트 알림이 쓰는 도구
     libva-utils
     jq
-    # 무선 랜 펌웨어: Intel 7265 등(iwlwifi). 기반 이미지에 보통 들어 있지만 확실히 해 둠
-    #  (8600G PC의 DERAPID PCE-AC1200 = Intel Wireless 7265, 8086:095a)
+    # 무선 랜 펌웨어: Intel 7265 및 MacBook Pro A1502 Early 2015의 Broadcom BCM43602
+    # (BCM43602는 커널 brcmfmac 드라이버 사용; Fedora 공식 펌웨어 패키지)
     iwlwifi-mvm-firmware
+    brcmfmac-firmware
     # Hiyori 탐색기 (화면 QML + 동작 파이썬). 시스템 Qt를 그대로 쓰는 페도라 PySide6
     python3-pyside6
     # 게임 화면 위 성능 표시 (Flatpak이 아닌 게임용. Steam은 Flatpak 확장을 따로 씀)
@@ -48,6 +49,13 @@ if (( ${#missing[@]} )); then
     exit 1
 fi
 dnf5 install -y "${PACKAGES[@]}"
+
+# MacBook Pro A1502 (Early 2015)의 BCM43602가 brcmfmac에 필요한 펌웨어가 이미지에 있는지 확인
+rpm -q brcmfmac-firmware
+test -f /usr/lib/firmware/brcm/brcmfmac43602-pcie.bin.xz || {
+    echo "BCM43602 펌웨어 파일이 없습니다"
+    exit 1
+}
 
 # 빌드 중에만 필요한 도구 (기반 이미지에 없던 것만 설치했다가 마지막에 제거)
 TEMP_PKGS=()
