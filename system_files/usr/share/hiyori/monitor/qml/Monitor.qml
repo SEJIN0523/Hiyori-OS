@@ -76,11 +76,10 @@ Window {
         readonly property real pad: win.u * 3
         implicitWidth: body.implicitWidth + pad * 2
         implicitHeight: body.implicitHeight + pad * 2
-        radius: win.u * 3.5
-        color: Qt.rgba(Kirigami.Theme.backgroundColor.r, Kirigami.Theme.backgroundColor.g, Kirigami.Theme.backgroundColor.b, 0.86)
+        radius: miyabiTokens.radius.window * win.k
+        color: Qt.rgba(Kirigami.Theme.backgroundColor.r, Kirigami.Theme.backgroundColor.g, Kirigami.Theme.backgroundColor.b, miyabiTokens.opacity.rail * (win.cfg.opacity ?? 0.92))
         border.width: 1
-        border.color: win.tint(0.1)
-        opacity: win.cfg.opacity || 0.92
+        border.color: win.tint(0.20)
 
         // 끌어서 옮기기 · 두 번 눌러 보기 바꾸기 · 오른쪽 단추로 설정
         MouseArea {
@@ -119,10 +118,10 @@ Window {
                 model: [["configure", "설정"], ["window-close", "닫기"]]
                 delegate: Rectangle {
                     required property var modelData
-                    width: win.u * 5; height: width
+                    width: Math.max(miyabiTokens.size.windowTarget, win.u * 5); height: width
                     radius: width * 0.3
                     color: btnMouse.containsMouse ? win.tint(0.15) : win.tint(0.07)
-                    Kirigami.Icon { anchors.centerIn: parent; width: parent.width * 0.62; height: width; source: modelData[0] }
+                    Kirigami.Icon { anchors.centerIn: parent; width: miyabiTokens.size.toolIcon; height: width; source: modelData[0] }
                     MouseArea {
                         id: btnMouse
                         anchors.fill: parent

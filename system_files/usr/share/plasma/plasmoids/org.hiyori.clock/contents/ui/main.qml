@@ -6,6 +6,7 @@
  */
 import QtQuick
 import QtQuick.Layouts
+import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.kirigami as Kirigami
@@ -38,9 +39,9 @@ PlasmoidItem {
 
     compactRepresentation: MouseArea {
         id: compact
-        // 두 줄이 들어가지 않을 만큼 얇은 막대에서만 한 줄로.
-        // (독 안에서 위젯이 받는 높이는 독 높이보다 작아서, 기준을 넉넉히 잡으면 독에서도 한 줄이 됨)
-        readonly property bool oneLine: height < Kirigami.Units.gridUnit * 1.4
+        // 위쪽 막대는 패널 테마의 안쪽 여백이 달라져도 한 줄을 유지합니다.
+        readonly property bool oneLine: Plasmoid.location === PlasmaCore.Types.TopEdge
+                                        || height < Kirigami.Units.gridUnit * 1.4
         // 두 줄일 때의 글자 크기: 기본 크기를 쓰되, 높이가 모자라면 두 줄이 들어가도록 줄임
         readonly property int twoLinePixelSize: Math.max(9, Math.min(Kirigami.Theme.defaultFont.pixelSize, Math.floor(height / 2.5)))
         Layout.minimumWidth: (oneLine ? line.implicitWidth : labels.implicitWidth) + Kirigami.Units.smallSpacing * 2

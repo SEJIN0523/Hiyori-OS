@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Per-user Miyabi preferences and KDE integration.
+
+miyabi_read() {
+    kreadconfig6 --file hiyoriappearancerc --group Miyabi --key "$1" --default "$2"
+}
+
+miyabi_icon_mode() {
+    local value
+    value=$(miyabi_read Icons auto)
+    case "$value" in mono|color) echo "$value" ;; *) echo auto ;; esac
+}
+
+miyabi_transparency() {
+    if [[ "$(miyabi_read Transparency auto)" == off ]]; then echo off; else echo auto; fi
+}
+
+miyabi_icon_theme() {
+    case "$1:$2" in
+        dark:color) echo hiyori-color-dark ;;
+        dark:*) echo hiyori-dark ;;
+        light:mono) echo hiyori-mono ;;
+        *) echo hiyori ;;
+    esac
+}
+
+miyabi_manages_icons() {
+    case "$1" in ""|hiyori|hiyori-dark|hiyori-mono|hiyori-color-dark) return 0 ;; esac
+    return 1
+}
+
+miyabi_manages_style() {
+    case "$1" in ""|default|hiyori-miyabi-light|hiyori-miyabi-dark|hiyori-miyabi-light-opaque|hiyori-miyabi-dark-opaque) return 0 ;; esac
+    return 1
+}
+
+miyabi_scheme() {
+    local package
+    package=$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage)
+    if [[ "$package" =~ ^org\.hiyori\.[a-z]+\.(dark|light)$ ]]; then echo "${BASH_REMATCH[1]}"; fi
+}
+
+miyabi_set_icons() {
+    local name=$1
+    [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme)" != "$name" ]] || return 0
+    if [[ ! -x /usr/libexec/plasma-changeicons ]] || ! /usr/libexec/plasma-changeicons "$name" >/dev/null 2>&1; then
+        kwriteconfig6 --file kdeglobals --group Icons --key Theme "$name" || return 1
+    fi
+    # The Plasma task model drops its cached app icons when KSycoca changes.
+    kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+}
+
+miyabi_set_style() {
+    local name=$1
+    [[ "$(kreadconfig6 --file plasmarc --group Theme --key name)" != "$name" ]] || return 0
+    plasma-apply-desktoptheme "$name" >/dev/null
+}
+
+miyabi_style_theme() {
+    local scheme=$1 transparency=$2 support colors
+    if [[ "$transparency" == auto ]]; then
+        colors=$(kreadconfig6 --file kdeglobals --group General --key ColorScheme)
+        support=$(busctl --user call org.kde.KWin /KWin org.kde.KWin supportInformation 2>/dev/null || true)
+        shopt -s nocasematch
+        if [[ "${QT_QUICK_BACKEND:-}" == software || "${LIBGL_ALWAYS_SOFTWARE:-0}" == 1 ||
+              "$colors" =~ HighContrast || "$support" =~ llvmpipe|softpipe|swrast|software.rasterizer ]]; then
+            transparency=off
+        fi
+        shopt -u nocasematch
+    fi
+    if [[ "$transparency" == off ]]; then
+        echo "hiyori-miyabi-$scheme-opaque"
+    else
+        echo "hiyori-miyabi-$scheme"
+    fi
+}
+
+miyabi_lock() {
+    local directory="${XDG_RUNTIME_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/hiyori}"
+    mkdir -p "$directory"
+    exec {miyabi_lock_fd}>"$directory/hiyori-appearance.lock"
+    flock "$miyabi_lock_fd"
+}
+
+miyabi_main() {
+    local scheme kind value current desired user_style
+    scheme=$(miyabi_scheme)
+    kind="${1:-sync}"
+    value="${2:-}"
+    case "$kind:$value:$#" in
+        sync::1|icons:auto:2|icons:mono:2|icons:color:2|transparency:auto:2|transparency:off:2) ;;
+        *) echo "사용법: hiyori-appearance sync | icons {auto|mono|color} | transparency {auto|off}" >&2; return 2 ;;
+    esac
+    if [[ -z "$scheme" ]]; then
+        [[ "$kind" == sync ]] && return 0
+        echo "Hiyori 전역 테마를 선택한 뒤 사용할 수 있어요." >&2
+        return 1
+    fi
+
+    miyabi_lock
+    if [[ "$kind" == icons || "$kind" == sync ]]; then
+        current=$(kreadconfig6 --file kdeglobals --group Icons --key Theme)
+        if miyabi_manages_icons "$current"; then
+            desired="${value:-$(miyabi_icon_mode)}"
+            miyabi_set_icons "$(miyabi_icon_theme "$scheme" "$desired")"
+            if [[ "$kind" == icons ]]; then
+                kwriteconfig6 --file hiyoriappearancerc --group Miyabi --key Icons "$value"
+            fi
+        elif [[ "$kind" == icons ]]; then
+            echo "아이콘 테마 $current 사용 중" >&2
+            return 1
+        fi
+    fi
+    if [[ "$kind" == transparency || "$kind" == sync ]]; then
+        current=$(kreadconfig6 --file plasmarc --group Theme --key name)
+        user_style=$(kreadconfig6 --file "${XDG_CONFIG_HOME:-$HOME/.config}/plasmarc" --group Theme --key name)
+        if miyabi_manages_style "$current" && [[ "$kind" != sync || "$user_style" != default ]]; then
+            desired="${value:-$(miyabi_transparency)}"
+            miyabi_set_style "$(miyabi_style_theme "$scheme" "$desired")"
+            if [[ "$kind" == transparency ]]; then
+                kwriteconfig6 --file hiyoriappearancerc --group Miyabi --key Transparency "$value"
+            fi
+        elif [[ "$kind" == transparency ]]; then
+            echo "Plasma 스타일 $current 사용 중" >&2
+            return 1
+        fi
+    fi
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    set -euo pipefail
+    miyabi_main "$@"
+fi

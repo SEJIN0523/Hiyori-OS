@@ -13,13 +13,26 @@ Rectangle {
     signal activated()
     signal context()
     Layout.fillWidth: true
-    implicitHeight: Kirigami.Units.gridUnit * 1.8
-    radius: app.unit * 2
-    color: current ? app.tint(0.11) : siMouse.containsMouse ? app.tint(0.05) : "transparent"
+    implicitHeight: app.sideRowHeight
+    radius: miyabiTokens.radius.selection
+    color: current ? Qt.alpha(Kirigami.Theme.highlightColor, 0.19)
+                   : siMouse.containsMouse ? app.tint(0.08) : "transparent"
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: label
+    Accessible.onPressAction: activated()
+    Keys.onReturnPressed: activated()
+    Keys.onSpacePressed: activated()
     RowLayout {
         anchors { fill: parent; leftMargin: app.unit * 2.5; rightMargin: app.unit * 2 }
         spacing: app.unit * 2.5
-        Kirigami.Icon { source: si.icon; implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth }
+        Kirigami.Icon {
+            source: si.icon
+            isMask: true
+            color: Kirigami.Theme.textColor
+            implicitWidth: app.sidebarIconSize
+            implicitHeight: implicitWidth
+        }
         QQC2.Label { Layout.fillWidth: true; text: si.label; elide: Text.ElideRight; font.weight: si.current ? Font.Medium : Font.Normal }
     }
     MouseArea {
@@ -42,6 +55,6 @@ Rectangle {
         color: "transparent"
         border.width: 2
         border.color: Kirigami.Theme.highlightColor
-        visible: siDrop.containsDrag
+        visible: siDrop.containsDrag || si.activeFocus
     }
 }

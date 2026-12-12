@@ -1,7 +1,7 @@
 """Hiyori 아이콘 테마 생성기.
 
 실행: python -X utf8 tools/gen-icons.py <dalbit-os 저장소 경로>  (저장소 루트에서)
-※ 앱 아이콘은 2026-12부터 tools/gen-app-icons.py가 그립니다. 이 스크립트를 다시 돌렸다면 그 뒤에 gen-app-icons.py도 돌리세요.
+승인된 앱 실루엣은 마지막에 gen-app-icons.py에서 다시 생성합니다.
 
 dalbit-os의 아이콘(둥근 사각 바탕 + 가는 선 그림)에서 그림 부분만 가져와 Hiyori 방식으로 다시 그립니다.
 
@@ -14,6 +14,7 @@ Hiyori 아이콘의 원칙
 """
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -139,8 +140,8 @@ def main():
 
     write(OUT / "index.theme", """[Icon Theme]
 Name=Hiyori
-Comment=Hiyori OS icons: one rounded-square shape, thin lines, colors from the current color scheme
-Comment[ko]=Hiyori OS 아이콘: 둥근 사각형 하나의 꼴, 가는 선, 색은 현재 색 구성표를 따름
+Comment=Hiyori Miyabi app silhouettes and symbolic icons
+Comment[ko]=Hiyori Miyabi 앱 실루엣과 단색 기호
 Inherits=breeze,hicolor
 FollowsColorScheme=true
 Directories=places/16,places/22,places/scalable,apps/scalable
@@ -171,7 +172,8 @@ MaxSize=512
 Type=Scalable
 Context=Applications
 """)
-    print(f"생성: {OUT.relative_to(ROOT)} (아이콘 {count + 1}개)")
+    subprocess.run([sys.executable, str(ROOT / "tools/gen-app-icons.py")], check=True)
+    print(f"생성: {OUT.relative_to(ROOT)} (기반 아이콘 {count + 1}개 및 Miyabi 앱 아이콘)")
 
 
 main()

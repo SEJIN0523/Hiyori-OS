@@ -16,6 +16,7 @@ cpu=""
 # 메모리 (GB)
 read -r mem_used mem_total < <(awk '/^MemTotal:/ { t = $2 } /^MemAvailable:/ { a = $2 }
     END { printf "%.1f %.1f\n", (t - a) / 1048576, t / 1048576 }' /proc/meminfo)
+storage=$(df -P -- "$HOME" 2>/dev/null | awk 'NR == 2 && $5 ~ /^[0-9]+%$/ { sub(/%$/, "", $5); print $5 }')
 
 # 그래픽 사용률 · VRAM · 온도 (amdgpu). 사용률을 알려 주는 첫 그래픽 장치 기준
 gpu=""; vram_used=""; vram_total=""; gpu_temp=""
@@ -76,5 +77,5 @@ fi
 
 jq -cn --arg cpu "$cpu" --arg mu "$mem_used" --arg mt "$mem_total" --arg gpu "$gpu" \
        --arg temp "$temp" --arg gt "$gpu_temp" --arg vu "$vram_used" --arg vt "$vram_total" --arg ghz "$cpu_ghz" \
-       --arg power "$power" --arg minutes "$minutes" --arg bstat "$bstat" \
-   '{cpu:$cpu, memUsed:$mu, memTotal:$mt, gpu:$gpu, temp:$temp, gpuTemp:$gt, vramUsed:$vu, vramTotal:$vt, cpuGhz:$ghz, power:$power, minutes:$minutes, batteryStatus:$bstat}'
+       --arg power "$power" --arg minutes "$minutes" --arg bstat "$bstat" --arg storage "$storage" \
+   '{cpu:$cpu, memUsed:$mu, memTotal:$mt, storage:$storage, gpu:$gpu, temp:$temp, gpuTemp:$gt, vramUsed:$vu, vramTotal:$vt, cpuGhz:$ghz, power:$power, minutes:$minutes, batteryStatus:$bstat}'

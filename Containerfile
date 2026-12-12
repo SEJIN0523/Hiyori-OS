@@ -11,6 +11,7 @@ FROM scratch AS ctx
 COPY build_files /
 COPY branding.env /
 COPY assets /assets
+COPY tools/gen-app-icons.py tools/gen-miyabi-style.py /tools/
 
 FROM ghcr.io/ublue-os/kinoite-main:${FEDORA_VERSION}
 

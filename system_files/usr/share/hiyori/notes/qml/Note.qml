@@ -23,7 +23,7 @@ Window {
     color: "transparent"
     width: w0
     height: h0
-    minimumWidth: 180
+    minimumWidth: 220
     minimumHeight: 140
     visible: true
 
@@ -33,11 +33,11 @@ Window {
         property string tip
         property bool on: false
         signal hit()
-        implicitWidth: 24; implicitHeight: 24
-        radius: 4
+        implicitWidth: miyabiTokens.size.windowTarget; implicitHeight: implicitWidth
+        radius: miyabiTokens.radius.selection
         color: on ? Qt.rgba(0, 0, 0, 0.14) : bbMouse.containsMouse ? Qt.rgba(0, 0, 0, 0.08) : "transparent"
-        opacity: bar.hovered || on ? 1 : 0.35
-        Behavior on opacity { NumberAnimation { duration: 120 } }
+        opacity: bar.hovered || on ? 1 : 0.68
+        Behavior on opacity { NumberAnimation { duration: Math.min(miyabiTokens.motionMs.hover, Kirigami.Units.shortDuration) } }
         Kirigami.Icon {
             anchors.centerIn: parent
             width: 16; height: 16
@@ -54,7 +54,7 @@ Window {
     Rectangle {
         id: card
         anchors.fill: parent
-        radius: 6        // Breeze 창 모서리와 같은 곡률
+        radius: miyabiTokens.radius.window
         color: win.paper
         border.width: 1
         border.color: Qt.darker(win.paper, 1.18)
@@ -69,7 +69,7 @@ Window {
                 id: bar
                 property bool hovered: barHover.hovered || textHover.hovered
                 Layout.fillWidth: true
-                Layout.preferredHeight: 32
+                Layout.preferredHeight: miyabiTokens.size.toolbar
                 HoverHandler { id: barHover }
                 MouseArea {
                     anchors.fill: parent
@@ -91,7 +91,7 @@ Window {
                             border.width: Qt.colorEqual(win.paper, modelData) ? 2 : 1
                             border.color: Qt.darker(modelData, 1.45)
                             opacity: bar.hovered ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 120 } }
+                            Behavior on opacity { NumberAnimation { duration: Math.min(miyabiTokens.motionMs.hover, Kirigami.Units.shortDuration) } }
                             MouseArea { anchors.fill: parent; anchors.margins: -2; onClicked: win.note.setColor(parent.modelData) }
                         }
                     }

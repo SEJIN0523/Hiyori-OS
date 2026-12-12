@@ -29,6 +29,9 @@ from PySide6.QtGui import QIcon
 from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent
 from PySide6.QtWidgets import QApplication
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from miyabi import tokens
+
 HERE = Path(__file__).resolve().parent
 HOME = Path.home()
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
@@ -187,6 +190,7 @@ class NotesApp(QObject):
             pass
         self.notes = {}
         self.engine = QQmlApplicationEngine()
+        self.engine.rootContext().setContextProperty("miyabiTokens", tokens())
         self.engine.warnings.connect(lambda ws: [_log(w.toString()) for w in ws])
         self.component = QQmlComponent(self.engine, QUrl.fromLocalFile(str(HERE / "qml" / "Note.qml")))
         if self.component.isError():

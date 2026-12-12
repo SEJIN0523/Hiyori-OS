@@ -7,7 +7,6 @@
  */
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Shapes
 import QtQuick.Window
 import QtQuick.Controls as QQC2
 import org.kde.plasma.plasmoid
@@ -32,12 +31,15 @@ PlasmoidItem {
         mood: "sky", mode: "light", power: "balanced", battery: "unsupported",
         capacity: "", batteryStatus: "",
         phone: "", phoneId: "", phoneBattery: "",
-        update: "ok", version: "", stagedVersion: "", rollbackVersion: ""
+        update: "", version: "", stagedVersion: "", rollbackVersion: "",
+        icons: "auto", transparency: "auto", iconsManaged: false, styleManaged: false, plasmaStyle: ""
     })
     // 자원 칸 (패널이 열려 있을 때만 2초마다 cc-stats로 읽음)
-    property var stats: ({ cpu: "", memUsed: "", memTotal: "", gpu: "", temp: "", power: "", minutes: "", batteryStatus: "" })
+    property var stats: ({ cpu: "", memUsed: "", memTotal: "", storage: "", gpu: "", temp: "", power: "", minutes: "", batteryStatus: "" })
     property int nonce: 0
     property string notice: ""
+    property bool changingAppearance: false
+    property string appearanceError: ""
     // 고정(핀): 켜면 다른 곳을 눌러도 패널이 닫히지 않음 (게임 옆에 띄워 두고 보기용). 독 버튼을 다시 누르면 닫힘
     property bool pinned: false
     // 업데이트 "확인" 버튼: 받는 중 표시와 결과 한 줄
@@ -49,9 +51,7 @@ PlasmoidItem {
     property int updateElapsed: 0
     hideOnWindowDeactivate: !pinned
     // 자원 그래프: 최근 기록 (2초 간격 × 150 = 5분). 패널이 열려 있는 동안만 쌓임
-    // 관리 탭의 작은 그래프는 마지막 60개(2분), 자원 탭의 큰 그래프는 전부(5분)를 그림
     readonly property int histLen: 150
-    readonly property int sparkLen: 60
     property var hist: ({ cpu: [], mem: [], gpu: [], temp: [], gpuTemp: [] })
     // 탭: manage(관리) · res(자원) · bat(배터리, 노트북만) · sys(시스템) · net(네트워크) · sound(소리)
     property string tab: "manage"
@@ -124,7 +124,11 @@ PlasmoidItem {
                 try { root.snd = JSON.parse(data["stdout"]) } catch (e) { console.warn("hiyori-control: sound parse failed:", e) }
             } else if (sourceName.indexOf("cc-pill") !== -1) {
                 try { root.pill = JSON.parse(data["stdout"]) } catch (e) { console.warn("hiyori-control: pill parse failed:", e) }
+            } else if (sourceName.startsWith(root.helpers + "appearance ")) {
+                root.appearanceError = data["exit code"] === 0 ? "" : "모양을 바꾸지 못했어요."
+                root.refresh()
             } else if (sourceName.indexOf("cc-status") !== -1) {
+                root.changingAppearance = false
                 try {
                     root.st = JSON.parse(data["stdout"])
                 } catch (e) {
@@ -142,6 +146,12 @@ PlasmoidItem {
         exec.connectSource(cmd + " #" + nonce)
     }
     function refresh() { run(helpers + "cc-status") }
+    function setAppearance(kind, value) {
+        if (changingAppearance) return
+        changingAppearance = true
+        appearanceError = ""
+        run(helpers + "appearance " + kind + " " + value)
+    }
     // 앱을 여는 줄을 누르면 패널을 닫음. 단, 고정해 둔 동안은 그대로 둠
     function checkUpdate() {
         if (updating) return
@@ -598,7 +608,7 @@ PlasmoidItem {
     }
     component RowSep: Rectangle {
         Layout.fillWidth: true
-        Layout.leftMargin: root.unit * 3 + root.iconBox + root.unit * 3
+        Layout.leftMargin: root.unit * 6 + 18
         implicitHeight: 1
         color: root.tint(0.07)
     }
@@ -615,7 +625,7 @@ PlasmoidItem {
         default property alias trailing: trailingRow.data
         signal activated()
         Layout.fillWidth: true
-        implicitHeight: Math.max(Kirigami.Units.gridUnit * 2.5, lrCol.implicitHeight + root.unit * 5)
+        implicitHeight: Math.max(36, lrCol.implicitHeight + root.unit * 4, trailingRow.implicitHeight + root.unit * 2)
 
         Rectangle {
             anchors.fill: parent
@@ -633,19 +643,12 @@ PlasmoidItem {
         RowLayout {
             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: root.unit * 3; rightMargin: root.unit * 3 }
             spacing: root.unit * 3
-            Rectangle {
-                implicitWidth: root.iconBox
-                implicitHeight: root.iconBox
-                radius: width * 0.3
-                color: Kirigami.Theme.highlightColor
-                Kirigami.Icon {
-                    anchors.centerIn: parent
-                    width: Math.round(root.iconBox * 0.58)
-                    height: width
-                    source: lr.icon
-                    isMask: true
-                    color: Kirigami.Theme.highlightedTextColor
-                }
+            Kirigami.Icon {
+                implicitWidth: 18
+                implicitHeight: implicitWidth
+                source: lr.icon
+                isMask: true
+                color: Kirigami.Theme.textColor
             }
             ColumnLayout {
                 id: lrCol
@@ -698,125 +701,41 @@ PlasmoidItem {
         }
     }
 
-    // 자원 고리: 가는 고리 하나에 강조색이 차오름. 가운데 숫자, 아래 이름
-    component Gauge: ColumnLayout {
-        id: gauge
-        property real value: 0          // 0~1
-        property string valueText: ""
-        property string unit: "%"
-        property string label: ""
-        property var history: []        // 최근 값들 (0~100). 고리 아래 작은 그래프
-        readonly property real size: Kirigami.Units.gridUnit * 2.7
-        readonly property real stroke: 3.5
-        // 레이아웃의 최대 폭은 안쪽 부품에서 정해지므로, 넓어질 수 있게 따로 풀어 줌 (네 고리가 칸 전체에 고르게 퍼지도록)
+    component ResourceSummary: ColumnLayout {
+        id: summary
+        required property string label
+        required property string value
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         Layout.maximumWidth: Number.POSITIVE_INFINITY
-        spacing: root.unit * 2
+        spacing: 4
 
-        Item {
-            Layout.alignment: Qt.AlignHCenter
-            implicitWidth: gauge.size
-            implicitHeight: gauge.size
-            Shape {
-                anchors.fill: parent
-                layer.enabled: true
-                layer.samples: 4
-                ShapePath {
-                    strokeColor: root.tint(0.09)
-                    strokeWidth: gauge.stroke
-                    fillColor: "transparent"
-                    capStyle: ShapePath.RoundCap
-                    PathAngleArc {
-                        centerX: gauge.size / 2; centerY: gauge.size / 2
-                        radiusX: (gauge.size - gauge.stroke) / 2; radiusY: radiusX
-                        startAngle: 0; sweepAngle: 360
-                    }
-                }
-                ShapePath {
-                    strokeColor: Kirigami.Theme.highlightColor
-                    strokeWidth: gauge.stroke
-                    fillColor: "transparent"
-                    capStyle: ShapePath.RoundCap
-                    PathAngleArc {
-                        id: arc
-                        centerX: gauge.size / 2; centerY: gauge.size / 2
-                        radiusX: (gauge.size - gauge.stroke) / 2; radiusY: radiusX
-                        startAngle: -90
-                        sweepAngle: Math.max(0.5, 360 * gauge.value)
-                        Behavior on sweepAngle { NumberAnimation { duration: Kirigami.Units.longDuration * 2; easing.type: Easing.OutCubic } }
-                    }
-                }
-            }
-            RowLayout {
-                anchors.centerIn: parent
-                spacing: 1
-                PlasmaComponents3.Label {
-                    Layout.alignment: Qt.AlignBaseline
-                    text: gauge.valueText !== "" ? gauge.valueText : "–"
-                    font.weight: Font.DemiBold
-                }
-                PlasmaComponents3.Label {
-                    Layout.alignment: Qt.AlignBaseline
-                    visible: gauge.valueText !== ""
-                    text: gauge.unit
-                    font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.9
-                    opacity: 0.55
-                }
-            }
+        PlasmaComponents3.Label {
+            Layout.fillWidth: true
+            text: summary.label
+            elide: Text.ElideRight
+            font.pointSize: Kirigami.Theme.smallFont.pointSize
         }
         PlasmaComponents3.Label {
-            Layout.alignment: Qt.AlignHCenter
-            text: gauge.label
-            font.pointSize: Kirigami.Theme.smallFont.pointSize
-            opacity: 0.6
-        }
-        // 작은 그래프: 왼쪽이 2분 전, 오른쪽이 지금. 선은 강조색, 아래는 옅게 채움
-        Canvas {
-            id: spark
             Layout.fillWidth: true
-            Layout.preferredHeight: Kirigami.Units.gridUnit * 1.6
-            readonly property color line: Kirigami.Theme.highlightColor
-            readonly property color base: root.tint(0.09)
-            onLineChanged: requestPaint()
-            onWidthChanged: requestPaint()
-            Connections { target: gauge; function onHistoryChanged() { spark.requestPaint() } }
-            onPaint: {
-                const ctx = getContext("2d")
-                ctx.reset()
-                const w = width, h = height, pad = 2
-                // 바닥선
-                ctx.strokeStyle = base
-                ctx.lineWidth = 1
-                ctx.beginPath(); ctx.moveTo(0, h - 0.5); ctx.lineTo(w, h - 0.5); ctx.stroke()
-                const d = gauge.history
-                if (!d || d.length < 2) return
-                const step = w / (root.sparkLen - 1)
-                const x0 = w - (d.length - 1) * step
-                const y = v => h - pad - (Math.max(0, Math.min(100, v)) / 100) * (h - pad * 2)
-                const pts = []
-                for (let i = 0; i < d.length; i++) if (!isNaN(d[i])) pts.push([x0 + i * step, y(d[i])])
-                if (pts.length < 2) return
-                ctx.beginPath()
-                ctx.moveTo(pts[0][0], h)
-                for (const p of pts) ctx.lineTo(p[0], p[1])
-                ctx.lineTo(pts[pts.length - 1][0], h)
-                ctx.closePath()
-                ctx.fillStyle = Qt.rgba(line.r, line.g, line.b, 0.16)
-                ctx.fill()
-                ctx.beginPath()
-                ctx.moveTo(pts[0][0], pts[0][1])
-                for (const p of pts) ctx.lineTo(p[0], p[1])
-                ctx.strokeStyle = line
-                ctx.lineWidth = 1.5
-                ctx.lineJoin = "round"
-                ctx.stroke()
+            text: summary.value === "" ? "—" : summary.value + "%"
+            font.weight: Font.DemiBold
+            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 4
+            radius: 2
+            color: root.tint(0.20)
+            Rectangle {
+                width: parent.width * root.frac(summary.value, 100)
+                height: parent.height
+                radius: parent.radius
+                color: Kirigami.Theme.highlightColor
             }
         }
     }
 
-    // 자원 탭의 큰 그래프 칸: 이름 · 보조 정보 · 지금 값, 아래에 5분 흐름 (눈금 25 · 50 · 75 %)
-    // history2가 있으면 두 번째 선(옅은 글자색)을 함께 그림 (온도: CPU · 그래픽)
     component BigGraph: Tile {
         id: bg
         property string title: ""
@@ -1056,7 +975,7 @@ PlasmoidItem {
     // ---------- 패널 ----------
     fullRepresentation: Item {
         readonly property real pad: root.unit * 2
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 20
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 21
         Layout.minimumWidth: Kirigami.Units.gridUnit * 18
         Layout.preferredHeight: panel.implicitHeight + pad * 2
         Layout.minimumHeight: Kirigami.Units.gridUnit * 18
@@ -1089,7 +1008,7 @@ PlasmoidItem {
                         Layout.fillWidth: true
                         text: root.page !== "" ? root.pageTitles[root.page] : "Hiyori 관리"
                         font.weight: Font.Bold
-                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.6
+                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.45
                     }
                     // 고정 버튼: 켜 두면 게임이나 다른 창을 눌러도 패널이 떠 있음
                     PlasmaComponents3.ToolButton {
@@ -1107,8 +1026,8 @@ PlasmoidItem {
                     Layout.fillWidth: true
                     visible: root.page === ""
                     text: [root.st.version ? "Hiyori " + root.st.version : "",
-                           root.st.update === "ready" ? "업데이트 준비됨" : "최신 상태",
-                           root.batteryText()].filter(t => t !== "").join(" · ")
+                           root.st.update === "ready" ? "업데이트 준비됨" : "",
+                           root.batteryText(), root.powerText()].filter(t => t !== "").join(" · ")
                     font.pointSize: Kirigami.Theme.smallFont.pointSize
                     opacity: 0.6
                     elide: Text.ElideRight
@@ -1464,35 +1383,26 @@ PlasmoidItem {
             Layout.fillWidth: true
             spacing: root.unit * 2
 
-            // 자원: 제목 없이 고리 네 개만 (누르면 자원 탭으로)
-            Tile {
-                implicitHeight: resCol.implicitHeight + root.unit * 8
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.tab = "res"
+            QQC2.AbstractButton {
+                Layout.fillWidth: true
+                Layout.bottomMargin: root.unit
+                padding: root.unit * 3
+                Accessible.name: "자원 상세 보기"
+                onClicked: root.tab = "res"
+                background: Rectangle {
+                    radius: 8
+                    color: root.tint(parent.hovered ? 0.10 : 0)
+                    border.width: parent.visualFocus ? 2 : 0
+                    border.color: Kirigami.Theme.highlightColor
                 }
-                ColumnLayout {
-                    id: resCol
-                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: root.unit * 4 }
-                    spacing: root.unit * 3
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: root.unit * 2
-                        Gauge { label: "CPU"; value: root.frac(root.stats.cpu, 100); valueText: root.stats.cpu; history: root.hist.cpu.slice(-root.sparkLen) }
-                        Gauge { label: "메모리"; value: root.frac(root.memPercent(), 100); valueText: root.memPercent(); history: root.hist.mem.slice(-root.sparkLen) }
-                        Gauge { label: "그래픽"; value: root.frac(root.stats.gpu, 100); valueText: root.stats.gpu; history: root.hist.gpu.slice(-root.sparkLen) }
-                        Gauge { label: "온도"; value: root.frac(root.stats.temp, 100); valueText: root.stats.temp; unit: "°"; history: root.hist.temp.slice(-root.sparkLen) }
-                    }
-                    PlasmaComponents3.Label {
-                        visible: text !== ""
-                        Layout.alignment: Qt.AlignHCenter
-                        text: root.powerText()
-                        font.pointSize: Kirigami.Theme.smallFont.pointSize
-                        opacity: 0.6
-                    }
+                contentItem: RowLayout {
+                    spacing: root.unit * 4
+                    ResourceSummary { label: "CPU"; value: root.stats.cpu }
+                    ResourceSummary { label: "메모리"; value: String(root.memPercent()) }
+                    ResourceSummary { label: "저장 공간"; value: root.stats.storage || "" }
                 }
             }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: root.tint(0.18) }
 
             // 모양: 분위기 줄(오른쪽에 강조색 견본) + 어둡게 스위치
             SectionLabel { text: "모양" }
@@ -1545,6 +1455,43 @@ PlasmoidItem {
                         checked: root.st.mode === "dark"
                         onToggled: root.setMode(checked ? "dark" : "light")
                     }
+                }
+                RowSep {}
+                ListRow {
+                    icon: "hiyori-transparency-symbolic"
+                    title: "투명 효과"
+                    subtitle: !root.st.styleManaged ? "현재 Plasma 스타일에서 설정"
+                        : root.st.transparency === "off" ? "불투명"
+                        : (root.st.plasmaStyle || "").endsWith("-opaque") ? "렌더링 환경에 맞춰 불투명 적용"
+                        : "지원되는 화면에서 자동 적용"
+                    PlasmaComponents3.Switch {
+                        text: ""
+                        Accessible.name: "투명 효과"
+                        enabled: root.st.styleManaged && !root.changingAppearance
+                        checked: root.st.transparency !== "off"
+                        onToggled: root.setAppearance("transparency", checked ? "auto" : "off")
+                    }
+                }
+                RowSep {}
+                ListRow {
+                    icon: "hiyori-icon-mode-symbolic"
+                    title: "앱 아이콘"
+                    subtitle: root.st.iconsManaged ? "" : "현재 아이콘 테마 사용 중"
+                    QQC2.ComboBox {
+                        Accessible.name: "앱 아이콘 모드"
+                        model: ["자동", "단색", "컬러"]
+                        enabled: root.st.iconsManaged && !root.changingAppearance
+                        currentIndex: Math.max(0, ["auto", "mono", "color"].indexOf(root.st.icons))
+                        onActivated: index => root.setAppearance("icons", ["auto", "mono", "color"][index])
+                    }
+                }
+                PlasmaComponents3.Label {
+                    Layout.fillWidth: true
+                    Layout.margins: root.unit * 2
+                    visible: root.appearanceError !== ""
+                    text: root.appearanceError
+                    wrapMode: Text.Wrap
+                    color: Kirigami.Theme.negativeTextColor
                 }
                 RowSep {}
                 ListRow {
