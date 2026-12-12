@@ -7,7 +7,16 @@
 # 다음 Fedora(45 등)로의 업그레이드는 이 숫자를 바꿔서 직접 진행합니다.
 ARG FEDORA_VERSION=44
 
+# 지정된 픽셀 크기로 배경을 생성합니다. Node는 이 단계에서만 사용합니다.
+FROM docker.io/library/node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS wallpaper-render
+COPY tools/render-wallpaper.cjs /render-wallpaper.cjs
+RUN node /render-wallpaper.cjs all 2560 1600 /render --plasma && \
+    node /render-wallpaper.cjs all 3840 2160 /render --plasma && \
+    node /render-wallpaper.cjs all 5120 2880 /render --plasma && \
+    node /render-wallpaper.cjs all 5120 3200 /render --plasma
+
 FROM scratch AS ctx
+COPY --from=wallpaper-render /render/ /wallpapers/
 COPY build_files /
 COPY branding.env /
 COPY assets /assets
