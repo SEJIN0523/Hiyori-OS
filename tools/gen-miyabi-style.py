@@ -24,7 +24,9 @@ def frame(prefix, radius, color, alpha, margin, edge=None, edge_alpha=0):
     m = r + 2
     far = m + 6
     cmd = f"M0 {r}A{r} {r} 0 0 1 {r} 0V{r}Z"
-    corner_edge = f"M.5 {r}A{r - .5} {r - .5} 0 0 1 {r} .5"
+    # Keep the seam inside the slice so its stroke does not extend the SVG bounds.
+    corner_edge = f"M0 {r}A{r} {r} 0 0 1 {r} 0V1A{r - 1} {r - 1} 0 0 0 1 {r}Z"
+    edge_side = "bottom" if prefix == "north" else "top"
     prefix = f"{prefix}-" if prefix else ""
     tiles = {
         "center": (m, m, 4, 4),
@@ -36,8 +38,8 @@ def frame(prefix, radius, color, alpha, margin, edge=None, edge_alpha=0):
     result = []
     for name, (x, y, width, height) in tiles.items():
         layer = rect(x, y, width, height, color, alpha)
-        if name == "top" and edge:
-            layer += rect(x, y, width, 1, edge, edge_alpha)
+        if name == edge_side and edge:
+            layer += rect(x, y + height - 1 if edge_side == "bottom" else y, width, 1, edge, edge_alpha)
         result.append(f'<g id="{prefix}{name}">{layer}</g>')
 
     for name, x, y, sx, sy in (
@@ -47,10 +49,9 @@ def frame(prefix, radius, color, alpha, margin, edge=None, edge_alpha=0):
         if radius:
             layer = f'<path d="{cmd}" fill="{color}" fill-opacity="{alpha}"/>'
             if edge and sy == 1:
-                layer += (f'<path d="{corner_edge}" fill="none" stroke="{edge}"'
-                          f' stroke-opacity="{edge_alpha}"/>')
+                layer += f'<path d="{corner_edge}" fill="{edge}" fill-opacity="{edge_alpha}"/>'
         else:
-            layer = rect(0, 0, 1, 1, edge or color, edge_alpha if edge else alpha)
+            layer = rect(0, 0, 1, 1, color, alpha)
         result.append(f'<g id="{prefix}{name}" transform="translate({x} {y}) scale({sx} {sy})">{layer}</g>')
 
     if margin is not None:
@@ -87,7 +88,7 @@ def generate_themes(tokens, output):
                 "KPlugin": {
                     "Id": name,
                     "Name": f"Hiyori Miyabi ({scheme}{', opaque' if opaque else ''})",
-                    "Version": tokens["version"],
+                    "Version": f"{tokens['version']}.1",
                     "License": "MIT",
                 },
             }
