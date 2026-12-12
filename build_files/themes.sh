@@ -13,6 +13,7 @@ THEMES=(
     "Sunset|노을|222,102,54|236,124,76|#d6c6ff #ffc0c6 #ffd6ae #fff0c8 0.85|#170f2e #56214f #b9503d #ff965a 0.45"
     "Kokage|코카게|47,109,184|81,149,225|#ddeefb #f3f9fe #e4f3fd #ffffff 0.85|#0b1120 #111a30 #0a0f1c #5195e1 0.20"
 )
+# 기본 6종은 tools/render-wallpaper.cjs가 생성한 PNG를 사용합니다. 아래는 기존 SVG 생성 규칙입니다.
 # 배경화면 그림이 따로 있으면(assets/themes/<id>-light.svg · -dark.svg) 위 색 대신 그 그림을 씀
 #   코카게: tools/gen-kokage-wallpaper.py로 만든 나뭇잎 그늘 그림
 
@@ -65,8 +66,21 @@ render() { # SVG파일 출력폴더
 make_wallpaper() { # 패키지ID 이름 밝은SVG 어두운SVG
     local dir="$WALLPAPERS/$1"
     mkdir -p "$dir/contents"
-    render "$3" "$dir/contents/images"
-    render "$4" "$dir/contents/images_dark"
+    local src="/ctx/wallpapers/$1/contents" sub res
+    case "$1" in
+        Hiyori-Sky|Hiyori-Sakura|Hiyori-Mist|Hiyori-Matcha|Hiyori-Sunset|Hiyori-Kokage)
+            for sub in images images_dark; do
+                mkdir -p "$dir/contents/$sub"
+                for res in 2560x1600 3840x2160 5120x2880 5120x3200; do
+                    install -m 0644 "$src/$sub/$res.png" "$dir/contents/$sub/$res.png"
+                done
+            done
+            ;;
+        *)
+            render "$3" "$dir/contents/images"
+            render "$4" "$dir/contents/images_dark"
+            ;;
+    esac
     cat > "$dir/metadata.json" <<EOF
 {
     "KPackageStructure": "Wallpaper/Images",
