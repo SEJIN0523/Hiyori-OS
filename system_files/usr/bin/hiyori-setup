@@ -52,6 +52,30 @@ if [ ! -e "$STATE_DIR/altf4-v1" ]; then
         touch "$STATE_DIR/altf4-v1"
     fi
 fi
+# MacBookPro12,1: Fn 없는 F4는 KEY_DASHBOARD → XF86LaunchB로 들어온다.
+# 밝기·음량과 F4 단독 입력을 유지하고, 기존 창 닫기 동작에 Alt+LaunchB만 추가.
+# Qt::AltModifier | Qt::Key_LaunchB = 0x090000ad. 각 단축키는 4칸짜리 시퀀스.
+apple_alt_f4() {
+    local stamp="$STATE_DIR/apple-altf4-v1" model current updated
+    local f4="4 150994995 0 0 0" launch="4 150995117 0 0 0"
+    local -a accel=(busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel)
+    local -a action=(4 kwin "Hiyori Close Or Logout" KWin "Hiyori: 창 닫기 (바탕화면에서는 종료 창)")
+    [[ ! -e "$stamp" && -r /sys/class/dmi/id/product_name ]] || return 0
+    read -r model < /sys/class/dmi/id/product_name || return 0
+    [[ "$model" == MacBookPro12,1 ]] || return 0
+
+    # 다른 단축키를 직접 설정했거나 이미 다른 동작이 사용 중이면 건드리지 않는다.
+    current=$("${accel[@]}" shortcutKeys as "${action[@]}") || return 1
+    [[ "$current" == "a(ai) 1 $f4" ]] || return 0
+    [[ $("${accel[@]}" globalShortcutAvailable '(ai)s' 4 150995117 0 0 0 kwin) == 'b true' ]] || return 0
+    "${accel[@]}" setForeignShortcutKeys 'asa(ai)' "${action[@]}" 2 \
+        4 150994995 0 0 0  4 150995117 0 0 0 || return 1
+    updated=$("${accel[@]}" shortcutKeys as "${action[@]}") || return 1
+    [[ "$updated" == "a(ai) 2 $f4 $launch" || "$updated" == "a(ai) 2 $launch $f4" ]] || return 1
+    touch "$stamp"
+}
+apple_alt_f4 || echo "MacBook Alt+F4 설정 보류: 다음 로그인 때 다시 시도합니다." >&2
+
 # 1b) 아이콘 테마가 breeze 등으로 남아 있으면 Hiyori 아이콘으로 (한 번만, 2026-12-09)
 #     관리 버튼 등 Hiyori 아이콘을 이름으로 찾지 못해 로고로 보이던 문제. 사용자가 나중에 다른 아이콘을 골라도 다시 바꾸지 않음
 if [ ! -e "$STATE_DIR/icons-hiyori-v1" ]; then
