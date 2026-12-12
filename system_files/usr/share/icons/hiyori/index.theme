@@ -1,7 +1,7 @@
 [Icon Theme]
 Name=Hiyori
-Comment=Hiyori OS icons: one rounded-square shape, thin lines, colors from the current color scheme
-Comment[ko]=Hiyori OS 아이콘: 둥근 사각형 하나의 꼴, 가는 선, 색은 현재 색 구성표를 따름
+Comment=Hiyori Miyabi app silhouettes and symbolic icons
+Comment[ko]=Hiyori Miyabi 앱 실루엣과 단색 기호
 Inherits=breeze,hicolor
 FollowsColorScheme=true
 Directories=places/16,places/22,places/scalable,apps/scalable

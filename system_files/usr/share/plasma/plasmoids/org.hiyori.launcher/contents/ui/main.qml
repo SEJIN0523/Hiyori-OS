@@ -27,6 +27,7 @@ PlasmoidItem {
     property bool removing: false
 
     readonly property real unit: Kirigami.Units.smallSpacing
+    readonly property real appIconSize: Math.max(44, Kirigami.Units.iconSizes.medium)
     // 얇은 막대(위쪽 막대)에서는 작은 日 로고 + 누를 때 옅은 바탕. 글자는 없음 (2026-12-09 사용자 요청)
     readonly property bool thin: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
                                  && Plasmoid.configuration.showLabel
@@ -169,9 +170,9 @@ PlasmoidItem {
     // ---------- 펼친 메뉴 ----------
     fullRepresentation: FocusScope {
         id: full
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 30
-        Layout.preferredHeight: Kirigami.Units.gridUnit * 29
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 24
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 24
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 25
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 21
         Layout.minimumHeight: Kirigami.Units.gridUnit * 22
         focus: true
 
@@ -181,16 +182,16 @@ PlasmoidItem {
         }
 
         ColumnLayout {
-            anchors { fill: parent; margins: root.unit * 2 }
-            spacing: root.unit * 3
+            anchors { fill: parent; margins: root.unit * 4 }
+            spacing: root.unit * 2
 
-            // 머리: 이름 + 검색
+            // 계정과 검색
             RowLayout {
                 Layout.fillWidth: true
                 Layout.leftMargin: root.unit
                 spacing: root.unit * 3
                 Rectangle {
-                    implicitWidth: Kirigami.Units.gridUnit * 2.2
+                    implicitWidth: Kirigami.Units.gridUnit * 1.6
                     implicitHeight: implicitWidth
                     radius: width / 2
                     color: Kirigami.Theme.highlightColor
@@ -213,46 +214,45 @@ PlasmoidItem {
                 PlasmaComponents3.Label {
                     text: root.user.name
                     font.weight: Font.Bold
-                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
-                    elide: Text.ElideRight
-                    Layout.maximumWidth: Kirigami.Units.gridUnit * 8
-                }
-                // 검색 칸: 옅은 바탕의 둥근 칸
-                Rectangle {
+                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.45
                     Layout.fillWidth: true
-                    implicitHeight: Kirigami.Units.gridUnit * 1.9
-                    radius: root.unit * 2.5
-                    color: root.tint(0.06)
-                    border.width: search.activeFocus ? 1 : 0
-                    border.color: Kirigami.Theme.highlightColor
-                    Kirigami.Icon {
-                        id: searchIcon
-                        anchors { left: parent.left; leftMargin: root.unit * 2.5; verticalCenter: parent.verticalCenter }
-                        width: Kirigami.Units.iconSizes.small
-                        height: width
-                        source: "search"
-                        opacity: 0.5
-                    }
-                    TextInput {
-                        id: search
-                        anchors { left: searchIcon.right; right: parent.right; leftMargin: root.unit * 2; rightMargin: root.unit * 2; verticalCenter: parent.verticalCenter }
-                        color: Kirigami.Theme.textColor
-                        selectionColor: Kirigami.Theme.highlightColor
-                        selectedTextColor: Kirigami.Theme.highlightedTextColor
-                        font: Kirigami.Theme.defaultFont
-                        clip: true
-                        text: root.query
-                        onTextChanged: root.query = text
-                        Keys.onReturnPressed: root.launch(grid.currentIndex >= 0 ? root.shown[grid.currentIndex] : root.shown[0])
-                        Keys.onEnterPressed: root.launch(grid.currentIndex >= 0 ? root.shown[grid.currentIndex] : root.shown[0])
-                        Keys.onDownPressed: { grid.forceActiveFocus(); grid.currentIndex = 0 }
-                        Keys.onEscapePressed: root.expanded = false
-                        PlasmaComponents3.Label {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: search.text === ""
-                            text: "앱 검색 (초성도 돼요)"
-                            opacity: 0.45
-                        }
+                    elide: Text.ElideRight
+                }
+            }
+            // 검색 칸: 옅은 바탕의 둥근 칸
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: Math.max(36, Kirigami.Units.gridUnit * 2)
+                radius: 8
+                color: root.tint(0.07)
+                border.width: search.activeFocus ? 2 : 1
+                border.color: search.activeFocus ? Kirigami.Theme.highlightColor : root.tint(0.20)
+                Kirigami.Icon {
+                    id: searchIcon
+                    anchors { left: parent.left; leftMargin: root.unit * 2.5; verticalCenter: parent.verticalCenter }
+                    width: Kirigami.Units.iconSizes.small
+                    height: width
+                    source: "search"
+                }
+                TextInput {
+                    id: search
+                    anchors { left: searchIcon.right; right: parent.right; leftMargin: root.unit * 2; rightMargin: root.unit * 2; verticalCenter: parent.verticalCenter }
+                    color: Kirigami.Theme.textColor
+                    selectionColor: Kirigami.Theme.highlightColor
+                    selectedTextColor: Kirigami.Theme.highlightedTextColor
+                    font: Kirigami.Theme.defaultFont
+                    clip: true
+                    text: root.query
+                    onTextChanged: root.query = text
+                    Keys.onReturnPressed: root.launch(grid.currentIndex >= 0 ? root.shown[grid.currentIndex] : root.shown[0])
+                    Keys.onEnterPressed: root.launch(grid.currentIndex >= 0 ? root.shown[grid.currentIndex] : root.shown[0])
+                    Keys.onDownPressed: if (root.shown.length) { grid.forceActiveFocus(); grid.currentIndex = 0 }
+                    Keys.onEscapePressed: root.expanded = false
+                    PlasmaComponents3.Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: search.text === ""
+                        text: "앱 검색 (초성도 돼요)"
+                        opacity: 0.80
                     }
                 }
             }
@@ -270,14 +270,19 @@ PlasmoidItem {
                         readonly property bool on: modelData[0] === root.page || modelData[0] === "search"
                         implicitWidth: chipLabel.implicitWidth + Kirigami.Units.gridUnit * 1.2
                         implicitHeight: Kirigami.Units.gridUnit * 1.5
-                        radius: height / 2
-                        color: on ? Kirigami.Theme.highlightColor : root.tint(chipMouse.containsMouse ? 0.1 : 0.06)
+                        radius: 6
+                        color: root.tint(chipMouse.containsMouse ? 0.10 : 0)
+                        Rectangle {
+                            anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
+                            height: 2
+                            visible: chip.on
+                            color: Kirigami.Theme.highlightColor
+                        }
                         PlasmaComponents3.Label {
                             id: chipLabel
                             anchors.centerIn: parent
                             text: chip.modelData[1]
                             font.weight: chip.on ? Font.DemiBold : Font.Normal
-                            color: chip.on ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                         }
                         MouseArea {
                             id: chipMouse
@@ -291,12 +296,12 @@ PlasmoidItem {
                 Item { Layout.fillWidth: true }
             }
 
-            // 앱 격자 (옅은 바탕의 둥근 칸 하나)
-            Rectangle {
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: root.tint(0.20) }
+
+            // 앱 격자
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: root.unit * 3
-                color: root.tint(0.045)
                 clip: true
 
                 PlasmaComponents3.Label {
@@ -304,15 +309,18 @@ PlasmoidItem {
                     visible: root.shown.length === 0
                     text: root.query.trim() !== "" ? "찾는 앱이 없어요"
                         : root.page === "fav" ? "앱을 오른쪽 버튼으로 눌러 즐겨찾기에 넣어 보세요" : "앱 목록을 읽는 중…"
-                    opacity: 0.5
+                    opacity: 0.80
+                    wrapMode: Text.Wrap
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
                 }
 
                 GridView {
                     id: grid
-                    anchors { fill: parent; margins: root.unit * 2 }
-                    readonly property int columns: Math.max(3, Math.floor(width / (Kirigami.Units.gridUnit * 5.4)))
+                    anchors.fill: parent
+                    readonly property int columns: Math.max(2, Math.min(4, Math.floor(width / (Kirigami.Units.gridUnit * 4.7))))
                     cellWidth: Math.floor(width / columns)
-                    cellHeight: Kirigami.Units.gridUnit * 5.4
+                    cellHeight: root.appIconSize + Math.max(44, Kirigami.Units.gridUnit * 2.4)
                     model: root.shown
                     currentIndex: -1
                     keyNavigationWraps: false
@@ -336,16 +344,16 @@ PlasmoidItem {
                         Rectangle {
                             anchors { fill: parent; margins: root.unit }
                             radius: root.unit * 2.5
-                            color: Kirigami.Theme.highlightColor
-                            opacity: grid.currentIndex === cell.index && grid.activeFocus ? 0.22
-                                   : cellMouse.pressed ? 0.18 : cellMouse.containsMouse ? 0.1 : 0
+                            color: root.tint(cellMouse.pressed ? 0.15 : cellMouse.containsMouse ? 0.09 : 0)
+                            border.width: grid.currentIndex === cell.index && grid.activeFocus ? 2 : 0
+                            border.color: Kirigami.Theme.highlightColor
                         }
                         ColumnLayout {
                             anchors { fill: parent; margins: root.unit * 2 }
                             spacing: root.unit
                             Kirigami.Icon {
                                 Layout.alignment: Qt.AlignHCenter
-                                implicitWidth: Kirigami.Units.iconSizes.large
+                                implicitWidth: root.appIconSize
                                 implicitHeight: implicitWidth
                                 source: cell.modelData.icon
                             }
@@ -403,6 +411,8 @@ PlasmoidItem {
                 }
             }
 
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: root.tint(0.20) }
+
             // 전원 줄
             RowLayout {
                 Layout.fillWidth: true
@@ -417,7 +427,7 @@ PlasmoidItem {
                         Layout.fillWidth: true
                         implicitHeight: Kirigami.Units.gridUnit * 2
                         radius: root.unit * 2.5
-                        color: asking ? Kirigami.Theme.highlightColor : root.tint(pwMouse.pressed ? 0.14 : pwMouse.containsMouse ? 0.1 : 0.06)
+                        color: asking ? Kirigami.Theme.highlightColor : root.tint(pwMouse.pressed ? 0.14 : pwMouse.containsMouse ? 0.1 : 0)
                         RowLayout {
                             anchors.centerIn: parent
                             spacing: root.unit * 1.5
@@ -449,7 +459,7 @@ PlasmoidItem {
                     implicitHeight: Kirigami.Units.gridUnit * 2
                     radius: root.unit * 2.5
                     color: root.confirm === "logout" ? Kirigami.Theme.highlightColor
-                         : root.tint(loMouse.pressed ? 0.14 : loMouse.containsMouse ? 0.1 : 0.06)
+                         : root.tint(loMouse.pressed ? 0.14 : loMouse.containsMouse ? 0.1 : 0)
                     Kirigami.Icon {
                         anchors.centerIn: parent
                         width: Kirigami.Units.iconSizes.small

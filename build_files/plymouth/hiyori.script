@@ -1,130 +1,104 @@
-// Hiyori OS 부팅 화면
-// 완전한 검정 위로 日 마크가 살짝 떠오르며 나타나고,
-// 아래에 hiyori 글자와 1px 막대 안에서 빛이 좌우로 흐름.
-// (Dalbit OS의 부팅 화면 스크립트를 마크 하나짜리로 줄인 것)
-
-Window.SetBackgroundTopColor(0, 0, 0);
-Window.SetBackgroundBottomColor(0, 0, 0);
-
-sw = Window.GetWidth();
-sh = Window.GetHeight();
-cx = Window.GetX() + sw / 2;
-cy = Window.GetY() + sh / 2;
+// Hiyori OS 부팅 화면. 日 로고, 이름과 안내문을 화면 중앙에 표시합니다.
+Window.SetBackgroundTopColor(0.0627, 0.1098, 0.1882);
+Window.SetBackgroundBottomColor(0.0627, 0.1098, 0.1882);
 
 mark_img = Image("mark.png");
-mark_w = mark_img.GetWidth();
-mark_h = mark_img.GetHeight();
-mark_x = cx - mark_w / 2;
-mark_y = cy - mark_h / 2 - 40;
-
 mark = Sprite(mark_img);
-mark.SetX(mark_x);
-mark.SetY(mark_y + 8);
 mark.SetZ(10);
-mark.SetOpacity(0);
-
 title_img = Image("title.png");
 title = Sprite(title_img);
-title_y = mark_y + mark_h + 26;
-title.SetX(cx - title_img.GetWidth() / 2);
-title.SetY(title_y);
 title.SetZ(10);
-title.SetOpacity(0);
 
-// 작업 중 표시: 얇은 막대 안에서 짧은 빛이 좌우로 흐름
-// (Plymouth의 진행률은 이전 부팅 시간으로 추정한 값이라 실제와 맞지 않아 쓰지 않음)
-bar_w = 84;
-bar_h = 1;
-seg_w = 26;
-bar_x = cx - bar_w / 2;
-bar_y = title_y + title_img.GetHeight() + 20;
-bar_src = Image("bar.png");
-bar_bg = Sprite(bar_src.Scale(bar_w, bar_h));
-bar_bg.SetX(bar_x);
-bar_bg.SetY(bar_y);
-bar_bg.SetZ(10);
-bar_bg.SetOpacity(0);
-bar_fg = Sprite();
-bar_fg.SetY(bar_y);
-bar_fg.SetZ(11);
-bar_fg.SetOpacity(0);
+bar = Sprite(Image("bar.png").Scale(84, 1));
+bar.SetZ(10);
+bar.SetOpacity(0.35);
 
-global.t = 0;
-fun refresh_callback() {
-    global.t = global.t + 1;
-    // 약 1.5초 동안 나타남 (50fps 기준)
-    a = global.t / 75;
-    if (a > 1) {
-        a = 1;
-    }
-    // 부드럽게 감속 (ease-out)
-    e = 1 - (1 - a) * (1 - a);
-    mark.SetY(mark_y + 8 * (1 - e));
-    mark.SetOpacity(e);
-    title.SetOpacity(e * 0.9);
-    bar_bg.SetOpacity(e * 0.15);
-
-    // 흐르는 빛: 약 1.8초 주기, 양 끝에서 천천히 (ease-in-out), 막대 밖으로는 잘라서 그림
-    cycles = global.t / 90;
-    phase = cycles - Math.Int(cycles);
-    k = 0.5 - 0.5 * Math.Cos(3.14159 * phase);
-    head = bar_x - seg_w + (bar_w + seg_w) * k;
-    left = head;
-    if (left < bar_x) {
-        left = bar_x;
-    }
-    right = head + seg_w;
-    if (right > bar_x + bar_w) {
-        right = bar_x + bar_w;
-    }
-    w = Math.Int(right - left);
-    if (w >= 1) {
-        bar_fg.SetImage(bar_src.Scale(w, bar_h));
-        bar_fg.SetX(left);
-        bar_fg.SetOpacity(e * 0.9);
-    } else {
-        bar_fg.SetOpacity(0);
-    }
-}
-Plymouth.SetRefreshFunction(refresh_callback);
-
-// 디스크 암호 입력 (암호화를 쓰는 경우)
 prompt_sprite = Sprite();
 bullet_sprite = Sprite();
+message_sprite = Sprite();
 prompt_sprite.SetZ(20);
 bullet_sprite.SetZ(20);
+message_sprite.SetZ(20);
+prompt_sprite.SetOpacity(0);
+bullet_sprite.SetOpacity(0);
 
+global.gx = 0;
+global.gy = 0;
+global.gw = 0;
+global.gh = 0;
+global.password_visible = 0;
+global.message_visible = 0;
+
+fun layout() {
+    x = Window.GetX();
+    y = Window.GetY();
+    w = Window.GetWidth();
+    h = Window.GetHeight();
+    if (x == global.gx && y == global.gy && w == global.gw && h == global.gh) {
+        return;
+    }
+    global.gx = x;
+    global.gy = y;
+    global.gw = w;
+    global.gh = h;
+    global.cx = x + w / 2;
+    logo_y = y + h / 2 - mark_img.GetHeight() / 2 - 40;
+    title_y = logo_y + mark_img.GetHeight() + 24;
+    global.bar_y = title_y + title_img.GetHeight() + 20;
+    mark.SetX(global.cx - mark_img.GetWidth() / 2);
+    mark.SetY(logo_y);
+    title.SetX(global.cx - title_img.GetWidth() / 2);
+    title.SetY(title_y);
+    bar.SetX(global.cx - 42);
+    bar.SetY(global.bar_y);
+    if (global.password_visible) {
+        prompt_sprite.SetX(global.cx - global.prompt_img.GetWidth() / 2);
+        bullet_sprite.SetX(global.cx - global.bullet_img.GetWidth() / 2);
+        prompt_sprite.SetY(global.bar_y + 28);
+        bullet_sprite.SetY(global.bar_y + 54);
+    }
+    if (global.message_visible) {
+        message_sprite.SetX(global.cx - global.message_img.GetWidth() / 2);
+        message_sprite.SetY(y + h - 60);
+    }
+}
+layout();
+Plymouth.SetRefreshFunction(layout);
+
+// Plymouth가 전달하는 프롬프트와 입력 길이를 그대로 사용합니다.
 fun display_password_callback(prompt, bullets) {
-    p = Image.Text(prompt, 0.91, 0.92, 0.93);
-    prompt_sprite.SetImage(p);
-    prompt_sprite.SetX(cx - p.GetWidth() / 2);
-    prompt_sprite.SetY(bar_y + 30);
+    layout();
+    global.prompt_img = Image.Text(prompt, 0.96, 0.97, 0.99);
+    prompt_sprite.SetImage(global.prompt_img);
+    prompt_sprite.SetX(global.cx - global.prompt_img.GetWidth() / 2);
+    prompt_sprite.SetY(global.bar_y + 28);
     prompt_sprite.SetOpacity(1);
     str = " ";
     for (i = 0; i < bullets; i++) {
         str = str + "* ";
     }
-    b = Image.Text(str, 0.66, 0.72, 0.85);
-    bullet_sprite.SetImage(b);
-    bullet_sprite.SetX(cx - b.GetWidth() / 2);
-    bullet_sprite.SetY(bar_y + 60);
+    global.bullet_img = Image.Text(str, 0.83, 0.87, 0.93);
+    bullet_sprite.SetImage(global.bullet_img);
+    bullet_sprite.SetX(global.cx - global.bullet_img.GetWidth() / 2);
+    bullet_sprite.SetY(global.bar_y + 54);
     bullet_sprite.SetOpacity(1);
+    global.password_visible = 1;
 }
 Plymouth.SetDisplayPasswordFunction(display_password_callback);
 
 fun display_normal_callback() {
     prompt_sprite.SetOpacity(0);
     bullet_sprite.SetOpacity(0);
+    global.password_visible = 0;
 }
 Plymouth.SetDisplayNormalFunction(display_normal_callback);
 
-// 메시지 (업데이트 진행 등)
-message_sprite = Sprite();
-message_sprite.SetZ(20);
 fun message_callback(text) {
-    m = Image.Text(text, 0.55, 0.57, 0.62);
-    message_sprite.SetImage(m);
-    message_sprite.SetX(cx - m.GetWidth() / 2);
-    message_sprite.SetY(Window.GetY() + sh - 60);
+    layout();
+    global.message_img = Image.Text(text, 0.83, 0.87, 0.93);
+    message_sprite.SetImage(global.message_img);
+    message_sprite.SetX(global.cx - global.message_img.GetWidth() / 2);
+    message_sprite.SetY(global.gy + global.gh - 60);
+    global.message_visible = 1;
 }
 Plymouth.SetMessageFunction(message_callback);

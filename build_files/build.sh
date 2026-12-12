@@ -143,6 +143,8 @@ done
 test -f /usr/share/icons/hiyori/index.theme
 test -f /usr/share/icons/hiyori/apps/scalable/hiyori-theme.svg
 test -f /usr/share/icons/hiyori/apps/scalable/hiyori-blank.svg
+python3 /ctx/tools/gen-app-icons.py --install --output /usr/share/icons
+python3 /ctx/tools/gen-miyabi-style.py --desktop-themes /usr/share/plasma/desktoptheme --app-data /usr/share/hiyori
 # 작은 크기의 폴더 아이콘은 Breeze의 선 아이콘을 그대로 씀 (파일 탐색기 왼쪽 목록이 색 폴더로 어지러워지지 않도록).
 # Hiyori 테마가 같은 이름을 갖고 있으면 Breeze보다 먼저 찾히므로, 작은 크기는 Breeze 것을 복사해 둠.
 for size in 16 22; do
@@ -150,12 +152,15 @@ for size in 16 22; do
     for f in /usr/share/icons/hiyori/places/scalable/*.svg; do
         name=$(basename "$f")
         src="/usr/share/icons/breeze/places/$size/$name"
-        [ -f "$src" ] && cp -L "$src" "/usr/share/icons/hiyori/places/$size/$name"
+        [ -f "$src" ] && [ ! -e "/usr/share/icons/hiyori/places/$size/$name" ] && cp -L "$src" "/usr/share/icons/hiyori/places/$size/$name"
     done
     echo "작은 폴더 아이콘 ${size}px: $(ls "/usr/share/icons/hiyori/places/$size" | wc -l)개"
 done
 test -f /usr/share/icons/hiyori/places/16/folder-documents.svg
-gtk-update-icon-cache -f /usr/share/icons/hiyori 2>/dev/null || true
+for theme in hiyori hiyori-dark hiyori-mono hiyori-color-dark; do
+    test -f "/usr/share/icons/$theme/apps/36/hiyori-files.svg"
+    gtk-update-icon-cache -f "/usr/share/icons/$theme" 2>/dev/null || true
+done
 # 기본 브라우저: Fedora에 들어 있는 Firefox (2026-12-08 사용자 결정, 전에는 Chrome)
 HIYORI_BROWSER=""
 for d in org.mozilla.firefox.desktop firefox.desktop; do
@@ -221,6 +226,7 @@ done
 DEFAULT_LNF="org.hiyori.${DEFAULT_THEME}.${DEFAULT_MODE}"
 [[ -d "/usr/share/plasma/look-and-feel/${DEFAULT_LNF}" ]] || { echo "알 수 없는 기본 테마: ${DEFAULT_LNF}"; exit 1; }
 DEFAULT_SCHEME=$(grep -m1 '^ColorScheme=' "/usr/share/plasma/look-and-feel/${DEFAULT_LNF}/contents/defaults" | cut -d= -f2)
+DEFAULT_ICONS=$(grep -m1 '^Theme=hiyori' "/usr/share/plasma/look-and-feel/${DEFAULT_LNF}/contents/defaults" | cut -d= -f2)
 DEFAULT_WALL=$(grep -m1 '^Image=' "/usr/share/plasma/look-and-feel/${DEFAULT_LNF}/contents/defaults" | cut -d= -f2)
 if [[ "$DEFAULT_MODE" == dark ]]; then IMG_DIR=images_dark; else IMG_DIR=images; fi
 DEFAULT_WALL_IMG="file://$(ls /usr/share/wallpapers/"$DEFAULT_WALL"/contents/"$IMG_DIR"/3840x2160.* | head -1)"
@@ -243,6 +249,8 @@ grep -rlE '^LookAndFeelPackage=' /usr/share/kde-settings /etc/xdg 2>/dev/null \
 
 set_default kdeglobals KDE     LookAndFeelPackage "$DEFAULT_LNF"
 set_default kdeglobals General ColorScheme        "$DEFAULT_SCHEME"
+set_default kdeglobals Icons Theme                "$DEFAULT_ICONS"
+set_default plasmarc Theme name                   "hiyori-miyabi-$DEFAULT_MODE"
 
 # 글꼴 (Qt6 형식: 이름,크기,-1,5,굵기,...)
 FONT="Pretendard,${FONT_SIZE},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
@@ -532,7 +540,7 @@ grep -q 'plymouth/script.so' /tmp/initrd.txt || { echo "initramfs에 plymouth sc
 ### 11. 실행 권한과 서비스 -----------------------------------------------
 chmod +x /usr/bin/hiyori-files /usr/bin/hiyori-monitor /usr/bin/hiyori-notepad /usr/bin/hiyori-notes /usr/bin/hiyori-battery /usr/bin/hiyori-setup /usr/bin/hiyori-check /usr/bin/hiyori-theme \
     /usr/libexec/hiyori/grub-hide-menu /usr/libexec/hiyori/update-notify \
-    /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
+    /usr/libexec/hiyori/appearance /usr/libexec/hiyori/cc-status /usr/libexec/hiyori/cc-power \
     /usr/libexec/hiyori/battery-set /usr/libexec/hiyori/power-light /usr/libexec/hiyori/power-ui /usr/libexec/hiyori/login-wallpaper /usr/libexec/hiyori/places \
     /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-battery /usr/libexec/hiyori/disk-prepare /usr/libexec/hiyori/cc-phone /usr/libexec/hiyori/tray-tidy /usr/libexec/hiyori/tray-tidy-once /usr/libexec/hiyori/game-overlay /usr/libexec/hiyori/cc-update /usr/libexec/hiyori/dock-computer /usr/libexec/hiyori/dock-computer-once /usr/libexec/hiyori/computer /usr/libexec/hiyori/trash-clean
 python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/libexec/hiyori/login-screens
@@ -562,7 +570,7 @@ for f in /usr/libexec/hiyori/cc-stats /usr/libexec/hiyori/cc-phone /usr/libexec/
 # 관리자 권한 도우미의 정책 파일이 올바른 XML인지 확인
 python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" /usr/share/polkit-1/actions/org.hiyori.policy
 # 도구들이 쓰는 명령이 이미지에 있는지 확인
-for c in flatpak notify-send rpm-ostree jq sha256sum kdialog kreadconfig6 plasma-apply-lookandfeel plasma-apply-wallpaperimage \
+for c in flatpak notify-send rpm-ostree jq sha256sum kdialog kreadconfig6 plasma-apply-colorscheme plasma-apply-desktoptheme plasma-apply-wallpaperimage \
          plasmawindowed busctl pkexec dbus-send konsole plasma-systemmonitor systemsettings kdeconnect-cli mangohud lsblk kscreen-doctor gdbus udisksctl sfdisk wipefs mkfs.btrfs blkid dolphin kwriteconfig6 systemd-run setsid; do
     command -v "$c" >/dev/null || { echo "필요한 명령 없음: $c"; exit 1; }
 done

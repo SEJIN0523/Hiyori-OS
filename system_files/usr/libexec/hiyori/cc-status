@@ -2,6 +2,7 @@
 # Hiyori 관리 패널용 상태 (JSON 한 줄). dalbit-os의 cc-status를 바탕으로 함.
 set -uo pipefail
 shopt -s nullglob
+source /usr/libexec/hiyori/appearance
 
 # 테마: 현재 전역 테마에서 분위기와 밝기를 읽음
 lnf=$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null || true)
@@ -10,6 +11,16 @@ mode=light
 if [[ "$lnf" =~ ^org\.hiyori\.([a-z]+)\.(light|dark)$ ]]; then
     mood=${BASH_REMATCH[1]}
     mode=${BASH_REMATCH[2]}
+fi
+
+icons=$(miyabi_icon_mode)
+transparency=$(miyabi_transparency)
+icon_theme=$(kreadconfig6 --file kdeglobals --group Icons --key Theme)
+plasma_style=$(kreadconfig6 --file plasmarc --group Theme --key name)
+icons_managed=false; style_managed=false
+if [[ -n "$(miyabi_scheme)" ]]; then
+    if miyabi_manages_icons "$icon_theme"; then icons_managed=true; fi
+    if miyabi_manages_style "$plasma_style"; then style_managed=true; fi
 fi
 
 # 화면 배치: dock(독) | topbar(위쪽 막대). hiyori-layout이 기억한 값
@@ -58,6 +69,9 @@ jq -cn --arg mood "$mood" --arg mode "$mode" --arg layout "$layout" --arg deskcl
        --arg cap "$cap" --arg bstat "$bstat" \
        --arg phone "$phone" --arg phoneId "$phone_id" --arg phoneBattery "$phone_batt" \
        --arg update "$update" --arg booted "$booted" --arg staged "$staged" --arg rollback "$rollback" \
+       --arg icons "$icons" --arg transparency "$transparency" --arg plasmaStyle "$plasma_style" \
+       --argjson iconsManaged "$icons_managed" --argjson styleManaged "$style_managed" \
    '{mood:$mood, mode:$mode, layout:$layout, deskclock:$deskclock, wordmark:$wordmark, bottomdock:$bottomdock, power:$power, battery:$battery, capacity:$cap, batteryStatus:$bstat,
      phone:$phone, phoneId:$phoneId, phoneBattery:$phoneBattery,
-     update:$update, version:$booted, stagedVersion:$staged, rollbackVersion:$rollback}'
+     update:$update, version:$booted, stagedVersion:$staged, rollbackVersion:$rollback,
+     icons:$icons, transparency:$transparency, plasmaStyle:$plasmaStyle, iconsManaged:$iconsManaged, styleManaged:$styleManaged}'

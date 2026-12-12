@@ -29,6 +29,9 @@ from PySide6.QtGui import QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtWidgets import QApplication
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from miyabi import tokens
+
 HERE = Path(__file__).resolve().parent
 HOME = Path.home()
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "hiyori" / "monitor.json"
@@ -377,6 +380,7 @@ def main():
         bus.registerObject("/org/hiyori/Monitor", service, QDBusConnection.RegisterOption.ExportAllSlots)
 
     engine = QQmlApplicationEngine()
+    engine.rootContext().setContextProperty("miyabiTokens", tokens())
     engine.setInitialProperties({"monitor": monitor})
     engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Monitor.qml")))
     if not engine.rootObjects():

@@ -35,6 +35,9 @@ from PySide6.QtDBus import QDBusConnection, QDBusMessage
 from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent
 from PySide6.QtWidgets import QApplication
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from miyabi import tokens
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import archive  # noqa: E402  (같은 폴더의 archive.py)
@@ -1077,6 +1080,7 @@ class WindowManager(QObject):
         self.app = app
         self.fs = Fs(app, self)
         self.engine = QQmlApplicationEngine()
+        self.engine.rootContext().setContextProperty("miyabiTokens", tokens())
         self.component = QQmlComponent(self.engine, QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
         if self.component.isError():
             for e in self.component.errors():

@@ -124,7 +124,7 @@ ColorScheme=$3
 Theme=$4
 
 [plasmarc][Theme]
-name=default
+name=hiyori-miyabi-${1##*.}
 
 [Wallpaper]
 Image=$5
@@ -164,7 +164,7 @@ for row in "${THEMES[@]}"; do
     make_scheme BreezeDark  "Hiyori${id}Dark"  "Hiyori $name (어둡게)" "$accent_dark"
 
     make_lnf "org.hiyori.${id,,}.light" "Hiyori $name (밝게)"   "Hiyori${id}Light" hiyori "Hiyori-$id" "Hiyori${id}"
-    make_lnf "org.hiyori.${id,,}.dark"  "Hiyori $name (어둡게)" "Hiyori${id}Dark"  hiyori "Hiyori-$id" "Hiyori${id}Dark"
+    make_lnf "org.hiyori.${id,,}.dark"  "Hiyori $name (어둡게)" "Hiyori${id}Dark" hiyori-dark "Hiyori-$id" "Hiyori${id}Dark"
 done
 
 # 이전 Hiyori OS에서 쓰던 배경화면도 선택할 수 있게 넣습니다.

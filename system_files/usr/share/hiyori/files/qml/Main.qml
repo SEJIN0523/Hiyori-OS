@@ -36,7 +36,13 @@ QQC2.ApplicationWindow {
     // ---------- 창 테두리 (제목 표시줄 없음) ----------
     readonly property bool maxed: win.visibility === Window.Maximized || win.visibility === Window.FullScreen
     readonly property real edge: maxed ? 0 : 5          // 크기 조절 띠 (보이지 않음)
-    readonly property real corner: maxed ? 0 : 7         // Breeze 창과 비슷한 둥근 모서리
+    readonly property real corner: maxed ? miyabiTokens.radius.maximized : miyabiTokens.radius.window
+    readonly property var surfaces: {
+        const c = Kirigami.Theme.backgroundColor
+        return miyabiTokens.palette[c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722 < 0.5 ? "dark" : "light"]
+    }
+    readonly property real sidebarIconSize: miyabiTokens.size.sidebarIcon
+    readonly property real sideRowHeight: Math.max(miyabiTokens.size.row, Kirigami.Units.gridUnit * 1.8)
     function toggleMax() { if (maxed) win.showNormal(); else win.showMaximized() }
 
     // ---------- 설정 (다음에 열 때도 그대로) ----------
@@ -116,6 +122,20 @@ QQC2.ApplicationWindow {
     property bool editingPath: false
 
     function tint(a) { const c = Kirigami.Theme.textColor; return Qt.rgba(c.r, c.g, c.b, a) }
+    function listIcon(entry) {
+        if (entry.dir) return entry.icon || "folder"
+        if ((entry.ext || "").toLowerCase() === "pdf") return "hiyori-file-pdf-symbolic"
+        if (/^(application-x-(executable|desktop|shellscript)|application-vnd\.appimage)/.test(entry.icon || "")) {
+            return "hiyori-file-code-symbolic"
+        }
+        const names = { image: "image", video: "video", audio: "audio", archive: "archive", code: "code" }
+        if (names[entry.cat]) return "hiyori-file-" + names[entry.cat] + "-symbolic"
+        if (entry.cat === "doc") {
+            return /^(odt|ods|odp|docx?|xlsx?|pptx?)$/i.test(entry.ext || "")
+                ? "hiyori-file-office-symbolic" : "hiyori-file-text-symbolic"
+        }
+        return "hiyori-file-unknown-symbolic"
+    }
     function baseName(p) { const i = p.lastIndexOf("/"); return i >= 0 && p.length > 1 ? p.slice(i + 1) : p }
     function placeName(p) {
         if (p === "computer:") return "내 컴퓨터"
@@ -158,7 +178,6 @@ QQC2.ApplicationWindow {
         deepResults = []
         searching = false
         kindFilter = "all"
-        fadeIn.restart()
         editingPath = false
         refresh()
         content.forceActiveFocus()
@@ -326,7 +345,7 @@ QQC2.ApplicationWindow {
         }
         sel = s; selRev++
     }
-    readonly property real rowHeight: Kirigami.Units.gridUnit * 1.9
+    readonly property real rowHeight: Math.max(miyabiTokens.size.row, Kirigami.Units.gridUnit * 1.9)
     readonly property real groupHeaderHeight: Kirigami.Units.gridUnit * 2.2
 
     // ---------- 되돌리기 (Ctrl+Z, 최근 20개) ----------
@@ -514,6 +533,8 @@ QQC2.ApplicationWindow {
     // 도구 줄 버튼 (그림만, 마우스를 올리면 설명)
     component ToolBtn: QQC2.ToolButton {
         property string tip: ""
+        icon.width: miyabiTokens.size.toolIcon
+        icon.height: icon.width
         display: QQC2.AbstractButton.IconOnly
         text: tip
         QQC2.ToolTip.text: tip
@@ -564,7 +585,7 @@ QQC2.ApplicationWindow {
         id: frame
         anchors { fill: parent; margins: win.edge }
         radius: win.corner
-        color: Kirigami.Theme.backgroundColor
+        color: win.surfaces.opaque
         border.width: win.maxed ? 0 : 1
         border.color: win.tint(win.active ? 0.16 : 0.1)
     }
@@ -619,15 +640,15 @@ QQC2.ApplicationWindow {
         Rectangle {
             id: sidebar
             Layout.fillHeight: true
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 12
-            color: win.tint(0.035)
+            Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 11, win.width * 0.26)
+            color: win.surfaces.opaque
             topLeftRadius: Math.max(0, win.corner - 1)
             bottomLeftRadius: Math.max(0, win.corner - 1)
             ColumnLayout {
                 anchors { fill: parent; margins: win.unit * 2 }
                 spacing: 1
                 SideItem { app: win;
-                    label: "내 컴퓨터"; icon: "hiyori-computer"; objectName: "computer:"
+                    label: "내 컴퓨터"; icon: "computer-symbolic"; objectName: "computer:"
                     current: win.tab.path === "computer:"
                     onActivated: win.go("computer:")
                 }
@@ -789,6 +810,7 @@ QQC2.ApplicationWindow {
             RowLayout {
                 id: toolRow
                 Layout.fillWidth: true
+                Layout.minimumHeight: miyabiTokens.size.toolbar
                 Layout.margins: win.unit * 2
                 Layout.leftMargin: win.unit * 3
                 spacing: win.unit
@@ -825,7 +847,7 @@ QQC2.ApplicationWindow {
                         visible: !win.editingPath && crumbFlick.contentX > 1
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
-                            GradientStop { position: 0; color: Kirigami.Theme.backgroundColor }
+                            GradientStop { position: 0; color: win.surfaces.opaque }
                             GradientStop { position: 1; color: "transparent" }
                         }
                     }
@@ -895,7 +917,7 @@ QQC2.ApplicationWindow {
                 Kirigami.SearchField {
                     id: searchField
                     visible: win.inFolder
-                    Layout.preferredWidth: Kirigami.Units.gridUnit * 11
+                    Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 11, Math.max(80, (win.width - 640) * 0.32))
                     placeholderText: "이 폴더에서 찾기"
                     onTextChanged: { win.filter = text; win.clearSel(); if (win.deep) deepTimer.restart() }
                     Keys.onEscapePressed: { text = ""; content.forceActiveFocus() }
@@ -912,38 +934,49 @@ QQC2.ApplicationWindow {
                 // 창 단추: 내리기 · 최대화 · 닫기 (작은 동그라미, 닫기는 강조색)
                 Row {
                     Layout.leftMargin: win.unit * 2
-                    spacing: win.unit * 2
+                    spacing: 0
                     Repeater {
                         model: [["min", "내리기", "window-minimize-symbolic"], ["max", "최대화", "window-maximize-symbolic"], ["close", "닫기", "window-close-symbolic"]]
-                        delegate: Rectangle {
+                        delegate: QQC2.AbstractButton {
                             id: wb
                             required property var modelData
-                            width: Kirigami.Units.gridUnit * 0.8
-                            height: width
-                            radius: width / 2
-                            color: modelData[0] === "close" ? Kirigami.Theme.highlightColor
-                                 : win.tint(wbMouse.containsMouse ? 0.3 : 0.18)
-                            opacity: win.active || wbMouse.containsMouse ? 1 : 0.55
-                            Kirigami.Icon {
-                                anchors.centerIn: parent
-                                width: parent.width * 0.75; height: width
-                                visible: wbMouse.containsMouse
-                                source: wb.modelData[2]
-                                isMask: true
-                                color: wb.modelData[0] === "close" ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                            text: modelData[1]
+                            hoverEnabled: true
+                            implicitWidth: miyabiTokens.size.windowTarget
+                            implicitHeight: implicitWidth
+                            background: Rectangle {
+                                radius: 6
+                                color: "transparent"
+                                border.width: wb.visualFocus ? miyabiTokens.size.focus : 0
+                                border.color: Kirigami.Theme.highlightColor
                             }
-                            MouseArea {
-                                id: wbMouse
-                                anchors { fill: parent; margins: -4 }
-                                hoverEnabled: true
-                                onClicked: {
-                                    if (wb.modelData[0] === "min") win.showMinimized()
-                                    else if (wb.modelData[0] === "max") win.toggleMax()
-                                    else win.close()
+                            contentItem: Item {
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 12
+                                    height: width
+                                    radius: width / 2
+                                    color: wb.modelData[0] === "close" ? Kirigami.Theme.highlightColor
+                                           : win.tint(wb.hovered || wb.visualFocus ? 0.30 : 0.18)
+                                    opacity: win.active || wb.hovered || wb.visualFocus ? 1 : 0.66
+                                    Kirigami.Icon {
+                                        anchors.centerIn: parent
+                                        width: 10
+                                        height: width
+                                        visible: wb.hovered || wb.visualFocus
+                                        source: wb.modelData[2]
+                                        isMask: true
+                                        color: wb.modelData[0] === "close" ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                                    }
                                 }
                             }
-                            QQC2.ToolTip.text: modelData[1]
-                            QQC2.ToolTip.visible: wbMouse.containsMouse
+                            onClicked: {
+                                if (modelData[0] === "min") win.showMinimized()
+                                else if (modelData[0] === "max") win.toggleMax()
+                                else win.close()
+                            }
+                            QQC2.ToolTip.text: text
+                            QQC2.ToolTip.visible: hovered
                             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                         }
                     }
@@ -956,8 +989,19 @@ QQC2.ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 focus: true
-                // 폴더를 옮길 때 살짝 나타나기
-                NumberAnimation { id: fadeIn; target: content; property: "opacity"; from: 0.35; to: 1; duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+                Rectangle {
+                    anchors.fill: parent
+                    z: -2
+                    color: win.surfaces.content
+                    bottomRightRadius: Math.max(0, win.corner - 1)
+                    topLeftRadius: win.maxed ? 0 : miyabiTokens.radius.control
+                }
+                Rectangle {
+                    anchors { top: parent.top; left: parent.left; right: parent.right }
+                    z: -1
+                    height: 1
+                    color: win.tint(0.16)
+                }
                 // 오른쪽 정보 칸 (Ctrl+I)
                 InfoPane {
                     id: infoPane
@@ -1367,7 +1411,7 @@ QQC2.ApplicationWindow {
                             Layout.rightMargin: win.unit * 4
                             spacing: win.unit * 3
                             Repeater {
-                                model: [["name", "이름", 0], ["size", "크기", 5], ["date", "수정한 날짜", 7], ["kind", win.deepMode ? "있는 곳" : "종류", 8]]
+                                model: [["name", "이름", 0], ["date", "수정한 날짜", 7], ["size", "크기", 5], ["kind", win.deepMode ? "있는 곳" : "종류", 8]]
                                 delegate: QQC2.ToolButton {
                                     required property var modelData
                                     Layout.fillWidth: modelData[2] === 0
@@ -1402,7 +1446,14 @@ QQC2.ApplicationWindow {
                                 opacity: (win.cutSet, win.cutSet[modelData.path] === true) ? 0.45 : 1
                                 color: header ? "transparent"
                                      : picked ? Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.22)
-                                     : rowMouse.containsMouse ? win.tint(0.05) : ei % 2 ? win.tint(0.02) : "transparent"
+                                     : rowMouse.containsMouse ? win.tint(0.06) : "transparent"
+                                Rectangle {
+                                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: win.unit * 4 }
+                                    anchors.bottomMargin: 0
+                                    height: 1
+                                    color: win.tint(0.10)
+                                    visible: !row.header
+                                }
                                 // 날짜 묶음 제목
                                 QQC2.Label {
                                     visible: row.header
@@ -1418,24 +1469,11 @@ QQC2.ApplicationWindow {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         spacing: win.unit * 2.5
-                                        // 파일은 종류 색 배지(확장자), 폴더 · 확장자 없는 파일은 그림
-                                        Rectangle {
-                                            visible: !row.modelData.dir && !!row.modelData.ext
-                                            implicitWidth: Kirigami.Units.iconSizes.smallMedium * 1.45
-                                            implicitHeight: Kirigami.Units.iconSizes.smallMedium * 0.85
-                                            radius: win.unit * 1.5
-                                            color: win.catColor(row.modelData.cat)
-                                            QQC2.Label {
-                                                anchors.centerIn: parent
-                                                text: row.modelData.ext || ""
-                                                color: "white"
-                                                font.pixelSize: parent.height * 0.52
-                                                font.weight: Font.Bold
-                                            }
-                                        }
                                         Kirigami.Icon {
-                                            visible: row.modelData.dir || !row.modelData.ext
-                                            source: row.modelData.icon || ""; fallback: row.modelData.fallback || ""
+                                            source: win.listIcon(row.modelData)
+                                            fallback: row.modelData.icon || row.modelData.fallback || "text-x-generic"
+                                            isMask: !row.modelData.dir
+                                            color: Kirigami.Theme.textColor
                                             implicitWidth: Kirigami.Units.iconSizes.smallMedium; implicitHeight: implicitWidth
                                         }
                                         QQC2.Label { id: rowName; Layout.fillWidth: true; text: row.modelData.name; elide: Text.ElideMiddle; opacity: row.modelData.hidden ? 0.6 : 1 }
@@ -1445,8 +1483,8 @@ QQC2.ApplicationWindow {
                                             implicitWidth: Kirigami.Units.gridUnit * 0.55; implicitHeight: implicitWidth; radius: implicitWidth / 2
                                         }
                                     }
-                                    QQC2.Label { Layout.preferredWidth: 5 * Kirigami.Units.gridUnit; text: row.modelData.sizeText; opacity: 0.7 }
                                     QQC2.Label { Layout.preferredWidth: 7 * Kirigami.Units.gridUnit; text: row.modelData.mtimeText; opacity: 0.7 }
+                                    QQC2.Label { Layout.preferredWidth: 5 * Kirigami.Units.gridUnit; text: row.modelData.sizeText; opacity: 0.7 }
                                     QQC2.Label { Layout.preferredWidth: 8 * Kirigami.Units.gridUnit; text: row.modelData.kind; opacity: 0.7; elide: Text.ElideRight }
                                 }
                                 MouseArea {
@@ -1552,9 +1590,6 @@ QQC2.ApplicationWindow {
     function paint(color) {
         fs.setColor(selectedPaths(), color)
         refresh()
-    }
-    function catColor(cat) {
-        return ({ image: "#D9547A", video: "#7B61D1", audio: "#D9822B", doc: "#2F6FE0", code: "#2E9B5F", archive: "#7A7A80" })[cat] || "#8E8E93"
     }
     function zoom(d) { prefs.iconScale = Math.max(0.75, Math.min(2.0, prefs.iconScale + d)) }
     function copyPaths() {

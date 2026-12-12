@@ -48,13 +48,22 @@ package="org.hiyori.${mood}.${mode}"
 wallpaper="/usr/share/wallpapers/Hiyori-${mood^}"
 [[ -d "/usr/share/plasma/look-and-feel/$package" ]] || { echo "테마가 없습니다: $package" >&2; exit 1; }
 
-plasma-apply-lookandfeel -a "$package"
-# 아이콘 테마는 전역 테마만으로는 바뀌지 않는 경우가 있어(실기기에서 breeze로 남음, 2026-12-09) 직접 지정
-if [[ -x /usr/libexec/plasma-changeicons ]]; then
-    /usr/libexec/plasma-changeicons hiyori >/dev/null 2>&1 || kwriteconfig6 --file kdeglobals --group Icons --key Theme hiyori
-else
-    kwriteconfig6 --file kdeglobals --group Icons --key Theme hiyori
+# 전역 테마와 연동하되 사용자가 따로 선택한 아이콘과 Plasma 스타일을 돌려놓습니다.
+source /usr/libexec/hiyori/appearance
+miyabi_lock
+icons=$(kreadconfig6 --file kdeglobals --group Icons --key Theme)
+style=$(kreadconfig6 --file plasmarc --group Theme --key name)
+user_style=$(kreadconfig6 --file "${XDG_CONFIG_HOME:-$HOME/.config}/plasmarc" --group Theme --key name)
+scheme=$(kreadconfig6 --file "/usr/share/plasma/look-and-feel/$package/contents/defaults" --group kdeglobals --group General --key ColorScheme)
+[[ -n "$scheme" ]] || { echo "색 구성표가 없습니다: $package" >&2; exit 1; }
+plasma-apply-colorscheme "$scheme"
+kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "$package"
+if miyabi_manages_icons "$icons"; then icons=$(miyabi_icon_theme "$mode" "$(miyabi_icon_mode)"); fi
+if miyabi_manages_style "$style" && [[ "$user_style" != default ]]; then
+    style=$(miyabi_style_theme "$mode" "$(miyabi_transparency)")
 fi
+miyabi_set_icons "$icons"
+miyabi_set_style "$style"
 # 전역 테마를 적용해도 배경화면은 바뀌지 않으므로 따로 바꿉니다.
 # 배경화면 묶음에는 밝은 그림과 어두운 그림이 함께 들어 있어 밝기에 맞는 쪽이 쓰입니다.
 plasma-apply-wallpaperimage "$wallpaper" || true

@@ -20,11 +20,14 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSettings, Qt, QTimer, QUrl
-from PySide6.QtGui import (QAction, QColor, QFont, QFontDatabase, QIcon, QKeySequence, QPainter, QPen,
+from PySide6.QtGui import (QAction, QColor, QFont, QFontDatabase, QIcon, QKeySequence, QPainter, QPalette, QPen,
                            QTextCursor, QTextDocument)
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel,
                                QLineEdit, QMainWindow, QMenuBar, QMessageBox, QPlainTextEdit, QPushButton, QToolButton,
                                QVBoxLayout, QWidget)
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from miyabi import tokens, window_surface
 
 APP_ID = "org.hiyori.notepad"
 BIG = 20 * 1024 * 1024          # 이보다 큰 파일은 읽기 전용으로 열지 물어봄
@@ -210,7 +213,10 @@ class CircleButton(QAbstractButton):
         super().__init__(parent)
         self.kind = kind
         self.setToolTip(tip)
-        self.setFixedSize(22, 22)
+        self.setAccessibleName(tip)
+        target = tokens()["size"]["windowTarget"]
+        self.setFixedSize(target, target)
+        self.setFocusPolicy(Qt.StrongFocus)
         self.setCursor(Qt.PointingHandCursor)
         self.setAttribute(Qt.WA_Hover)
 
@@ -220,7 +226,7 @@ class CircleButton(QAbstractButton):
         pal = self.palette()
         d = 12
         r = QRectF((self.width() - d) / 2, (self.height() - d) / 2, d, d)
-        hover = self.underMouse()
+        hover = self.underMouse() or self.hasFocus()
         if self.kind == "close":
             c = QColor(pal.highlight().color())
             mark = QColor(pal.highlightedText().color())
@@ -233,6 +239,10 @@ class CircleButton(QAbstractButton):
         p.setPen(Qt.NoPen)
         p.setBrush(c)
         p.drawEllipse(r)
+        if self.hasFocus():
+            p.setPen(QPen(pal.highlight().color(), tokens()["size"]["focus"]))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(QRectF(self.rect()).adjusted(2, 2, -2, -2), 6, 6)
         if hover:
             p.setPen(QPen(mark, 1.3, Qt.SolidLine, Qt.RoundCap))
             p.setBrush(Qt.NoBrush)
@@ -253,9 +263,10 @@ class TitleBar(QWidget):
         super().__init__(win)
         self.win = win
         self.press = None
+        self.setMinimumHeight(tokens()["size"]["toolbar"])
         h = QHBoxLayout(self)
-        h.setContentsMargins(6, 4, 10, 4)
-        h.setSpacing(6)
+        h.setContentsMargins(12, 4, 12, 4)
+        h.setSpacing(4)
         menubar.setNativeMenuBar(False)
         menubar.setStyleSheet("QMenuBar { background: transparent; }")
         h.addWidget(menubar)
@@ -265,8 +276,6 @@ class TitleBar(QWidget):
         f.setWeight(QFont.DemiBold)
         self.name.setFont(f)
         self.app = QLabel("메모장")
-        dim = self.app.palette().windowText().color()
-        self.app.setStyleSheet(f"color: rgba({dim.red()}, {dim.green()}, {dim.blue()}, 140);")
         h.addWidget(self.name)
         h.addWidget(self.app)
         h.addStretch(1)
@@ -274,6 +283,15 @@ class TitleBar(QWidget):
             b = CircleButton(kind, tip, self)
             b.clicked.connect(slot)
             h.addWidget(b)
+
+    def paintEvent(self, _):
+        painter = QPainter(self)
+        palette = self.palette()
+        painter.fillRect(self.rect(), window_surface(palette))
+        border = palette.color(QPalette.WindowText)
+        border.setAlphaF(0.20)
+        painter.setPen(border)
+        painter.drawLine(0, self.height() - 1, self.width(), self.height() - 1)
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
