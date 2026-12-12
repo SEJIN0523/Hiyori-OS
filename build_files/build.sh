@@ -57,6 +57,29 @@ test -f /usr/lib/firmware/brcm/brcmfmac43602-pcie.bin.xz || {
     exit 1
 }
 
+# MacBookPro12,1의 순정 AirPort에서만 시간대 기반 국가 코드 추정을 생략한다.
+# 이미 펌웨어에 전달된 국가 코드는 brcmfmac이 '00' 요청을 무시하므로 되돌릴 수 없다.
+# 명시적인 지역 설정은 우선하며, 전역 iw reg set 명령은 실행하지 않는다.
+python3 - <<'PY'
+from pathlib import Path
+
+rules = Path('/usr/lib/udev/rules.d/85-regulatory.rules')
+fedora = 'SUBSYSTEM=="ieee80211", ACTION=="add", RUN+="/usr/sbin/setregdomain"'
+original = rules.read_text()
+if original.splitlines().count(fedora) != 1:
+    raise SystemExit('Fedora 85-regulatory.rules 변경 감지: 무선 지역 설정 규칙 확인 필요')
+guard = r'''SUBSYSTEM=="ieee80211", ACTION=="add", TEST!="/etc/sysconfig/regdomain", \
+  SUBSYSTEMS=="pci", DRIVERS=="brcmfmac", ATTRS{vendor}=="0x14e4", ATTRS{device}=="0x43ba", \
+  ATTRS{subsystem_vendor}=="0x106b", ATTRS{subsystem_device}=="0x0133", \
+  PROGRAM=="/usr/bin/grep -Fxq MacBookPro12,1 /sys/class/dmi/id/product_name", \
+  PROGRAM=="/usr/bin/test /etc/localtime -ef /usr/share/zoneinfo/Asia/Seoul", \
+  GOTO="hiyori_airport_end"'''
+lines = original.splitlines()
+idx = lines.index(fedora)
+lines[idx:idx+1] = [guard, fedora, 'LABEL="hiyori_airport_end"']
+rules.write_text('\n'.join(lines) + '\n')
+PY
+
 # 빌드 중에만 필요한 도구 (기반 이미지에 없던 것만 설치했다가 마지막에 제거)
 TEMP_PKGS=()
 for p in librsvg2-tools unzip gettext; do
