@@ -1,6 +1,7 @@
 """Generate the Plasma frames and Qt Quick/Python design values for Miyabi."""
 
 import argparse
+import gzip
 import json
 from pathlib import Path
 
@@ -60,18 +61,12 @@ def frame(prefix, radius, color, alpha, margin, edge=None, edge_alpha=0):
     return result
 
 
-def composed_dock(prefix, radius, color, alpha, margin):
-    """Let KSvg compose one masked fill instead of uploading four corner textures."""
+def painted_dock(prefix, radius, color, alpha, margin):
+    """Make every slice independently drawable, including the four native-size textures."""
     key = prefix + "-" if prefix else ""
     r = radius
-    # Retain frame geometry, but never blend a second layer over the glass.
-    parts = [f'<rect id="{key}hint-compose-over-border" width="1" height="1"/>',
-             f'<g id="{key}center">{rect(r, r, 4, 4, color, alpha)}</g>']
-    for side in ("left", "right", "top", "bottom"):
-        w, h = (r, 4) if side in ("left", "right") else (4, r)
-        parts.append(f'<g id="{key}{side}">{rect(0, 0, w, h, color, 0)}</g>')
-        parts.append(f'<rect id="{key}hint-{side}-margin" width="{margin}" height="{margin}"/>')
-    # Explicit quarter circles in the mask. No negative scales or group transforms.
+    parts = []
+    # Use the same explicit geometry for the paint and blur mask. No mirrored groups.
     k = round(r * (1 - 0.552284749831), 5)
     curves = {
         "topleft": f"M0 {r}C0 {k} {k} 0 {r} 0V{r}Z",
@@ -81,22 +76,25 @@ def composed_dock(prefix, radius, color, alpha, margin):
     }
     mask = "mask-" + key
     for name, path in curves.items():
-        parts.append(f'<g id="{key}{name}">{rect(0, 0, r, r, color, 0)}</g>')
+        parts.append(f'<path id="{key}{name}" d="{path}" fill="{color}" fill-opacity="{alpha}"/>')
         parts.append(f'<path id="{mask}{name}" d="{path}" fill="#fff"/>')
     for name in ("center", "top", "bottom", "left", "right"):
         w = r if name in ("left", "right") else 4
         h = r if name in ("top", "bottom") else 4
+        parts.append(f'<g id="{key}{name}">{rect(0, 0, w, h, color, alpha)}</g>')
         parts.append(f'<rect id="{mask}{name}" width="{w}" height="{h}" fill="#fff"/>')
+        if name != "center":
+            parts.append(f'<rect id="{key}hint-{name}-margin" width="{margin}" height="{margin}"/>')
     return parts
 
 
-def surface_svg(surfaces, palette, opaque, *, panel=False, compose_dock=False):
+def surface_svg(surfaces, palette, opaque, *, panel=False, light_dock=False):
     parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">']
     parts.append(f'<g id="hint-stretch-borders">{rect(0, 0, 1, 1, "#000")}</g>')
     for prefix, radius, alpha, margin in surfaces:
-        if panel and compose_dock and prefix in ("", "floating"):
-            parts.extend(composed_dock(prefix, radius, palette["opaque" if opaque else "glass"],
-                                       1 if opaque else alpha, margin))
+        if panel and light_dock and prefix in ("", "floating"):
+            parts.extend(painted_dock(prefix, radius, palette["opaque" if opaque else "glass"],
+                                      1 if opaque else alpha, margin))
             continue
         # The old dock highlight stopped abruptly halfway around each corner.
         edge = None if panel and prefix in ("", "floating") else palette["edge"]
@@ -176,7 +174,7 @@ def generate_themes(tokens, output):
                 "KPlugin": {
                     "Id": name,
                     "Name": f"Hiyori Miyabi ({scheme}{', opaque' if opaque else ''})",
-                    "Version": f"{tokens['version']}.3" if scheme == "light" else f"{tokens['version']}.2",
+                    "Version": f"{tokens['version']}.4" if scheme == "light" else f"{tokens['version']}.2",
                     "License": "MIT",
                 },
             }
@@ -188,8 +186,13 @@ def generate_themes(tokens, output):
                 safe = opaque or selector != "translucent"
                 folder = target / selector
                 write(folder / "widgets/tasks.svg", tasks)
-                write(folder / "widgets/panel-background.svg",
-                      surface_svg(panel, palette, safe, panel=True, compose_dock=scheme == "light"))
+                panel_svg = surface_svg(panel, palette, safe, panel=True, light_dock=scheme == "light")
+                panel_path = folder / "widgets/panel-background.svg"
+                if scheme == "light":
+                    # KSvg resolves .svgz first. A new path avoids old per-element cache entries.
+                    panel_path.with_suffix(".svgz").write_bytes(gzip.compress(panel_svg.encode(), mtime=0))
+                else:
+                    write(panel_path, panel_svg)
                 write(folder / "dialogs/background.svg", surface_svg(dialog, palette, safe))
                 write(folder / "widgets/tooltip.svg", surface_svg(tooltip, palette, True))
 
