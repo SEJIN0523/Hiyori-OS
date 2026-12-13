@@ -95,6 +95,22 @@ def check_task_frames(path):
                     assert float(mark.get("rx")) > 0
 
 
+def check_dock_mask(ids, light):
+    for prefix in ("", "floating-"):
+        assert (prefix + "hint-compose-over-border" in ids) == light
+        for part in ("topleft", "topright", "bottomleft", "bottomright", "top", "bottom", "left", "right"):
+            tile = ids[prefix + part]
+            mask = ids["mask-" + prefix + part]
+            if light:
+                # Only the masked center carries color. A second layer darkens the perimeter.
+                assert len(tile) == 1 and float(tile[0].get("fill-opacity")) == 0
+                assert mask.get("transform") is None
+                assert mask.get("fill") == "#fff"
+                if part.startswith(("top", "bottom")) and part.endswith(("left", "right")):
+                    assert mask.tag == SVG + "path" and "C" in mask.get("d")
+    assert "north-hint-compose-over-border" not in ids
+
+
 def run(work):
     shutil.copytree(SOURCE, work / "icons/hiyori")
     generate(work)
@@ -151,6 +167,8 @@ def run(work):
                 svg = ET.parse(variant / selector / filename)
                 ids = {item.get("id"): item for item in svg.iter() if item.get("id")}
                 assert len(ids) == sum(1 for item in svg.iter() if item.get("id"))
+                if filename == "widgets/panel-background.svg":
+                    check_dock_mask(ids, variant.name.startswith("hiyori-miyabi-light"))
                 for section in sections:
                     if filename == "widgets/panel-background.svg":
                         prefix = section.removesuffix("center")
