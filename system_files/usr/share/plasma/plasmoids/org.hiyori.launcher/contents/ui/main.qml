@@ -3,7 +3,7 @@
  *  - 머리: 내 이름 + 검색 (치는 대로 바로 찾음, 한글 초성 검색 가능, Enter = 첫 번째 앱 실행)
  *  - 즐겨찾기 / 모든 앱: 아이콘 격자. 앱을 오른쪽 버튼으로 누르면 즐겨찾기에 넣기 / 빼기
  *  - 아래: 잠금 · 잠자기 · 다시 시작 · 끄기 · 로그아웃 (다시 시작 · 끄기 · 로그아웃은 한 번 더 눌러 확인)
- * 앱 목록은 /usr/libexec/hiyori/apps-list, 실행은 gio launch.
+ * 앱 목록은 /usr/libexec/hiyori/apps-list, 실행은 Plasma의 시작 메뉴와 같은 KIO 경로를 사용.
  */
 import QtQuick
 import QtQuick.Layouts
@@ -12,6 +12,7 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
+import org.kde.plasma.private.kicker as Kicker
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5Support
 
@@ -25,6 +26,7 @@ PlasmoidItem {
     property string confirm: ""          // 한 번 더 눌러야 하는 전원 동작
     property int nonce: 0
     property bool removing: false
+    property string appListJson: ""
 
     readonly property real unit: Kirigami.Units.smallSpacing
     readonly property real appIconSize: Math.max(44, Kirigami.Units.iconSizes.medium)
@@ -35,6 +37,8 @@ PlasmoidItem {
     function tint(a) { const c = Kirigami.Theme.textColor; return Qt.rgba(c.r, c.g, c.b, a) }
     function sh(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
     function run(cmd) { nonce += 1; exec.connectSource(cmd + " #" + nonce) }
+
+    Kicker.SimpleFavoritesModel { id: appLauncher }
 
     P5Support.DataSource {
         id: exec
@@ -47,9 +51,17 @@ PlasmoidItem {
                 root.run("/usr/bin/python3 /usr/libexec/hiyori/apps-list")
                 return
             }
-            if (source.indexOf("apps-list") === -1) return
+            if (source.startsWith("systemd-cat ")) {
+                if (data["exit code"] !== 0)
+                    console.warn("hiyori-launcher: app launch failed:", source, data["stderr"])
+                return
+            }
+            if (!source.startsWith("/usr/bin/python3 /usr/libexec/hiyori/apps-list #")) return
+            const output = data["stdout"]
+            if (output === root.appListJson) return
             try {
-                const j = JSON.parse(data["stdout"])
+                const j = JSON.parse(output)
+                root.appListJson = output
                 root.user = j.user
                 root.apps = j.apps
             } catch (e) {
@@ -100,7 +112,11 @@ PlasmoidItem {
 
     function launch(app) {
         if (!app) return
-        run("gio launch " + sh(app.path))
+        appLauncher.favorites = [app.path]
+        if (!appLauncher.trigger(0, "", null)) {
+            // KService에 아직 등록되지 않은 앱에는 기존 .desktop 경로를 사용합니다.
+            run("systemd-cat --identifier=hiyori-launcher gio launch " + sh(app.path))
+        }
         root.expanded = false
     }
     function removeApp(app) {
