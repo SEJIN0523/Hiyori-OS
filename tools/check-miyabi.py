@@ -1,6 +1,7 @@
 """Check Miyabi SVG generation, reference geometry and KDE theme inheritance."""
 
 import configparser
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -97,17 +98,22 @@ def check_task_frames(path):
 
 def check_dock_mask(ids, light):
     for prefix in ("", "floating-"):
-        assert (prefix + "hint-compose-over-border" in ids) == light
+        assert prefix + "hint-compose-over-border" not in ids
+        center = ids[prefix + "center"][0]
         for part in ("topleft", "topright", "bottomleft", "bottomright", "top", "bottom", "left", "right"):
             tile = ids[prefix + part]
             mask = ids["mask-" + prefix + part]
             if light:
-                # Only the masked center carries color. A second layer darkens the perimeter.
-                assert len(tile) == 1 and float(tile[0].get("fill-opacity")) == 0
+                paint = tile if tile.tag == SVG + "path" else tile[0]
+                assert paint.get("fill") == center.get("fill")
+                assert float(paint.get("fill-opacity")) == float(center.get("fill-opacity")) > 0
                 assert mask.get("transform") is None
                 assert mask.get("fill") == "#fff"
                 if part.startswith(("top", "bottom")) and part.endswith(("left", "right")):
                     assert mask.tag == SVG + "path" and "C" in mask.get("d")
+                    assert tile.tag == SVG + "path" and tile.get("d") == mask.get("d")
+                else:
+                    assert all(paint.get(k) == mask.get(k) for k in ("width", "height"))
     assert "north-hint-compose-over-border" not in ids
 
 
@@ -164,7 +170,11 @@ def run(work):
         for selector in ("", "opaque", "solid", "translucent"):
             check_task_frames(variant / selector / "widgets/tasks.svg")
             for filename, sections in surfaces.items():
-                svg = ET.parse(variant / selector / filename)
+                path = variant / selector / filename
+                if filename == "widgets/panel-background.svg" and variant.name.startswith("hiyori-miyabi-light"):
+                    svg = ET.fromstring(gzip.decompress(path.with_suffix(".svgz").read_bytes()))
+                else:
+                    svg = ET.parse(path)
                 ids = {item.get("id"): item for item in svg.iter() if item.get("id")}
                 assert len(ids) == sum(1 for item in svg.iter() if item.get("id"))
                 if filename == "widgets/panel-background.svg":

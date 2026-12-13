@@ -82,7 +82,7 @@ PY
 
 # 빌드 중에만 필요한 도구 (기반 이미지에 없던 것만 설치했다가 마지막에 제거)
 TEMP_PKGS=()
-for p in librsvg2-tools unzip gettext; do
+for p in librsvg2-tools unzip gettext xorg-x11-server-Xvfb; do
     rpm -q "$p" >/dev/null 2>&1 || TEMP_PKGS+=("$p")
 done
 if (( ${#TEMP_PKGS[@]} )); then dnf5 install -y "${TEMP_PKGS[@]}"; fi
@@ -149,6 +149,12 @@ python3 /ctx/tools/gen-miyabi-style.py --desktop-themes /usr/share/plasma/deskto
 for scale in 1 1.5 2; do
     QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_SCALE_FACTOR="$scale" \
         XDG_CACHE_HOME=/tmp/hiyori-dock-check python3 /ctx/check-dock.py
+done
+# Exercise Qt Quick's texture path via Mesa, not just the software painter.
+for scale in 1 1.25 1.5 1.75 2; do
+    QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl QSG_RENDER_LOOP=basic QT_SCALE_FACTOR="$scale" \
+        LIBGL_ALWAYS_SOFTWARE=1 XDG_CACHE_HOME=/tmp/hiyori-dock-gl \
+        xvfb-run -a -s "-screen 0 1600x2400x24 -nolisten tcp" python3 /ctx/check-dock.py
 done
 # 작은 크기의 폴더 아이콘은 Breeze의 선 아이콘을 그대로 씀 (파일 탐색기 왼쪽 목록이 색 폴더로 어지러워지지 않도록).
 # Hiyori 테마가 같은 이름을 갖고 있으면 Breeze보다 먼저 찾히므로, 작은 크기는 Breeze 것을 복사해 둠.
