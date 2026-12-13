@@ -66,6 +66,35 @@ def check_contrast(work, variants, form):
                 assert min(contrast(c, mixed) for c in colors) >= tokens["targets"]["nonText"], (theme, surface, level)
 
 
+def check_task_frames(path):
+    svg = ET.parse(path)
+    ids = {node.get("id"): node for node in svg.iter() if node.get("id")}
+    assert len(ids) == sum(1 for node in svg.iter() if node.get("id"))
+    assert "hint-stretch-borders" in ids, "Task markers must not repeat across the edge"
+    sides = ("top", "bottom", "left", "right")
+    marks = ("normal", "focus", "minimized", "attention")
+    states = (*marks, "hover", "launcher-hover", "progress", *(s + "-hover" for s in marks))
+    for location, side in (("", "bottom"), ("north-", "top"), ("west-", "left"), ("east-", "right")):
+        for state in states:
+            prefix = location + state + "-"
+            for name in (*sides, "center", "topleft", "topright", "bottomleft", "bottomright"):
+                assert prefix + name in ids
+            for name in sides:
+                margin = ids[prefix + f"hint-{name}-margin"]
+                assert margin.get("width") == margin.get("height") == "4"
+            if state in marks:
+                for name in (*sides, "center", "topleft", "topright", "bottomleft", "bottomright"):
+                    painted = [n for n in ids[prefix + name] if float(n.get("fill-opacity", 1)) > 0]
+                    if name != side:
+                        assert not painted, prefix + name
+                        continue
+                    mark, = painted
+                    axis, size = ("y", "height") if side in ("left", "right") else ("x", "width")
+                    assert 0 < float(mark.get(size)) <= 16
+                    assert 2 * float(mark.get(axis)) + float(mark.get(size)) == 40
+                    assert float(mark.get("rx")) > 0
+
+
 def run(work):
     shutil.copytree(SOURCE, work / "icons/hiyori")
     generate(work)
@@ -117,17 +146,23 @@ def run(work):
         config.read(variant / "plasmarc")
         assert config["BlurBehindEffect"].getboolean("enabled") is (not off)
         for selector in ("", "opaque", "solid", "translucent"):
+            check_task_frames(variant / selector / "widgets/tasks.svg")
             for filename, sections in surfaces.items():
                 svg = ET.parse(variant / selector / filename)
                 ids = {item.get("id"): item for item in svg.iter() if item.get("id")}
                 assert len(ids) == sum(1 for item in svg.iter() if item.get("id"))
                 for section in sections:
+                    if filename == "widgets/panel-background.svg":
+                        prefix = section.removesuffix("center")
+                        assert len(ids[prefix + "top"]) == 1
+                        assert len(ids[prefix + "bottom"]) == (2 if prefix == "north-" else 1)
                     center = ids[section].find(f"{SVG}rect")
                     alpha = float(center.get("fill-opacity"))
                     assert (alpha < 1) == (selector == "translucent" and not off)
                     assert f"mask-{section}" in ids
 
     print("22 approved paths, 41 original aliases, 9 sizes, 4 icon themes, 4 Plasma styles")
+    print("Task marks, margins and state frames passed for all 16 style/selector combinations")
     print("SVG masks, effect-off frames, branding, external icon exceptions and repeatability passed")
     print("Token contrast over white and black backdrops: body >= 4.5:1 and app icons >= 3:1")
 

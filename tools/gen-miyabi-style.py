@@ -60,14 +60,67 @@ def frame(prefix, radius, color, alpha, margin, edge=None, edge_alpha=0):
     return result
 
 
-def surface_svg(surfaces, palette, opaque):
+def surface_svg(surfaces, palette, opaque, *, panel=False):
     parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">']
     parts.append(f'<g id="hint-stretch-borders">{rect(0, 0, 1, 1, "#000")}</g>')
     for prefix, radius, alpha, margin in surfaces:
+        # The old dock highlight stopped abruptly halfway around each corner.
+        edge = None if panel and prefix in ("", "floating") else palette["edge"]
         parts.extend(frame(prefix, radius, palette["opaque" if opaque else "glass"], 1 if opaque else alpha,
-                           margin, palette["edge"], palette["edgeOpacity"]))
+                           margin, edge, palette["edgeOpacity"]))
         mask = f"mask-{prefix}" if prefix else "mask"
         parts.extend(frame(mask, radius, "#FFFFFF", 1, None))
+    return "\n".join([*parts, "</svg>", ""])
+
+
+def task_svg(scheme, palette):
+    """Plasma task frames. Stretch one centred marker instead of tiling a rule."""
+    ink = palette["text"]
+    focus, attention, progress = (("#235DA8", "#AD4C10", "#14734F") if scheme == "light"
+                                  else ("#A1CFFF", "#FFC185", "#75DAB1"))
+    # Marker width, height and alpha in a 40-unit edge. Hover keeps the base state.
+    states = {
+        "normal": (ink, 7, 3, .68),
+        "minimized": (ink, 5, 2, .55),
+        "focus": (focus, 14, 3, 1),
+        "attention": (attention, 10, 4, 1),
+        "progress": (progress, 0, 0, 0),
+        "hover": (ink, 0, 0, 0),
+        "launcher-hover": (ink, 0, 0, 0),
+    }
+    for state in ("normal", "minimized", "focus", "attention"):
+        states[state + "-hover"] = states[state]
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56">',
+             '<rect id="hint-stretch-borders" width="1" height="1"/>']
+    for location, side in (("", "bottom"), ("north-", "top"), ("west-", "left"), ("east-", "right")):
+        for state, (color, width, height, opacity) in states.items():
+            prefix = location + state + "-"
+            wash = .22 if state == "progress" else .09 if state.endswith("hover") else 0
+            fill = color if state == "progress" else ink
+            parts.append(f'<g id="{prefix}center">{rect(8, 8, 40, 40, fill, wash)}</g>')
+            for name in ("top", "bottom", "left", "right"):
+                # Same content margins in every state, independent of the painted border.
+                parts.append(f'<rect id="{prefix}hint-{name}-margin" width="4" height="4"/>')
+                vertical = name in ("left", "right")
+                w, h = (8, 40) if vertical else (40, 8)
+                # Invisible bounds keep KSvg from scaling the small mark to a full stripe.
+                layer = rect(0, 0, w, h, fill, 0)
+                if wash:
+                    layer += rect(int(name == "left"), int(name == "top"),
+                                  w - int(vertical), h - int(not vertical), fill, wash)
+                if name == side and width:
+                    mw, mh = (height, width) if vertical else (width, height)
+                    layer += (f'<rect x="{(w-mw)/2}" y="{(h-mh)/2}" width="{mw}" height="{mh}" '
+                              f'rx="{height/2}" fill="{color}" fill-opacity="{opacity}"/>')
+                parts.append(f'<g id="{prefix}{name}">{layer}</g>')
+            for corner, x, y, sx, sy in (
+                ("topleft", 0, 0, 1, 1), ("topright", 8, 0, -1, 1),
+                ("bottomleft", 0, 8, 1, -1), ("bottomright", 8, 8, -1, -1),
+            ):
+                layer = rect(0, 0, 8, 8, fill, 0)
+                if wash:
+                    layer += f'<path d="M1 8A7 7 0 0 1 8 1V8Z" fill="{fill}" fill-opacity="{wash}"/>'
+                parts.append(f'<g id="{prefix}{corner}" transform="translate({x} {y}) scale({sx} {sy})">{layer}</g>')
     return "\n".join([*parts, "</svg>", ""])
 
 
@@ -75,6 +128,7 @@ def generate_themes(tokens, output):
     radius = tokens["radius"]
     tooltip = (("", radius["control"], 1, 7),)
     for scheme, palette in tokens["palette"].items():
+        tasks = task_svg(scheme, palette)
         opacity = tokens["opacity"] | tokens.get("opacityByScheme", {}).get(scheme, {})
         panel = (("", radius["dock"], opacity["dock"], 6), ("north", 0, opacity["bar"], 2),
                  ("floating", radius["dock"], opacity["dock"], 8))
@@ -88,7 +142,7 @@ def generate_themes(tokens, output):
                 "KPlugin": {
                     "Id": name,
                     "Name": f"Hiyori Miyabi ({scheme}{', opaque' if opaque else ''})",
-                    "Version": f"{tokens['version']}.1",
+                    "Version": f"{tokens['version']}.2",
                     "License": "MIT",
                 },
             }
@@ -99,7 +153,8 @@ def generate_themes(tokens, output):
             for selector in ("", "opaque", "solid", "translucent"):
                 safe = opaque or selector != "translucent"
                 folder = target / selector
-                write(folder / "widgets/panel-background.svg", surface_svg(panel, palette, safe))
+                write(folder / "widgets/tasks.svg", tasks)
+                write(folder / "widgets/panel-background.svg", surface_svg(panel, palette, safe, panel=True))
                 write(folder / "dialogs/background.svg", surface_svg(dialog, palette, safe))
                 write(folder / "widgets/tooltip.svg", surface_svg(tooltip, palette, True))
 
