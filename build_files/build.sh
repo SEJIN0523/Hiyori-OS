@@ -145,6 +145,11 @@ test -f /usr/share/icons/hiyori/apps/scalable/hiyori-theme.svg
 test -f /usr/share/icons/hiyori/apps/scalable/hiyori-blank.svg
 python3 /ctx/tools/gen-app-icons.py --install --output /usr/share/icons
 python3 /ctx/tools/gen-miyabi-style.py --desktop-themes /usr/share/plasma/desktoptheme --app-data /usr/share/hiyori
+# 실제 이미지에 들어간 KSvg 패널의 네 모서리를 검사합니다.
+for scale in 1 1.5 2; do
+    QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_SCALE_FACTOR="$scale" \
+        XDG_CACHE_HOME=/tmp/hiyori-dock-check python3 /ctx/check-dock.py
+done
 # 작은 크기의 폴더 아이콘은 Breeze의 선 아이콘을 그대로 씀 (파일 탐색기 왼쪽 목록이 색 폴더로 어지러워지지 않도록).
 # Hiyori 테마가 같은 이름을 갖고 있으면 Breeze보다 먼저 찾히므로, 작은 크기는 Breeze 것을 복사해 둠.
 for size in 16 22; do

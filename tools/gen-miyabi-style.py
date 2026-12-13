@@ -60,10 +60,44 @@ def frame(prefix, radius, color, alpha, margin, edge=None, edge_alpha=0):
     return result
 
 
-def surface_svg(surfaces, palette, opaque, *, panel=False):
+def composed_dock(prefix, radius, color, alpha, margin):
+    """Let KSvg compose one masked fill instead of uploading four corner textures."""
+    key = prefix + "-" if prefix else ""
+    r = radius
+    # Retain frame geometry, but never blend a second layer over the glass.
+    parts = [f'<rect id="{key}hint-compose-over-border" width="1" height="1"/>',
+             f'<g id="{key}center">{rect(r, r, 4, 4, color, alpha)}</g>']
+    for side in ("left", "right", "top", "bottom"):
+        w, h = (r, 4) if side in ("left", "right") else (4, r)
+        parts.append(f'<g id="{key}{side}">{rect(0, 0, w, h, color, 0)}</g>')
+        parts.append(f'<rect id="{key}hint-{side}-margin" width="{margin}" height="{margin}"/>')
+    # Explicit quarter circles in the mask. No negative scales or group transforms.
+    k = round(r * (1 - 0.552284749831), 5)
+    curves = {
+        "topleft": f"M0 {r}C0 {k} {k} 0 {r} 0V{r}Z",
+        "topright": f"M0 0C{r-k} 0 {r} {k} {r} {r}H0Z",
+        "bottomleft": f"M0 0C0 {r-k} {k} {r} {r} {r}V0Z",
+        "bottomright": f"M0 {r}C{r-k} {r} {r} {r-k} {r} 0H0Z",
+    }
+    mask = "mask-" + key
+    for name, path in curves.items():
+        parts.append(f'<g id="{key}{name}">{rect(0, 0, r, r, color, 0)}</g>')
+        parts.append(f'<path id="{mask}{name}" d="{path}" fill="#fff"/>')
+    for name in ("center", "top", "bottom", "left", "right"):
+        w = r if name in ("left", "right") else 4
+        h = r if name in ("top", "bottom") else 4
+        parts.append(f'<rect id="{mask}{name}" width="{w}" height="{h}" fill="#fff"/>')
+    return parts
+
+
+def surface_svg(surfaces, palette, opaque, *, panel=False, compose_dock=False):
     parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">']
     parts.append(f'<g id="hint-stretch-borders">{rect(0, 0, 1, 1, "#000")}</g>')
     for prefix, radius, alpha, margin in surfaces:
+        if panel and compose_dock and prefix in ("", "floating"):
+            parts.extend(composed_dock(prefix, radius, palette["opaque" if opaque else "glass"],
+                                       1 if opaque else alpha, margin))
+            continue
         # The old dock highlight stopped abruptly halfway around each corner.
         edge = None if panel and prefix in ("", "floating") else palette["edge"]
         parts.extend(frame(prefix, radius, palette["opaque" if opaque else "glass"], 1 if opaque else alpha,
@@ -142,7 +176,7 @@ def generate_themes(tokens, output):
                 "KPlugin": {
                     "Id": name,
                     "Name": f"Hiyori Miyabi ({scheme}{', opaque' if opaque else ''})",
-                    "Version": f"{tokens['version']}.2",
+                    "Version": f"{tokens['version']}.3" if scheme == "light" else f"{tokens['version']}.2",
                     "License": "MIT",
                 },
             }
@@ -154,7 +188,8 @@ def generate_themes(tokens, output):
                 safe = opaque or selector != "translucent"
                 folder = target / selector
                 write(folder / "widgets/tasks.svg", tasks)
-                write(folder / "widgets/panel-background.svg", surface_svg(panel, palette, safe, panel=True))
+                write(folder / "widgets/panel-background.svg",
+                      surface_svg(panel, palette, safe, panel=True, compose_dock=scheme == "light"))
                 write(folder / "dialogs/background.svg", surface_svg(dialog, palette, safe))
                 write(folder / "widgets/tooltip.svg", surface_svg(tooltip, palette, True))
 
