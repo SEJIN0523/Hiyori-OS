@@ -1151,7 +1151,11 @@ def extract_cli(path):
 def main():
     def handler(_mode, _ctx, msg):
         _log(msg)
-        print(msg, file=sys.stderr)
+        try:
+            print(msg, file=sys.stderr)
+        except OSError:
+            # The launching process may have closed its output pipe.
+            pass
 
     qInstallMessageHandler(handler)
     app = QApplication(sys.argv)
