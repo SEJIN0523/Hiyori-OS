@@ -4,6 +4,9 @@ name: Build install ISO
 # 빌드 단계 구성은 dalbit-os에서 성공이 확인된 워크플로를 따릅니다.
 on:
   workflow_dispatch:
+  push:
+    branches: [release/install-iso-20261227]
+    paths: ['.github/workflows/build-iso.yml']
 
 env:
   # Pin the builder: floating latest changed between the last successful ISO and the BCM43602 image, and the new build fails reading an RPM payload.
@@ -97,3 +100,62 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+  release:
+    needs: iso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: hiyori-install-iso
+          path: incoming
+      - name: Verify builder checksum and prepare release parts
+        run: |
+          set -euo pipefail
+          sums="$(find incoming -name SHA256SUMS -type f -print -quit)"
+          test -n "$sums"
+          (cd "$(dirname "$sums")" && sha256sum -c "$(basename "$sums")")
+          mapfile -t isos < <(find incoming -name '*.iso' -type f)
+          test "${#isos[@]}" -eq 1
+          mkdir -p publish
+          iso=hiyori-amd64.iso
+          cp "${isos[0]}" "$iso"
+          sha256sum "$iso" > publish/SHA256SUMS
+          if (( $(stat -c%s "$iso") < 2147483648 )); then
+            mv "$iso" publish/
+          else
+            split -b 1900M -d -a 2 "$iso" "publish/$iso.part"
+            expected="$(cut -d ' ' -f1 publish/SHA256SUMS)"
+            actual="$(cat publish/"$iso".part* | sha256sum | cut -d ' ' -f1)"
+            test "$expected" = "$actual"
+            (cd publish && sha256sum "$iso".part* > SHA256SUMS.parts)
+          fi
+          {
+            echo "Hiyori OS — Project Miyabi / x86_64 installer"
+            echo
+            echo "Source: https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA"
+            echo "Build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Installer uses the Hiyori latest image from the existing build pipeline."
+            echo "Fedora source packages: https://src.fedoraproject.org/ and package license files in the image."
+            echo
+            echo "Personal preview: build and checksum verified. Physical hardware and complete install regression not verified."
+            echo "If split, download all numbered parts; concatenate in numeric order."
+            echo 'Linux: cat hiyori-amd64.iso.part* > hiyori-amd64.iso'
+            echo 'Windows: in cmd.exe, use copy /b part00+part01+... hiyori-amd64.iso with the full filenames, in order.'
+            echo 'Check the reconstructed ISO SHA-256 against SHA256SUMS, then copy the ISO to Ventoy.'
+            echo "Back up your target disk before installation."
+          } > notes.md
+      - name: Publish permanent preview
+        run: |
+          set -euo pipefail
+          tag="iso-$GITHUB_RUN_ID"
+          gh release create "$tag" publish/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Hiyori OS — installation ISO ($GITHUB_RUN_ID)" --notes-file notes.md --draft --prerelease
+          test "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')" -eq "$(find publish -maxdepth 1 -type f | wc -l)"
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,assets
