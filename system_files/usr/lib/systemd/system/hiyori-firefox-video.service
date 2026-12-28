@@ -1,0 +1,17 @@
+[Unit]
+Description=hiyori Firefox legacy Intel video defaults
+After=systemd-udev-trigger.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=hiyori-firefox-video
+RuntimeDirectoryMode=0755
+ExecStart=/usr/bin/hiyori-firefox-video
+TimeoutStartSec=15
+NoNewPrivileges=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=graphical.target
