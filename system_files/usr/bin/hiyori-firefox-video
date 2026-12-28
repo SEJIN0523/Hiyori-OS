@@ -1,0 +1,100 @@
+#!/usr/bin/python3
+"""Generate unlocked Firefox video defaults only on the validated legacy Mac GPU."""
+from pathlib import Path
+import os
+import re
+import subprocess
+import tempfile
+import time
+
+RUNTIME = Path("/run/hiyori-firefox-video/defaults.js")
+OPT_OUT = Path("/etc/hiyori/disable-firefox-video-optimization")
+SYS = Path("/sys")
+COMMENT = "// hiyori: hardware-specific Firefox defaults; user choices take precedence.\n"
+
+
+def read(path):
+    try:
+        return path.read_text().strip().lower()
+    except OSError:
+        return ""
+
+
+def eligible(sys):
+    dmi = sys / "class/dmi/id"
+    if read(dmi / "sys_vendor") != "apple inc." or read(dmi / "product_name") != "macbookpro12,1":
+        return False
+    devices = [p for p in (sys / "bus/pci/devices").glob("*")
+               if read(p / "class").startswith("0x03")]
+    return (len(devices) == 1 and read(devices[0] / "vendor") == "0x8086"
+            and read(devices[0] / "device") == "0x162b")
+
+
+def defaults(output):
+    # VLD is the decode entrypoint, not encoding or video processing.
+    profiles = set(re.findall(r"^\s*VAProfile(\w+)\s*:\s*VAEntrypointVLD\s*$", output, re.M))
+    def has(codec):
+        return any(p.startswith(codec) for p in profiles)
+    if not has("H264"):
+        return COMMENT
+    result = COMMENT
+    if not has("AV1"):
+        result += 'pref("media.av1.enabled", false);\n'
+    if not has("VP9"):
+        result += 'pref("media.mediasource.vp9.enabled", false);\n'
+    return result
+
+
+def probe():
+    # Only the matching machine reaches this bounded hardware probe.
+    for _ in range(8):
+        nodes = sorted(Path("/dev/dri").glob("renderD*"))
+        if nodes:
+            break
+        time.sleep(0.25)
+    if len(nodes) != 1:
+        return ""
+    node = nodes[0]
+    device = SYS / "class/drm" / node.name / "device"
+    if read(device / "vendor") != "0x8086" or read(device / "device") != "0x162b":
+        return ""
+    try:
+        result = subprocess.run(["/usr/bin/vainfo", "--display", "drm", "--device", str(node)],
+                                env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+                                capture_output=True, text=True, errors="replace",
+                                timeout=8, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return result.stdout if result.returncode == 0 else ""
+
+
+def render(sys, opt_out, get_profiles):
+    if opt_out.exists() or not eligible(sys):
+        return COMMENT
+    return defaults(get_profiles())
+
+
+def write_runtime(path, content):
+    # The systemd-owned /run directory is recreated at boot. No profiles, /etc
+    # prefs, enterprise policies or security preferences are touched.
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                     prefix=".defaults-", delete=False) as stream:
+        tmp = Path(stream.name)
+        try:
+            stream.write(content)
+            stream.flush()
+            os.fchmod(stream.fileno(), 0o644)
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def main():
+    content = render(SYS, OPT_OUT, probe)
+    write_runtime(RUNTIME, content)
+    active = content != COMMENT
+    print("Firefox legacy video defaults: " + ("active" if active else "unchanged"))
+
+
+if __name__ == "__main__":
+    main()

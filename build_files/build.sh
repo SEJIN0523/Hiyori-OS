@@ -211,6 +211,14 @@ pref("browser.compactmode.show", true);
 pref("browser.uidensity", 1);
 PREF
 
+# Runtime defaults only; no mutable user profile edits or global codec restrictions.
+chmod 0755 /usr/bin/hiyori-firefox-video
+ln -s /run/hiyori-firefox-video/defaults.js "$FFDIR/browser/defaults/preferences/zz-hiyori-firefox-video.js"
+mkdir -p /usr/lib/systemd/system/graphical.target.wants
+ln -s ../hiyori-firefox-video.service /usr/lib/systemd/system/graphical.target.wants/hiyori-firefox-video.service
+test -x /usr/bin/hiyori-firefox-video
+test "$(readlink "$FFDIR/browser/defaults/preferences/zz-hiyori-firefox-video.js")" = /run/hiyori-firefox-video/defaults.js
+
 bash /ctx/themes.sh
 
 # 화면 배치 2가지 (hiyori-layout dock|topbar). 공통 부분을 앞에 붙이고 브라우저 이름을 채워 둠
